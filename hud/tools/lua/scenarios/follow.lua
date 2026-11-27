@@ -47,6 +47,26 @@ local function seen()
         end
     end
 end
+-- the card of `key` kept open, an item hovered (by its link where given): what it says, and whether its sources were
+-- drawn wider for what would be beside
+local function pinned(key, id, name, hyperlink)
+    local card = "KaLiHUD_Attr_" .. key
+    ns.Hub.Object(card).OnClick(ns.HubButtons.Get(card) or UIParent, "LeftButton")
+    F.RunTimers()
+    if hyperlink then
+        F.Hover("Item", { id = id, hyperlink = hyperlink })
+        F.RunTimers()
+    else
+        hover(id, name)
+    end
+    local shown = table.concat((ns.StatCard.PinnedLines(nil, key)), "\n")
+    local frame = ns.StatCard.PinnedFrame(key)
+    local wide = frame and frame.wide
+    gone()
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    return shown, wide
+end
 
 -- a chest of everything an item can carry
 F.items[3001] = { class = 4, subclass = 4, equip = "INVTYPE_CHEST" }
@@ -61,9 +81,13 @@ F.itemStats[61] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 10, I
     RESISTANCE4_NAME = 10, RESISTANCE5_NAME = 10, RESISTANCE6_NAME = 10 }
 hover(3001, 61)
 seen()
-local spirited, struck = text("HEALTH_REGEN"), text("MAINHAND_DAMAGE")
+local spirited, struck, blocking = text("HEALTH_REGEN"), text("MAINHAND_DAMAGE"), text("BLOCK")
 gone()
 expect(struck:find(BLUE, 1, true), "the main hand doesn't follow the attack power the chest raises: " .. struck)
+-- (the block's chance it would have to a tenth, as the one it has: Ikar's screenshot of 2026-11-27, « Blocage 5 % »)
+local wouldBlock = blocking:match(BLUE:gsub("%p", "%%%0") .. "([^|]+)|r")
+expect(wouldBlock and wouldBlock:find(ns.L.DECIMAL, 1, true), "the block's chance the chest would give isn't to a "
+    .. "tenth: " .. blocking)
 expect(spirited:find(BLUE, 1, true) and spirited:sub(-#ns.Stats.UNKNOWN) == ns.Stats.UNKNOWN,
     "the health's regeneration doesn't follow the chest's spirit, an estimate asked: " .. spirited)
 
@@ -129,8 +153,38 @@ local Format = ns.Format
 expect(shown:find(BLUE .. math.floor(50 + tried) .. "-" .. math.ceil(80 + tried) .. "|r", 1, true)
     and shown:find(ns.Stats.Became(Format.Decimal(2.6, 2), Format.Decimal(2.8, 2)), 1, true)
     and shown:find(ns.Stats.Became(Format.Decimal((75 + 2 * power) / 2 / 2.6, 1),
-        Format.Decimal((130 + 2 * tried) / 2 / 2.8, 1)), 1, true),
+        Format.Decimal((130 + 2 * tried) / 2 / 2.8, 1)), 1, true)
+    -- (its sources too: the weapon's own, what the attack power adds at its speed; Ikar 2026-11-26, "Everything
+    -- should follow, every, single, line")
+    and shown:find(ns.Stats.Became("30 - 45", "50 - 80"), 1, true)
+    and shown:find(ns.Stats.Became("+54", "+58"), 1, true),
     "the main hand's card kept open doesn't say what a sword tried would make of it: " .. shown)
+-- (a sword tried that says no damage yet: each of its sources asked, as its line)
+F.items[3009] = { class = 2, subclass = 7, equip = "INVTYPE_WEAPON" }
+local unread = pinned("MAINHAND_DAMAGE", 3009, 69)
+F.items[3009] = nil
+expect(unread:find(ns.Stats.Became("30 - 45", ns.Stats.UNKNOWN), 1, true)
+    and unread:find(ns.Stats.Became("+54", ns.Stats.UNKNOWN), 1, true),
+    "the main hand's card kept open doesn't ask its sources with a sword tried that says no damage: " .. unread)
+-- (the sword tried with its enchantment, its damage unread: what else the base would hold asked, a row of its own
+-- though none is now)
+local enchanted = "|cffffffff|Hitem:3002:1897::::::::60:::::|h[Objet 62]|h|r"
+F.linkLines[enchanted] = F.linkLines[link(3002, 62)]
+local enchantedCard = pinned("MAINHAND_DAMAGE", 3002, 62, enchanted)
+F.linkLines[enchanted] = nil
+expect(enchantedCard:find(ns.L.STAT_OTHER .. "\n" .. ns.Stats.Became("0", ns.Stats.UNKNOWN), 1, true),
+    "the main hand's card kept open doesn't ask what an enchanted sword tried would add: " .. enchantedCard)
+-- (the line's own hover, an item's window left open beside: the value as it is, its sources too)
+hover(3002, 62)
+local line = "KaLiHUD_Attr_MAINHAND_DAMAGE"
+ns.Hub.Object(line).OnEnter(ns.HubButtons.Get(line) or UIParent)
+local hovered = table.concat((ns.StatCard.Lines()), "\n")
+ns.Hub.Object(line).OnLeave()
+gone()
+-- (nothing of it said as it would be: its sources, and its « À savoir »'s speed and damage a second, the review of
+-- 2026-11-28)
+expect(hovered:find("\n30 - 45\n", 1, true) and not hovered:find(ns.Stats.ARROW, 1, true),
+    "the main hand's hover says what an item's window would make of it: " .. hovered)
 -- worn with an enchantment's 2 more on each hit, in the base the game gives: kept for the sword tried, asked (it may
 -- go with the weapon)
 UnitDamage = function()
@@ -141,6 +195,14 @@ local kept = text("MAINHAND_DAMAGE")
 gone()
 expect(kept == object("MAINHAND_DAMAGE").label .. " " .. BLUE .. math.floor(52 + tried) .. "-" .. math.ceil(82 + tried)
     .. "|r " .. ns.Stats.UNKNOWN, "the main hand doesn't keep, asked, what its base holds beside the weapon: " .. kept)
+-- (its card kept open: the guess where it is, what else the base holds asked though it stays, the sword's own not)
+local keptCard, wide = pinned("MAINHAND_DAMAGE", 3002, 62)
+expect(keptCard:find(ns.L.STAT_OTHER .. "\n+2 " .. ns.Stats.UNKNOWN, 1, true)
+    and keptCard:find(ns.Stats.Became("30 - 45", "50 - 80"), 1, true)
+    and not keptCard:find(ns.Stats.Became("30 - 45", "50 - 80") .. " " .. ns.Stats.UNKNOWN, 1, true),
+    "the main hand's card kept open doesn't ask its guess where it is: " .. keptCard)
+-- (its sources' column wider for what would be beside, as every card's)
+expect(wide == true, "the main hand's card kept open isn't wider for its sources' arrows")
 -- a druid in a form strikes with its paws: a weapon tried changes nothing of its hits
 local druid, shapeshift = UnitClass, GetShapeshiftForm
 UnitClass = function()
@@ -172,6 +234,10 @@ expect(object("OFFHAND_DAMAGE") == nil and both == object("MELEE_DPS").label .. 
     .. ns.Format.Decimal(dps, 1) .. "|r " .. ns.Stats.UNKNOWN,
     "with no off-hand weapon, a first one there isn't said by the damage a second, asked, or a line of the off hand "
     .. "shows: " .. both)
+-- (its card kept open: the off hand's row comes, from 0, its half asked)
+local bothCard = pinned("MELEE_DPS", 3003, 63)
+expect(bothCard:find(ns.Stats.Became("0", ns.Format.Decimal(12.5 / 1.8, 1)) .. " " .. ns.Stats.UNKNOWN, 1, true),
+    "the damage a second's card kept open doesn't say the off hand a first weapon would come to, asked: " .. bothCard)
 -- two weapons worn (a dagger in the off hand: its line), a two-handed one tried: the off hand left empty, « Aucune »
 local function equipped()
     F.Fire("PLAYER_EQUIPMENT_CHANGED")
@@ -193,6 +259,10 @@ seen()
 gone()
 expect(emptied == object("OFFHAND_DAMAGE").label .. " " .. BLUE .. ns.G("NONE", "None") .. "|r",
     "the off hand isn't left empty by a two-handed weapon tried: " .. emptied)
+-- (its card kept open: the hand « Aucune », its damage down to 0)
+local emptiedCard = pinned("OFFHAND_DAMAGE", 3004, 64)
+expect(emptiedCard:find(ns.G("NONE", "None") .. "\n" .. ns.Stats.Became("25 - 35", "0"), 1, true),
+    "the off hand's card kept open isn't emptied by a two-handed weapon tried: " .. emptiedCard)
 -- a shield tried there: no weapon in it, « Aucune »
 F.items[3007] = { class = 4, subclass = 6, equip = "INVTYPE_SHIELD" }
 hover(3007, 67)
@@ -220,6 +290,14 @@ local bare, weaker = text("MAINHAND_DAMAGE"), text("STRENGTH")
 local twoHand = object("MAINHAND_DAMAGE").label
 gone()
 expect(twoHand == ns.G("INVTYPE_2HWEAPON", "Two-Hand"), "a two-handed weapon's line isn't named so: " .. twoHand)
+-- (its card kept open: the fists' own and what the power adds at their speed asked, the original server's; the hand
+-- named by the fists' own skill, as the card's skill line)
+table.insert(F.skills, { skillID = 162, name = "Mains nues", rank = 140, maxRank = 140, cat = 6 })
+local fistsCard = pinned("MAINHAND_DAMAGE", 3007, 67)
+table.remove(F.skills)
+expect(fistsCard:find("Mains nues\n" .. ns.Stats.Became("30 - 45", "1 - 2") .. " " .. ns.Stats.UNKNOWN, 1, true)
+    and fistsCard:find(ns.Stats.Became("+54", "+38") .. " " .. ns.Stats.UNKNOWN, 1, true),
+    "the main hand's card kept open doesn't ask the fists a shield tried leaves it: " .. fistsCard)
 -- (a one-handed weapon tried in its place: the two-handed one's strength gone with it, the main hand the sword's)
 hover(3002, 62)
 local swapped, swappedStrength = text("MAINHAND_DAMAGE"), text("STRENGTH")

@@ -1558,8 +1558,8 @@ BREAKS = [
      "    if set and set.imported and macros > 0 then\n", "    if false then\n"),
     ("would be: two figures a row run into its name", "hud/addon/KaLiHUD/UI/Hub/Infos/StatCard.lua",
      "    WIDTHS.sources = SOURCES + (states > 0 and (states - 1) * cell + (data.wide and CELL_WIDER or 0)\n"
-     "        or (data.wide and WIDER or 0))\n    FIGURE = FIGURES + (data.wide and WIDER or 0)\n",
-     "    WIDTHS.sources = SOURCES + (states > 0 and (states - 1) * cell or 0)\n    FIGURE = FIGURES\n"),
+     "        or (data.wide and WIDER or 0))\n",
+     "    WIDTHS.sources = SOURCES + (states > 0 and (states - 1) * cell or 0)\n"),
     # One right-click, the padlock deciding as Edit Mode does (Ikar 2026-11-17: "Let's focus on having a consistent
     # right click"), and the padlock as a cap, gold with its aura while open ("make it like a bar cap")
     ("one right-click: another addon's object's own taken while the padlock is shut", MENUS,
@@ -2550,10 +2550,8 @@ BREAKS = [
     ("issue 5: a class's own attack power below 0 read as the addon's mistake", STATS,
      "                    row.name, row.measured = parts[i].name, true\n",
      "                    row.name = parts[i].name\n", "test:cards"),
-    ("issue 5: the block value's point taken off without a shield", STATS,
-     "        -- strength's point; « Autres 1 » while it was taken off there too)\n        if block and block > 0 then\n",
-     "        -- strength's point; « Autres 1 » while it was taken off there too)\n        if #list > 0 then\n",
-     "test:cards"),
+    # (« issue 5: the block value's point taken off without a shield », gone 2026-11-27: the point's rule is the
+    # class's now, its breaks « block value: … » below)
     ("bar menu: no options in it", MENUS, '    Menus.Hold(root:CreateButton(ns.G("OPTIONS", "Options"), function()\n'
      "        ns.SafeCall(ns.Options.Open)\n    end))\n", ""),
     ("bar menu: no bug report in it", MENUS, "    Menus.Hold(root:CreateButton(L.REPORT_TITLE, function()\n"
@@ -2575,4 +2573,59 @@ BREAKS = [
     ("kept: a worn item's info arrived, looked for in no slot", STATS, '        if GetInventoryItemID("player", slot) == item then\n            Tried.NewWorld()\n', '        if false then\n            Tried.NewWorld()\n', 'test:kept'),
     ("kept: the spells' event lets the tallies go, no passive changed", STATS, '    if knownList and Tried.SamePassives(knownList) then\n        return\n    end\n    knownList = nil\n', '    knownList = nil\n', 'test:kept'),
     ("kept: a passive learnt, the spells' event alone, not read", STATS, 'function Tried.SamePassives(list)\n', 'function Tried.SamePassives(list)\n    do return true end\n', 'test:kept'),
+    # A weapon oil or stone updates the attributes at once (the buff frame's own events)
+    ("kept: a weapon's oil followed at the next of the sheet's events alone", STATS,
+     '    "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED",\n', '    "PLAYER_REGEN_ENABLED",\n', "test:kept"),
+    # Ikar 2026-11-27, in game: "There is a block value issue" (a shaman with no shield, the game one point under)
+    ('block value: the point taken off with a shield alone', STATS, '        if Tried.BLOCKERS[classFile] and (named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0) then\n', '        if block and block > 0 then\n', 'test:cards'),
+    ('block value: the point taken off every class', STATS, '        if Tried.BLOCKERS[classFile] and (named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0) then\n', '        if named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0 then\n', 'test:cards'),
+    ('block value: the point not kept where the gear alone gives one', STATS, '        if Tried.BLOCKERS[classFile] and (named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0) then\n', '        if Tried.BLOCKERS[classFile] and named >= 1 then\n', 'test:cards'),
+    ('block value: the point taken off a figure of 0', STATS, '        if Tried.BLOCKERS[classFile] and (named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0) then\n', '        if Tried.BLOCKERS[classFile] then\n', 'test:cards'),
+    # Ikar 2026-11-27: "can't we settle down the sitted ... ? Do some research" (a third more, the game's own sum)
+    ("regen: the seated figure still asked", STATS, '                        cells[n] = figure(key, spirit)\n', '                        cells[n] = figure(key, spirit) .. " ?"\n', "test:regen"),
+    ("regen: the seated rule not said", STATS, '        lines[#lines + 1] = L.STAT_SEATED\n', '', "test:regen"),
+    # Ikar 2026-11-27: "Same for the other question marks" (the shaman's own share, the same at every level)
+    ("class share: the shaman's asked still", STATS, '                Tried.Confirm(rows, spec, t.channel, rest)\n', '', 'test:cards'),
+    ('class share: named whatever the leftover', STATS, '    if row and row.asks and type(v) == "number" and type(rest) == "number" and math.abs(rest - v) < 0.005 then\n', '    if row and row.asks and type(v) == "number" then\n', 'test:cards'),
+    # Ikar 2026-11-27: "some stats don't follow the design with the a savoir in the middle, source on the left"
+    ('layout: the thorns at 0 with no « Aucune »', STATS, '        elseif s.figure then\n', '        elseif false then\n', 'test:rows'),
+    # (the review of the same day, Ikar: "Do a full review of your last changes.": every card its sources first, a
+    # weapon's taken apart as it is, its card kept open following what is tried in every case)
+    ('layout: the movement at 100 % with no « Aucune »', STATS, '    neutral = 100,\n', '', 'test:rows'),
+    ("layout: a rage's regeneration without its sources", STATS, 'STAT_BY_KEY.REGEN.rows = function()\n', 'Tried.REGEN_ROWS = function()\n', 'test:rows'),
+    ("layout: a druid's paws taken apart by its staff", STATS, '    if Tried.Paws(slot) or Tried.Wand(slot, tried) then\n', '    if Tried.Wand(slot, tried) then\n', 'test:rows'),
+    ("layout: a wand's damage taken apart by the ranged attack power", STATS, '    if Tried.Paws(slot) or Tried.Wand(slot, tried) then\n', '    if Tried.Paws(slot) then\n', 'test:rows'),
+    ("layout: a weapon's flat bonuses left out where its own is unread", STATS, '            power = 0, rest = pos + neg, pct = pct, shared = shared, asked = asked, unsure = unsure }\n', '            power = 0, rest = 0, pct = pct, shared = shared, asked = asked, unsure = unsure }\n', 'test:rows'),
+    ("layout: the damage's share not in the language's percent", STATS, '            and ((h.pct > 1 and "+" or "-") .. Format.PercentOf(math.abs(h.pct - 1) * 100, 1)) or nil,\n', '            and ((h.pct > 1 and "+" or "-") .. Format.Decimal(math.abs(h.pct - 1) * 100, 1) .. "%") or nil,\n', 'test:rows'),
+    ('layout: « Aucune » for a hand in a fight', STATS, '    if ns.InCombat() then\n        return nil\n    end\n    return Tried.NO_ROWS\n', '    return Tried.NO_ROWS\n', 'test:rows'),
+    ("follow: a weapon's sources not following what is tried", STATS, '        t, why = Tried.Tried(Tried.HandParts, slot)\n', '        t, why = nil, nil\n', 'test:follow'),
+    ("follow: a hand that comes not said on the damage a second's card", STATS, '        if hand or other then\n', '        if hand then\n', 'test:follow'),
+    ('follow: a hand emptied not said on its card', STATS, '    local trying = t ~= nil or why == "none" or why == "unknown"\n', '    local trying = t ~= nil or why == "unknown"\n', 'test:follow'),
+    ('follow: a weapon tried unread not asked on its card', STATS, '    if why == "unknown" then\n        for part in pairs(now) do\n', '    if false then\n        for part in pairs(now) do\n', 'test:follow'),
+    ("follow: an estimate's guess not asked where it stays", STATS, '        return (asked and now) and (now .. " " .. UNKNOWN) or now\n', '        return now\n', 'test:follow'),
+    ('follow: the fists not asked on their card', STATS, '    local unsure = asked and (own == Tried.FISTS or (slot == 17 and not (tried == nil and own or Tried.WeaponOf(17))))\n', '    local unsure = asked and slot == 17 and not (tried == nil and own or Tried.WeaponOf(17))\n', 'test:follow'),
+    ("follow: an off hand's half not asked on its card", STATS, '    local unsure = asked and (own == Tried.FISTS or (slot == 17 and not (tried == nil and own or Tried.WeaponOf(17))))\n', '    local unsure = asked and own == Tried.FISTS\n', 'test:follow'),
+    ("follow: a weapon's own asked though its tooltip says it", STATS, '    local unsure = asked and (own == Tried.FISTS or (slot == 17 and not (tried == nil and own or Tried.WeaponOf(17))))\n', '    local unsure = asked\n', 'test:follow'),
+    # (the second review of the same day, Ikar: "Do a full review of your latest changes. Be thourough.")
+    ("follow: the fists named « Aucune »", STATS, '    if not link and slot == 16 then\n', '    if false then\n', 'test:follow'),
+    ("follow: a line's hover following an item's window on its sources", STATS, '        local ok, rows = ns.SafeCall(s.rows, keep)\n', '        local ok, rows = ns.SafeCall(s.rows, true)\n', 'test:follow'),
+    ("follow: a weapon's sources not wider for their arrows", STATS, '            data.wide = data.wide or rows.wide\n', '', 'test:follow'),
+    ("follow: an estimate's guess with no row of its own not asked", STATS, '    elseif trying and guess.asked and not guess.unsure then\n', '    elseif false then\n', 'test:follow'),
+    # (Ikar, of the same screenshot: "Review the screenshot. All issues appeared there.")
+    ("screenshot: the physical damage at its nothing a table of dashes", STATS, '    data.columns, data.sources = nil, Tried.NoRows()\n', '', 'test:rows'),
+    ("screenshot: the game's texts' figures not the language's", STATS, '    if not said.converts then\n', '    if true then\n', 'test:rows'),
+    ("screenshot: a blocked blow « -2 … less »", STATS, 'and v > 0 and number(v) or nil, L.STAT_GIVES_BLOCKED)\n', 'and v > 0 and ("-" .. number(v)) or nil, L.STAT_GIVES_BLOCKED)\n', 'test:rows'),
+    ("screenshot: the block's chance whole", STATS, '        local v = ns.Plain(GetBlockChance())\n        return v and percent(v)\n', '        local v = ns.Plain(GetBlockChance())\n        return v and Format.Percent(v / 100)\n', 'test:rows'),
+    ("screenshot: the block's chance it would have whole", STATS, '    BLOCK = function(v)\n        return percent(v)\n    end,\n', '    BLOCK = function(v)\n        return Format.Percent(v / 100)\n    end,\n', 'test:follow'),
+    ("screenshot: a source's name cut by a figure's reserve", STATCARD, '                left:SetWidth(width - (inX - x) - math.ceil(right:GetStringWidth() or 0) - FIGURE_GAP)\n', '                left:SetWidth(width - (inX - x) - max(70, math.ceil(right:GetStringWidth() or 0) + 6))\n', 'test:rows'),
+    ("follow: a line's hover following an item's window in its notes", STATS, '        if slot and Tried.cardKept and Tried.what and not ns.InCombat() then\n', '        if slot and Tried.what and not ns.InCombat() then\n', 'test:follow'),
+    ("follow: the card kept open's notes not following what is tried", STATS, '    Tried.cardKept = keep\n', '    Tried.cardKept = nil\n', 'test:follow'),
+    ("layout: a weapon's damage without its sources", STATS, 'STAT_BY_KEY.MAINHAND_DAMAGE.rows = function(keep)\n    return Tried.WeaponRows(16, keep)\nend\n', '', 'test:rows'),
+    ('layout: the damage a second without its sources', STATS, ', rows = function(keep) return Tried.DpsRows(d[2], keep) end }', ' }', 'test:rows'),
+    ("layout: a weapon's damage without the attack power's", STATS, '        power = h.own and h.ap ~= 0 and Tried.SignedFigure(h.power) or nil,\n', '        power = nil,\n', 'test:rows'),
+    ("layout: the damage a second without the attack power's", STATS, '        power = apart and ap ~= 0 and Tried.SignedFigure(power, 1) or nil,\n', '        power = nil,\n', 'test:rows'),
+    ("layout: a weapon's own damage unread, taken apart anyway", STATS, '    if not own then\n        return { low = low, high = high, speed = speed, ap = ap, own = false, weaponLow = baseLow, weaponHigh = baseHigh,\n            power = 0, rest = pos + neg, pct = pct, shared = shared, asked = asked, unsure = unsure }\n    end\n', '    own = own or { low = 0, high = 0, speed = speed }\n', 'test:rows'),
+    # Ikar 2026-11-27: "How weapon skills affect damage ? Unclear."
+    ("skill: a weapon's card says not what its skill does", STATS, '        skill(lines, 16)\n        Tried.SkillLines(lines, 16)\n', '        skill(lines, 16)\n', 'test:rows'),
+    ('skill: its glancing blows left out', STATS, '    if type(glancing) == "number" and type(less) == "number" then\n        text = say(G("WEAPON_SKILL_DETAIL_BOSS")', '    if false then\n        text = say(G("WEAPON_SKILL_DETAIL_BOSS")', 'test:rows'),
 ]

@@ -26,12 +26,12 @@ local GOLD, GREY, WHITE = Infos.GOLD, Infos.GREY, Infos.WHITE
 local LABEL = { 0.79, 0.64, 0.35 }
 Card.LABEL = LABEL
 -- From the plate's metal to what it holds, between columns, between a row and the next, a group's rows in from it;
--- each column's width, the room a row keeps for its figure; in the head, from the name to what follows it.
-local PAD, GAP, ROW, INDENT, FIGURE, HEAD_GAP = 10, 18, 2, 10, 70, 16
+-- each column's width, between a row's name and its figure; in the head, from the name to what follows it.
+local PAD, GAP, ROW, INDENT, FIGURE_GAP, HEAD_GAP = 10, 18, 2, 10, 12, 16
 local WIDTHS = { sources = 250, about = 220, effects = 220 }
--- The sources' column and its figures' room as they are, and what both take more when a row holds two figures (what
--- would be beside what is: Stats.lua's data.wide).
-local SOURCES, FIGURES, WIDER = WIDTHS.sources, FIGURE, 80
+-- The sources' column as it is, and what it takes more when a row holds two figures (what would be beside what is:
+-- Stats.lua's data.wide).
+local SOURCES, WIDER = WIDTHS.sources, 80
 -- A table's column a state (the regenerations': Stats.lua's RegenTable, data.columns), and what it takes more beside
 -- what would be.
 local CELL, CELL_WIDER = 74, 40
@@ -401,9 +401,11 @@ local function sources(rows, label, x, y, width, columns, cell)
                 local right = text("GameFontHighlight", row.right, row.rightColor)
                 right:SetJustifyH("RIGHT")
                 right:SetPoint("TOPRIGHT", frame, "TOPLEFT", x + width, y)
-                -- the name cut where its figure starts, a figure wider than its room (a share, what it comes to and
-                -- the question mark: « +10 % (+123) ? ») having run over it (the review of 2026-11-19)
-                left:SetWidth(width - (inX - x) - max(FIGURE, math.ceil(right:GetStringWidth() or 0) + 6))
+                -- the name cut where its own figure starts, a figure wider than a reserve having run over it (a share,
+                -- what it comes to and the question mark: « +10 % (+123) ? », the review of 2026-11-19), and a reserve
+                -- for every row having cut a name a short figure left room for (« Dextérité mentale (Rang 3/ » over
+                -- « 3) » beside « 53 », Ikar's screenshot of 2026-11-27)
+                left:SetWidth(width - (inX - x) - math.ceil(right:GetStringWidth() or 0) - FIGURE_GAP)
                 twoLines(left)
                 height = max(heightOf(left), heightOf(right))
             end
@@ -518,7 +520,6 @@ function Card.Show(owner, data)
     local states, cell = data.columns and #data.columns or 0, CELL + (data.wide and CELL_WIDER or 0)
     WIDTHS.sources = SOURCES + (states > 0 and (states - 1) * cell + (data.wide and CELL_WIDER or 0)
         or (data.wide and WIDER or 0))
-    FIGURE = FIGURES + (data.wide and WIDER or 0)
     for i = 1, f.used do
         f.texts[i]:Hide()
     end
@@ -640,7 +641,8 @@ function Card.Show(owner, data)
     elseif not f:IsShown() then
         place(f, owner)
     end
-    f.owner, f.columns = owner, columns
+    -- (its columns, and whether its sources were drawn wider for what would be: for the tests)
+    f.owner, f.columns, f.wide = owner, columns, data.wide == true
     f:Show()
 end
 

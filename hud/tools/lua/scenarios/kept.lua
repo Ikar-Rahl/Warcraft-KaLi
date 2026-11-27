@@ -289,4 +289,17 @@ do
         "the health's regeneration from a share of the most health doesn't follow it, or counts a debuff: " .. before
         .. " / " .. after .. " / " .. debuffed)
 end
+-- a weapon's oil put on or worn off, its event alone (the buff frame's own, WEAPON_ENCHANT_CHANGED): the lines read
+-- again at once (they waited for the next of the sheet's events)
+F.weaponEnchants[0] = { { hasEnchant = true, enchantType = Enum.ItemEnchantType.Temporary,
+    enchantID = found("^STAMINA:%d+$"), timeLeft = 600000, charges = 0 } }
+local oiled = counted(function()
+    fire("WEAPON_ENCHANT_CHANGED")
+end)
+F.weaponEnchants[0] = nil
+local unoiled = counted(function()
+    fire("WEAPON_ENCHANT_CHANGED")
+end)
+expect(oiled > 0 and unoiled > 0, "a weapon's oil put on or worn off, its event alone, isn't read until the next of the "
+    .. "sheet's events: " .. oiled .. " / " .. unoiled .. " readings")
 expect(errors() == 0, "what is kept errs: " .. select(2, errors()))

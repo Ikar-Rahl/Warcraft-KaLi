@@ -3744,3 +3744,96 @@ worked out anew. In the HUD, two let it all go for nothing:
   quest's own as it leaves the log or its data loads, nothing else.
 - Held: scenario `kept`, another item's info and the spells' event with nothing changed read nothing, a passive learnt
   is read; four breaks, two older ones moved onto the new code.
+
+**The cards in game, 2026-11-27.** Ikar's screenshot of nine cards kept open: "I see some stats don't follow the design
+with the a savoir in the middle, source on the left and effect (if any) on the right. How weapon skills affect damage ?
+Unclear. There is a block value issue. And can't we settle down the sitted rested XP ? Do some research. Same for the
+other question marks." Each answer its own commit.
+- **The block value** of a shaman without a shield said « Erreur de l'add-on -1 »: the game's 2 at 74 strength, the
+  card's 3. The point the game's figure has less than the strength's 20th and the shield's together is the original
+  server's « (Strength / 20) - 1 » (and Allakhazam's), with a shield or without: Ikar's four readings agree (62 and a
+  shield of 7, the game's 9; 79, 68 and 74 with none, its 2). It had been taken off with a shield alone, for issue #5's
+  druid (33 strength and no shield, the game's 1): the Forever guides give the strength's block value to the warrior,
+  the paladin and the shaman alone (Warcraft Tavern), and the point is taken off theirs only (`Tried.BLOCKERS`), never
+  below 0: it comes off wherever the game's figure is above 0, the gear's own block value alone giving it some (found by
+  the review of the same day). Held: scenario `cards`, Ikar's level 28 card a case (`hud/tools/card_cases.py 1`), the
+  druid's still, a shaman of 15 strength, the same with the gear's own; four breaks. Its two rows, « Force » and
+  « Base -1 », stay as Ikar asked (2026-11-28: "I specifically asked for 2 rows", after I had offered to fold them).
+  Unknown still: a class that blocks under 40 strength with no shield (0 by this
+  sum, 1 if the game holds a least of 1 for it as for the druid): its card would say « Autres ».
+- **The health regained seated**, a third more, no longer asked: the game's own sheet counts three quarters of the
+  spirit's health standing (Camelot's `PaperDollFrameStats.lua`, `spiritStandingPenalty = 0.75`, « Assume player is
+  standing »), and the original game's texts say the same (Allakhazam's HP Regen, the Warcraft Wiki: « increased by 33%
+  while sitting »); the original server's half more alone differs. The rule is said in the card's « À savoir »
+  (`RATIOS.HEALTH_REGEN`, `STAT_SEATED`, the question's `STAT_WHY_SEATED` gone). Held: scenario `regen`; two breaks.
+  `/khprobe regen`, read standing then sitting, can still tell.
+- **The shaman's own share** of the dodge and of the melee critical strike, « Chaman 1,7 % ? »: what the game's figure
+  leaves once all else is named (the game gives it not apart, so asked). Ikar's cards read it 1.700 % to the
+  thousandth in both, at levels 26, 27 and 28 (the agility's and the defence's, the weapon skill's and the talents' all
+  of the game's own calls): a share of the class, the same at every level, as the original game's tables give the
+  shaman. Named without the question where the leftover is it to the hundredth (`Tried.CLASS_PART`, `Tried.Confirm`,
+  its tooltip `STAT_CLASS_PART_TIP`); another class's, or a leftover that isn't it, asked still, until read. No source
+  of this game's found gives the classes' own shares (the Forever guides give the agility's alone). Held: scenario
+  `cards`, the two cards of 2026-11-23, and the same leaving 0.3 more; two breaks.
+- **The cards' columns**: the weapon's damage (main hand, off hand, ranged), the damage a second and the thorns had
+  their « À savoir » on the left, a card leaving out a column it has nothing for. Now each has its sources first. A
+  weapon's damage taken apart as the game's sheet adds it up (`Tried.HandParts`, `Tried.WeaponRows`): the weapon's own
+  as its tooltip writes it (`Tried.WeaponOf`), what the attack power adds to each blow (a 14th of it by the weapon's
+  own speed), the off hand's share of both, « Autres » for what else its base holds (an enchantment's, the
+  ammunition's) with the flat bonuses, then the damage's share; the damage a second the same, a second's
+  (`Tried.DpsRows`). A weapon whose tooltip says no damage keeps its base whole, nothing taken apart, as a druid's paws
+  (its form named) and a wand (the original server's wands take nothing of the ranged attack power; the game's sheet
+  says not: nothing claimed either way). Kept open with an item hovered, each source follows it as the line does (Ikar
+  2026-11-26: "Everything should follow, every, single, line"): a hand that would come (from 0) or go (« Aucune », down
+  to 0), a weapon tried that says no damage yet (each asked), an estimate's guess asked where it is, as the line's head
+  asks the whole (what else the base holds, kept though it may go with the weapon, asked though it stays; the fists'
+  damage and speed, the original server's; an off hand's half with no weapon worn there to read it from), the weapon's
+  own and the attack power's share of it not (`asked` and `unsure`, `Tried.Then`). The thorns at 0 say « Aucune », as
+  every value at its nothing whose sources make it (a sum line's figure counts now; the movement's nothing is 100 %), a
+  rage's regeneration at 0 too (else its class with the game's figure, asked); a hand that hits for nothing « Aucune »,
+  never in a fight, where the game may hide its figures (`Tried.NoRows`). Held: scenario `rows` (a sword of 30 - 45 at
+  2,60 under 289 attack power: 30 - 45 and +54, 14,4 and +20,6 a second; the fake's own weapon, its base whole; a
+  druid's paws, a wand, a fight; every card the folder shows with a value, its sources first), `follow` (five cards kept
+  open); 25 breaks. The review of the same day (Ikar: "Do a full review of your last changes.") found the movement's and
+  the rage's cards, the paws, the wand, an unread weapon's flat bonuses, the share's percent and the kept card's sources
+  short of this; a wand tried on its line still takes the ranged attack power's share (`Tried.Hand`, of 2026-11-26):
+  unchanged. The second, the same night ("Do a full review of your latest changes. Be thourough."), found a main hand
+  with no weapon named « Aucune » beside its fists' damage (now the fists' own skill, « Mains nues », as the card's
+  skill line names it); a line's hover, an item's window left open, following it on its sources while its head said
+  the value as it is (now the card kept open alone, as its head: `keep`; that hover's « À savoir », the weapon's speed
+  and its damage a second, still follows it, older than this); the sources' column not widened for its arrows as every
+  other card's (`Tried.Wide`, StatCard's `wide`); an estimate whose guess has no row of its own (a weapon tried with its
+  enchantment's damage unread, one worn unread) unasked among the sources (now « Autres 0 → ? », `Tried.RestRow`); and
+  the fake game without `GetShapeshiftFormInfo`, which the first review had put in `Data/Needs.lua`: the API check at
+  login failed the smoke from then on, unseen. On the way: the helper's first name, `Tried.Signed`, was the stealth's
+  already (the
+  later definition won, the rows written whole): renamed `Tried.SignedFigure`, no other name defined twice.
+- **What a weapon skill does to the damage**, said on the weapon's card (« Masses à deux mains : 111/140 » had stood
+  alone): a blow's damage the same, the skill changes how many land, are dodged or parried, strike critically or glance
+  off (`STAT_SKILL_DAMAGE`), then the game's own sentences against an enemy of the character's level, the Skills tab's
+  figures (0.04 % a point of its defence over the skill) and its glancing blows by the game's own calls at that defence
+  (`Tried.SkillLines`; the raid boss's sentence of the tab, which says them). Held: scenario `rows`; two breaks.
+- **What else the screenshot showed** (Ikar, the same night: "Review the screenshot. All issues appeared there."). The
+  game's own sentences wrote their figures as the game does in every language, « Augmente les chances d'esquiver de
+  6.42% » beside the card's « 6,4 % »: each « %.Nf » is now the language's decimals, a percent after it with the
+  language's own space (`Tried.Said`, `say`; his ruling of 2026-11-21, each language with its own rules; a text with
+  numbered figures, « %2$s », as it is). The physical damage at its nothing showed a table of dashes, « Total - - »:
+  « Aucune » now, as every value at its nothing (`Tried.DualCard`, never in a fight). The block value's effect read
+  « -2 de dégâts en moins », the « less » said twice: unsigned now, as the armour's. The block's chance stood whole,
+  « Blocage 5 % », among tenths, « Esquive 6,4 % »: a tenth now, as the sheet's tooltip writes it (« %.1F »), and what
+  it would be the same. A source's name was cut by a reserve of 70 for every row's figure (« Dextérité mentale (Rang
+  3/ » on one line, « 3) » on the next, beside « 53 »): each name has the room its own figure leaves now (StatCard's
+  `FIGURE_GAP`). Held: scenarios `rows`, `regen`, `follow`; six breaks « screenshot: ». On the way, « would be: two
+  figures a row run into its name » had gone uncaught (the fake measures a head's colour codes, the card wider
+  anyway): the smoke checks where the « À savoir » column starts now. The review of 2026-11-28 ("do an in depth
+  review of all the last changes") found a line's hover, an item's window left open, still saying its « À savoir »'s
+  speed and damage a second as they would be, its head and its sources the value as it is: those notes on the card
+  kept open alone now, as their own comment said (`Tried.cardKept`; two breaks). Still asked: the white hits'
+  ceiling, two figures, until the probe has measured (the bullet below).
+- **Left open, put to Ikar:** what a point of weapon skill short costs, and a raid boss's suppression of the critical
+  strike. The game's own code says 0.04 % a point (the Skills tab, the sheet's enemy chances) and 9 % to miss a raid
+  boss at full skill (`meleeMissChances = { 5.0, 5.2, 5.4, 9.0 }`, declared and unused in `PaperDollFrameStats.lua`);
+  the original game measured more (0.1 % to 0.2 % a point, 8 % or 9 % against the boss, 3 % to 4.8 % of critical
+  strike suppressed); the Forever guides say it is still being checked. The cards keep both figures, marked, until
+  Ikar rules: the game's code alone, or a measure in game (a probe counting the misses, dodges and glancing blows by
+  the enemy's level).

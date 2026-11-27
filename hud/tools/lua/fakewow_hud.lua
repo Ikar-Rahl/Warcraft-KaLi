@@ -2097,6 +2097,13 @@ end
 function GetShapeshiftForm()
     return F.form and 1 or 0
 end
+-- the stance bar's form at an index: its icon, taken, castable, its spell (F.formSpell, none by default)
+function GetShapeshiftFormInfo(index)
+    if index ~= 1 or not F.form then
+        return nil
+    end
+    return 132115, true, true, F.formSpell
+end
 -- What the attributes give, as Forever's sheet works it out (Camelot's PaperDollFrameStats.lua's calls), a warrior's:
 -- 2 attack power a point of strength, half a ranged one a point of agility, a critical strike's percent for 20 of
 -- agility and a spell's for 60 of intellect, the dodge's 4 % from the agility, 10 health a point of stamina past the

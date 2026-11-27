@@ -679,10 +679,11 @@ local LIST = {
         local v = ns.Plain(GetDodgeChance())
         return v and percent(v)
     end },
-    -- whole, as the sheet's (PaperDollFrame_SetBlock)
+    -- to a tenth, as the dodge's and the parry's beside it, the sheet's tooltip's « %.1F » (whole till Ikar's screenshot
+    -- of 2026-11-27: « Blocage 5 % » had stood under « Esquive 6,4 % »)
     { key = "BLOCK", name = function() return G("STAT_BLOCK", "Block") end, value = function()
         local v = ns.Plain(GetBlockChance())
-        return v and Format.Percent(v / 100)
+        return v and percent(v)
     end },
     -- what a block takes off a blow, the sheet's block tooltip's (GetShieldBlock), a value of its own (Ikar 2026-11-23:
     -- "the block value")
@@ -762,6 +763,8 @@ local MOVE = { key = "MOVESPEED", name = function() return G("STAT_MOVEMENT_SPEE
         local speed = movement()
         return speed and Format.Percent(speed)
     end,
+    -- (100 %, the base speed on foot, its total's nothing: « Aucune » on its card where nothing raises it)
+    neutral = 100,
     more = function(tooltip)
         local _, run, _, swim = movement()
         if run then
@@ -1017,6 +1020,28 @@ end
 -- changing none of it. `make(key)` gives what is kept; nil kept as false. While what is tried is read (WOULD), the
 -- world's is read, what it hasn't kept for the pass alone (an item tried, the gear with it).
 Tried.pass, Tried.world, Tried.stale, Tried.generation = {}, {}, {}, 0
+-- The classes whose block value is the strength's 20th less 1, with a shield or without, the whole cut: the original
+-- server's sum and Allakhazam's « (Strength / 20) - 1 »; the warrior, the paladin and the shaman alone get it of their
+-- strength by the Forever guides (Warcraft Tavern). Ikar's shaman, 2026-11-23 to 27: 62 and a shield of 7, the game's
+-- 9; 79, 68 and 74 with none, its 2 (taken off with a shield alone, « Erreur de l'add-on -1 »). Issue #5's druid, 33
+-- and no shield, the game's 1: the strength's point whole for the other classes.
+Tried.BLOCKERS = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+-- A class's own share of a chance, what the game's figure leaves once all else is named (the game gives it not apart:
+-- baseRows asks it), seen the same at every level read: named without its question where the leftover is it, to the
+-- hundredth (Ikar 2026-11-27, of the cards' question marks: "Same for the other question marks"). The shaman's: 1.7 %
+-- of dodge and of melee critical strike, to the thousandth, at levels 26, 27 and 28 (Ikar's cards of 2026-11-23 to
+-- 27); the original game's tables give the shaman 1.7 % too. Others asked until read (`m` the melee's channel).
+Tried.CLASS_PART = { SHAMAN = { DODGE = 1.7, m = 1.7 } }
+function Tried.Confirm(rows, spec, channel, rest)
+    local row = rows[1]
+    local _, classFile = UnitClass("player")
+    local seen = Tried.CLASS_PART[classFile]
+    local v = seen and (spec == SOURCES.DODGE and seen.DODGE or spec == SOURCES.CRITCHANCE and channel and seen[channel])
+    if row and row.asks and type(v) == "number" and type(rest) == "number" and math.abs(rest - v) < 0.005 then
+        row.asks = nil
+        row.tip = { lines = { string.format(L.STAT_CLASS_PART_TIP, row.name, Format.PercentOf(v, 1)) } }
+    end
+end
 Tried.WORLD = { stats = true, link = true, kinds = true, auras = true, quiver = true, enchanted = true, gear = true }
 function Tried.NewPass()
     -- (each kind's table kept, emptied: made anew at each pass, the profile of 2026-11-27)
@@ -2367,9 +2392,8 @@ local PARTS = {
         return list
     end,
     -- the shield's own block, as its tooltip writes it (« Bloquer : 20 », SHIELD_BLOCK_TEMPLATE: the game's data has it
-    -- not), the strength's, one point in 20 as the sheet's strength tooltip says, and the point the game's figure has
-    -- less than both (Ikar's screenshot of 2026-11-23: a shield's 7 and the strength's 3, the game's 9; « Erreur de
-    -- l'add-on -1 » while it was left out)
+    -- not), the strength's, one point in 20 as the sheet's strength tooltip says, and for a class that blocks the point
+    -- the game's figure has less than both, shield or none (Tried.BLOCKERS)
     BLOCKVALUE = function()
         local list = {}
         local link = wornLink(17)
@@ -2384,9 +2408,10 @@ local PARTS = {
                 list[#list + 1] = { name = G("SPELL_STAT1_NAME", "Strength"), points = v }
             end
         end
-        -- (with a shield alone: Ikar's druid of issue #5, 2026-11-24, no shield and 33 strength, the game's 1, the
-        -- strength's point; « Autres 1 » while it was taken off there too)
-        if block and block > 0 then
+        -- (never below 0: a figure of 0 has none to lose; the gear's own block value counted in it, as the game does)
+        local _, classFile = UnitClass("player")
+        local named = (block and block > 0 and block or 0) + (strength and floor(strength / STRENGTH_PER_BLOCK) or 0)
+        if Tried.BLOCKERS[classFile] and (named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0) then
             list[#list + 1] = { name = L.STAT_BASE, points = -1, tip = { lines = { L.STAT_BLOCK_BASE_TIP } } }
         end
         return list
@@ -2957,6 +2982,7 @@ local function sourcesOf(s, withNext, full)
                 list[#list + 1] = { name = L.STAT_OTHER, points = rest, other = true, percent = spec.percent == true }
             else
                 local rows, left = baseRows(spec, rest, spec.percent, true)
+                Tried.Confirm(rows, spec, t.channel, rest)
                 for i = #rows, 1, -1 do
                     table.insert(list, 1, rows[i])
                 end
@@ -3086,12 +3112,69 @@ local function level()
     return UnitLevel("player") or 0
 end
 
--- One of the game's texts with its figures in; nil when the game has it not, or a figure is hidden or missing.
+-- A game's text's figures as its language writes them: each « %.2f » the language's decimals, a percent sign after one
+-- with the language's own space (the game writes « 6.42% » in every language: « Augmente les chances d'esquiver de
+-- 6.42% » beside its card's « 6,4 % », Ikar's screenshot of 2026-11-27; his ruling of 2026-11-21, each language with
+-- its own rules). By the text, worked out once: the pattern, each figure's places and whether a percent follows it
+-- (false: as it is); a text with numbered figures (« %2$s ») as it is.
+Tried.SAID = {}
+function Tried.Said(text)
+    local said = Tried.SAID[text]
+    if said then
+        return said
+    end
+    local out, kinds, from, skip, converts = {}, {}, 1, nil, false
+    for start, spec, conv, after in text:gmatch("()%%([^%a%%]*)([%a%%])()") do
+        out[#out + 1] = text:sub(from, start - 1)
+        from = after
+        if start == skip then
+            skip = nil
+        elseif conv == "%" then
+            out[#out + 1] = "%%"
+        elseif spec:find("$", 1, true) then
+            said = { pattern = text, kinds = {} }
+            break
+        elseif conv == "f" or conv == "F" then
+            local percent = text:sub(after, after + 1) == "%%"
+            kinds[#kinds + 1] = { places = tonumber(spec:match("%.(%d+)")) or 6, percent = percent }
+            skip, converts = percent and after or nil, true
+            out[#out + 1] = "%s"
+        else
+            kinds[#kinds + 1] = false
+            out[#out + 1] = "%" .. spec .. conv
+        end
+    end
+    if not said then
+        out[#out + 1] = text:sub(from)
+        said = { pattern = table.concat(out), kinds = kinds, converts = converts }
+    end
+    Tried.SAID[text] = said
+    return said
+end
+Tried.sayArgs = {}
+-- One of the game's texts with its figures in (Tried.Said); nil when the game has it not, or a figure is hidden or
+-- missing.
 local function say(text, ...)
     if type(text) ~= "string" then
         return nil
     end
-    local ok, out = pcall(string.format, text, ...)
+    local said = Tried.Said(text)
+    if not said.converts then
+        local ok, out = pcall(string.format, text, ...)
+        return ok and out or nil
+    end
+    local n, args = select("#", ...), Tried.sayArgs
+    for i = 1, n do
+        local v, kind = (select(i, ...)), said.kinds[i]
+        if kind and type(v) == "number" then
+            v = kind.percent and Format.PercentOf(v, kind.places) or Format.Decimal(v, kind.places)
+        end
+        args[i] = v
+    end
+    local ok, out = pcall(string.format, said.pattern, unpack(args, 1, n))
+    for i = 1, n do
+        args[i] = nil
+    end
     return ok and out or nil
 end
 
@@ -3611,7 +3694,9 @@ end
 GIVES.BLOCKVALUE = function()
     local list, v = {}, ns.Plain(GetShieldBlock())
     v = type(v) == "number" and v + Tried.Change("BLOCKVALUE") or v
-    tile(list, type(v) == "number" and v > 0 and ("-" .. number(v)) or nil, L.STAT_GIVES_BLOCKED)
+    -- (unsigned, its caption « less » already: « -2 de dégâts en moins » had said it twice, Ikar's screenshot of
+    -- 2026-11-27; as the armour's « 19,90 % de dégâts physiques subis en moins »)
+    tile(list, type(v) == "number" and v > 0 and number(v) or nil, L.STAT_GIVES_BLOCKED)
     return list
 end
 GIVES.BLOCK = function()
@@ -3745,13 +3830,14 @@ do
     end
     -- (the hand `slot`'s with what is tried on the card kept open, Tried.what: its speed and its damage a second as
     -- they would be, the figure as it is greyed, the arrow, the blue; Tried.Hand; Ikar 2026-11-26: "Everything should
-    -- follow, every, single, line")
+    -- follow, every, single, line". On that card alone, Tried.cardKept: a line's hover, drawn while an item's window
+    -- stays open, said them too, its head and its sources the value as it is; the review of 2026-11-28)
     local function weapon(lines, speed, low, high, slot)
         if type(speed) ~= "number" or speed <= 0 then
             return
         end
         local wouldLow, wouldHigh, wouldSpeed, doubt
-        if slot and Tried.what and not ns.InCombat() then
+        if slot and Tried.cardKept and Tried.what and not ns.InCombat() then
             local was, full = WOULD, Tried.Full()
             WOULD = full
             local ok, stands, a, b, c = pcall(Tried.Leaning, Tried.Hand, slot)
@@ -3825,6 +3911,13 @@ do
         blockValue(lines)
     end
     RATIOS.BLOCKVALUE = blockValue
+    -- seated or lying down, the spirit's health a third more: the game's own sheet counts three quarters of it standing
+    -- (Camelot's PaperDollFrameStats.lua, spiritStandingPenalty 0.75), as the original game's texts say (Allakhazam's
+    -- and the Warcraft Wiki's « increased by 33% while sitting »); the original server's half more alone differs (Ikar
+    -- 2026-11-27, of its question mark: "can't we settle down the sitted ... ? Do some research")
+    RATIOS.HEALTH_REGEN = function(lines)
+        lines[#lines + 1] = L.STAT_SEATED
+    end
     -- the weapon's skill after them, as the sheet's damage tooltip adds it (PaperDollFrame_AddWeaponSkillLine): its
     -- rank, its bonus in brackets, the most it can be trained to (the review of 2026-11-21: the card had none)
     local function skill(lines, slot)
@@ -3842,6 +3935,7 @@ do
         local low, high = ns.Plain(UnitDamage("player"))
         weapon(lines, (ns.Plain(UnitAttackSpeed("player"))), low, high, 16)
         skill(lines, 16)
+        Tried.SkillLines(lines, 16)
     end
     RATIOS.OFFHAND_DAMAGE = function(lines)
         local _, _, low, high = ns.Plain(UnitDamage("player"))
@@ -3849,12 +3943,14 @@ do
         weapon(lines, speed, low, high, 17)
         if type(speed) == "number" and speed > 0 then
             skill(lines, 17)
+            Tried.SkillLines(lines, 17)
         end
     end
     RATIOS.RANGED_DAMAGE = function(lines)
         local speed, low, high = ns.Plain(UnitRangedDamage("player"))
         weapon(lines, speed, low, high, 18)
         skill(lines, 18)
+        Tried.SkillLines(lines, 18)
     end
     -- a resistance's: its points for 1 % of average resistance, against one of the character's level
     -- the « / 115 » after the defence: the skill's most at the level, 5 a level, as the sheet's maxDefense; the
@@ -5270,12 +5366,13 @@ do
         local rows, gear, sets, rest, rests = {}, {}, {}, {}, {}
         for i, e in ipairs(list) do
             if e.base and not e.other and not e.mistake then
-                -- the spirit's: out of casting or standing, seated a third more (asked), 0 in casting or a fight; the
-                -- health's by the spirit tried an estimate, asked standing too (Tried.HealthFromSpirit)
+                -- the spirit's: out of casting or standing, seated a third more (RATIOS.HEALTH_REGEN says it), 0 in
+                -- casting or a fight; the health's by the spirit tried an estimate, asked standing too
+                -- (Tried.HealthFromSpirit)
                 local cells = {}
                 for n, state in ipairs(states) do
                     if state == "seat" then
-                        cells[n] = figure(key, spirit) .. " " .. ask(L.STAT_WHY_SEATED)
+                        cells[n] = figure(key, spirit)
                     elseif state == inner then
                         cells[n] = figure(key, 0)
                     elseif not mana and Tried.SpiritGuess(WOULD) == "estimate" then
@@ -5623,8 +5720,13 @@ local function cardSources(data, s, what, again)
             v = s.total()
         elseif s.numbers then
             v = select(2, s.numbers())
+        elseif s.figure then
+            -- (a sum of its sources alone, Tried.SumLine: the thorns', the threat's, its share a change in percent; Ikar
+            -- 2026-11-27, of a card with its « À savoir » on the left: "some stats don't follow the design")
+            v = s.figure()
         end
-        if v == 0 and not ns.InCombat() then
+        -- (a value's nothing: 0, the movement's 100 %)
+        if v == (s.neutral or 0) and not ns.InCombat() then
             data.sourcesTitle = L.STAT_SOURCES
             data.sources = { { left = G("NONE", "None"), right = "", color = Infos.GREY } }
         end
@@ -5854,10 +5956,13 @@ local function showCard(owner, s, keep, again)
     if not text then
         data.about[1] = { text = L.HIDDEN_IN_FIGHT, color = Infos.WHITE }
     end
+    -- (its notes say what is tried on the card kept open alone, as its head and its sources: Tried.cardKept)
+    Tried.cardKept = keep
     if text and not brokenTexts[s.key] and not ns.SafeCall(cardTexts, data, s) then
         brokenTexts[s.key] = true
         data.about, data.effects, data.tiles = {}, {}, {}
     end
+    Tried.cardKept = nil
     if text and s.sources and not brokenSources[s.key]
         and not ns.SafeCall(cardSources, data, s, keep and Tried.what or nil, again) then
         brokenSources[s.key] = true
@@ -5865,9 +5970,15 @@ local function showCard(owner, s, keep, again)
     end
     -- (a line's own rows, no sources' tally: the item level's, its items)
     if text and s.rows and not brokenSources[s.key] then
-        local ok, rows = ns.SafeCall(s.rows)
+        -- (what is tried followed on the card kept open alone, as its head: the hover's drawn while an item's window
+        -- stays open is the value as it is; its rows with what would be beside, the column wider, as mergeRows')
+        local ok, rows = ns.SafeCall(s.rows, keep)
         brokenSources[s.key] = not ok or nil
-        data.sourcesTitle, data.sources = L.STAT_SOURCES, ok and rows or {}
+        -- (none for a line whose rows are another's: the mana's regeneration's are its table's, Stats.RegenCard)
+        if ok and rows then
+            data.sourcesTitle, data.sources = L.STAT_SOURCES, rows
+            data.wide = data.wide or rows.wide
+        end
     end
     -- what it gives with what is tried, on the card kept open (Tried.Effects): what failed once left as it is
     if keep and Tried.what and #data.tiles > 0 and s.gives and not Tried.brokenEffects[s.key] and not ns.InCombat() then
@@ -5991,7 +6102,7 @@ function Tried.Full()
 end
 Tried.FIGURES = {
     BLOCK = function(v)
-        return Format.Percent(v / 100)
+        return percent(v)
     end,
     MOVESPEED = function(v)
         return Format.Percent(v / 100)
@@ -6159,6 +6270,324 @@ function Tried.WeaponOf(slot, link)
 end
 -- A main hand emptied, its fists: the original server's 1 - 2 at 2,00, Forever's unknown (asked).
 Tried.FISTS = { low = 1, high = 2, speed = 2 }
+
+-- What a hand's weapon skill does to its blows against an enemy of the character's level, in the game's own words
+-- (Ikar 2026-11-27: "How weapon skills affect damage ? Unclear."): a blow's damage the same, the skill changes how many
+-- land, are dodged or parried, strike critically or glance off. The Skills tab's own figures (Camelot's
+-- SkillsFrame.lua, AddWeaponSkillRows: 0.04 % a point of the enemy's defence, five a level, over the skill), its
+-- glancing blows by the game's own calls at that defence (GetGlancingBlowChance, GetGlancingBlowPenalty, the raid
+-- boss's sentence of the tab that says them); a ranged weapon's, the hit and the critical strike alone.
+function Tried.SkillLines(lines, slot)
+    local _, _, _, info = weaponSkill(slot)
+    local rank = type(info) == "table" and ns.Plain(info.rank)
+    local level = ns.Plain(UnitLevel("player"))
+    if type(rank) ~= "number" or type(level) ~= "number" or level <= 0 then
+        return
+    end
+    local skill, defense = rank + (ns.Plain(info.modifier) or 0), level * 5
+    local v = (defense - skill) * -0.04
+    local chance = (v > 0.004 and "+" or v < -0.004 and "-" or "") .. Format.PercentOf(math.abs(v), 2)
+    local glancing = slot ~= 18 and ns.Plain(ns.Call(GetGlancingBlowChance, skill, defense))
+    local less = slot ~= 18 and ns.Plain(ns.Call(GetGlancingBlowPenalty, skill, defense))
+    local text
+    if type(glancing) == "number" and type(less) == "number" then
+        text = say(G("WEAPON_SKILL_DETAIL_BOSS"), chance, chance, Format.Percent(glancing), Format.Percent(less))
+    else
+        text = say(G(slot == 18 and "WEAPON_SKILL_DETAIL_SAME_LEVEL_RANGED" or "WEAPON_SKILL_DETAIL_SAME_LEVEL"), chance,
+            chance)
+    end
+    local header = G("WEAPON_SKILL_DETAIL_SAME_LEVEL_HEADER")
+    lines[#lines + 1] = L.STAT_SKILL_DAMAGE
+    if header and text then
+        lines[#lines + 1] = header
+        for para in (text .. "\n\n"):gmatch("(.-)\n\n") do
+            lines[#lines + 1] = para
+        end
+    end
+end
+
+-- A hand's damage taken apart as the game's sheet adds it up (PaperDollFrame_GetDamage, UnitDamage, UnitRangedDamage):
+-- the weapon's own as its tooltip writes it (Tried.WeaponOf), what the attack power adds to each blow (a 14th of it by
+-- the weapon's own speed, ATTACK_POWER_MAGIC_NUMBER), the off hand's share of both (the game's half, its talents'),
+-- what else its base holds (an enchantment's, the ammunition's) with the flat bonuses, then the damage's share; the
+-- ranged's its share alone, as its line (GetRangedDamage leaves the bonuses out). The weapon's own unread (no line of
+-- its tooltip says it), its base whole, nothing taken apart; a druid in a form strikes with its paws, its weapon
+-- nothing to them, the same; a wand's its own, the ranged attack power nothing to it (the original server's: its
+-- damage magic), the same. With what is tried (WOULD), the hand as Tried.Hand says it would hit, the weapon tried there
+-- its own, the attack power's change with it, what of it is a guess where it is an estimate. Nil where the game hides
+-- its figures or the hand has none, with Tried.Hand's "none" or "unknown" beside where what is tried says so.
+function Tried.HandParts(slot)
+    local low, high, speed, pos, neg, pct, power, asked
+    if WOULD then
+        local a, b, c, d, e, f, g = Tried.Hand(slot)
+        if type(a) ~= "number" then
+            return nil, a
+        end
+        low, high, speed, pos, neg, pct, asked = a, b, c, d or 0, e or 0, f, g == true
+    elseif slot == 18 then
+        speed, low, high = ns.Plain(UnitRangedDamage("player"))
+        pct, pos, neg = select(6, ns.Plain(UnitRangedDamage("player"))), 0, 0
+    else
+        local mainLow, mainHigh, offLow, offHigh, p, n, q = ns.Plain(UnitDamage("player"))
+        local mainSpeed, offSpeed = ns.Plain(UnitAttackSpeed("player"))
+        if slot == 16 then
+            low, high, speed = mainLow, mainHigh, mainSpeed
+        else
+            low, high, speed = offLow, offHigh, offSpeed
+        end
+        pos, neg, pct = p or 0, n or 0, q
+    end
+    if slot == 18 then
+        power = { ns.Plain(UnitRangedAttackPower("player")) }
+    else
+        power = { ns.Plain(UnitAttackPower("player")) }
+    end
+    if not (type(low) == "number" and type(high) == "number" and high > 0 and type(speed) == "number" and speed > 0
+        and type(pct) == "number" and pct > 0 and type(power[1]) == "number") then
+        return nil
+    end
+    local ap = power[1] + (power[2] or 0) + (power[3] or 0)
+        + (WOULD and Tried.Change(slot == 18 and "RANGED_ATTACK_AP" or "ATTACK_AP") or 0)
+    local own
+    local tried = WOULD and WOULD.links and WOULD.links[slot]
+    if Tried.Paws(slot) or Tried.Wand(slot, tried) then
+        own = nil
+    elseif tried ~= nil then
+        own = tried and Tried.WeaponOf(nil, tried) or (slot == 16 and Tried.FISTS or nil)
+    else
+        own = Tried.WeaponOf(slot)
+    end
+    -- (what of an estimate is a guess, as Tried.Hand makes it: what else its base holds, every time (`asked`); the
+    -- weapon's own and the power's too (`unsure`) for the fists, their damage and speed the original server's, and for an
+    -- off hand's half with no weapon worn there to read it from)
+    local unsure = asked and (own == Tried.FISTS or (slot == 17 and not (tried == nil and own or Tried.WeaponOf(17))))
+    local baseLow, baseHigh = low / pct - pos - neg, high / pct - pos - neg
+    local shared = (baseLow + baseHigh) / 2 + pos + neg
+    if not own then
+        return { low = low, high = high, speed = speed, ap = ap, own = false, weaponLow = baseLow, weaponHigh = baseHigh,
+            power = 0, rest = pos + neg, pct = pct, shared = shared, asked = asked, unsure = unsure }
+    end
+    local blow = ap * own.speed / POWER_PER_DAMAGE
+    local share = 1
+    if slot == 17 then
+        share = (baseLow + baseHigh) / (own.low + own.high + 2 * blow)
+    end
+    local weaponLow, weaponHigh = own.low * share, own.high * share
+    local rest = (baseLow + baseHigh) / 2 - (weaponLow + weaponHigh) / 2 - blow * share + pos + neg
+    return { low = low, high = high, speed = speed, ap = ap, own = true, weaponLow = weaponLow, weaponHigh = weaponHigh,
+        power = blow * share, rest = rest, pct = pct, shared = shared, asked = asked, unsure = unsure }
+end
+-- A druid in a form: its paws strike, not its weapon (as Tried.Hand).
+function Tried.Paws(slot)
+    return slot ~= 18 and select(2, UnitClass("player")) == "DRUID" and (ns.Call(GetShapeshiftForm) or 0) ~= 0
+end
+-- A wand in the ranged slot, the one tried there (`link`) or the one worn.
+function Tried.Wand(slot, link)
+    if slot ~= 18 then
+        return false
+    end
+    local ok, _, _, _, _, _, _, subclass = pcall(C_Item.GetItemInfoInstant, link or GetInventoryItemLink("player", 18) or "")
+    return ok and subclass ~= nil and subclass == (Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Wand or 19)
+end
+-- What strikes with the hand: the weapon worn there, or tried there, its form's name for a druid's paws, the fists'
+-- skill for a main hand with none (its own name, as the card's skill line says it: « Mains nues »), « Aucune » for
+-- another hand with none.
+function Tried.HandName(slot)
+    if Tried.Paws(slot) then
+        -- (its fourth value, its spell: pcall itself, ns.Call giving back three)
+        local ok, _, _, _, spell = pcall(GetShapeshiftFormInfo, ns.Call(GetShapeshiftForm))
+        spell = ok and ns.Plain(spell) or nil
+        local name = spell and ns.Plain(ns.Call(C_Spell.GetSpellName, spell))
+        return name or G("NONE", "None"), nil
+    end
+    local tried = WOULD and WOULD.links and WOULD.links[slot]
+    local link = tried == nil and GetInventoryItemLink("player", slot) or tried or nil
+    if not link and slot == 16 then
+        local info = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID
+            and ns.Plain(ns.Call(C_SkillInfo.GetSkillLineInfoByID, SKILL_OF_WEAPON.Unarmed))
+        local name = type(info) == "table" and ns.Plain(info.name)
+        return type(name) == "string" and name ~= "" and name or G("NONE", "None"), nil
+    end
+    return link and itemName(link, slot) or G("NONE", "None"), link and tried == nil and { slot = slot } or nil
+end
+-- A hand's parts' texts, by what they are: the weapon's own (low - high), the attack power's, what else, the damage's
+-- share; nil for one it hasn't.
+function Tried.PartTexts(h)
+    local low, high = max(floor(h.weaponLow + 0.5), 0), max(floor(h.weaponHigh + 0.5), 0)
+    return {
+        weapon = number(low) .. ((low < 100 and high < 100) and " - " or "-") .. number(high),
+        power = h.own and h.ap ~= 0 and Tried.SignedFigure(h.power) or nil,
+        rest = (h.rest >= 0.5 or h.rest <= -0.5) and Tried.SignedFigure(h.rest) or nil,
+        share = (h.pct >= 1.0005 or h.pct <= 0.9995)
+            and ((h.pct > 1 and "+" or "-") .. Format.PercentOf(math.abs(h.pct - 1) * 100, 1)) or nil,
+    }
+end
+-- What fn(...) says with what is tried in place (the card kept open, an item under the pointer: Tried.what), its
+-- first two values; nil without one, in a fight, or where it fails.
+function Tried.Tried(fn, ...)
+    if not Tried.what or ns.InCombat() then
+        return nil
+    end
+    local was = WOULD
+    WOULD = Tried.Full()
+    local ok, v, why = pcall(fn, ...)
+    WOULD = was
+    if not ok then
+        return nil
+    end
+    return v, why
+end
+-- A row's figure as it is, then as it would be where it would change (greyed, the arrow, the blue: Stats.Became),
+-- « 0 » for one that comes or goes; a guess of an estimate asked after, the same or not (as the line's head,
+-- Tried.HandLine).
+function Tried.Then(now, tried, triedOne, asked)
+    if not triedOne then
+        return now
+    elseif now == tried then
+        return (asked and now) and (now .. " " .. UNKNOWN) or now
+    end
+    return Stats.Became(now or "0", tried or "0") .. (asked and " " .. UNKNOWN or "")
+end
+-- The attack power's row's name, its figure after it.
+function Tried.PowerName(slot, ap)
+    local name = slot == 18 and G("RANGED_ATTACK_POWER", "Ranged Attack Power") or G("STAT_ATTACK_POWER", "Attack Power")
+    return name .. " (" .. number(ap) .. ")"
+end
+-- A signed figure, as the sources write theirs (Tried.Signed, below, is the stealth's: whole and coloured).
+function Tried.SignedFigure(v, places)
+    local text = places and Format.Decimal(math.abs(v), places) or number(math.abs(v))
+    return (v < 0 and "-" or "+") .. text
+end
+-- A weapon's damage's card's sources (Ikar 2026-11-27, of its « À savoir » on the left: "source on the left"): the
+-- weapon's own damage, what the attack power adds to each blow, what else, the damage's share; their sum the game's.
+-- A hand that hits for nothing: « Aucune », its sources first all the same; nil in a fight (the game may hide its
+-- figures there: never « Aucune » for what it couldn't know, as cardSources).
+Tried.NO_ROWS = { { left = G("NONE", "None"), right = "", color = Infos.GREY } }
+function Tried.NoRows()
+    if ns.InCombat() then
+        return nil
+    end
+    return Tried.NO_ROWS
+end
+function Tried.WeaponRows(slot, keep)
+    local h = Tried.HandParts(slot)
+    if not h then
+        return Tried.NoRows()
+    end
+    -- (with what is tried, on the card kept open, each row as it would be beside: Ikar 2026-11-26, "Everything should
+    -- follow, every, single, line"; the hand emptied, each down to 0; the weapon tried saying no damage yet, each asked;
+    -- an estimate's guesses asked after)
+    local t, why
+    if keep then
+        t, why = Tried.Tried(Tried.HandParts, slot)
+    end
+    local trying = t ~= nil or why == "none" or why == "unknown"
+    local now, tried, guess = Tried.PartTexts(h), t and Tried.PartTexts(t) or {}, t or {}
+    if why == "unknown" then
+        for part in pairs(now) do
+            tried[part] = UNKNOWN
+        end
+    end
+    local name, tip = Tried.HandName(slot)
+    if trying then
+        name, tip = Tried.Tried(Tried.HandName, slot) or name, nil
+    end
+    local rows = { { left = name, right = Tried.Then(now.weapon, tried.weapon, trying, guess.unsure), tip = tip } }
+    if now.power or tried.power then
+        rows[#rows + 1] = { left = Tried.PowerName(slot, t and t.ap or h.ap),
+            right = Tried.Then(now.power, tried.power, trying, guess.unsure) }
+    end
+    Tried.RestRow(rows, now.rest, tried.rest, trying, guess)
+    if now.share or tried.share then
+        rows[#rows + 1] = { left = G("DAMAGE", "Damage"), right = Tried.Then(now.share, tried.share, trying) }
+    end
+    return Tried.Wide(rows)
+end
+-- The rows, their column wider where one says what would be beside what is (as mergeRows' cards: StatCard's `wide`).
+function Tried.Wide(rows)
+    for _, row in ipairs(rows) do
+        if type(row.right) == "string" and row.right:find(ARROW, 1, true) then
+            rows.wide = true
+            break
+        end
+    end
+    return rows
+end
+-- What else the base holds, as it is and would be, asked where it is a guess; for an estimate whose guess has no row of
+-- its own (a weapon tried with its enchantment's damage unread, one worn unread), « 0 → ? » all the same: the head's
+-- question where it lies (the weapon's own and the power's asked already where they are the guess, `unsure`).
+function Tried.RestRow(rows, now, tried, trying, guess)
+    if now or tried then
+        rows[#rows + 1] = { left = L.STAT_OTHER, right = Tried.Then(now, tried, trying, guess.asked), color = Infos.GREY }
+    elseif trying and guess.asked and not guess.unsure then
+        rows[#rows + 1] = { left = L.STAT_OTHER, right = Tried.Then(nil, UNKNOWN, true), color = Infos.GREY }
+    end
+end
+-- The damage a second's card's sources: each hand's weapon's own, what the attack power adds, what else, the
+-- damage's share, a second's each; their sum the line's, as the sheet's (PaperDollFrame_CalculateDPS).
+-- (each hand's a second by its slot, and the sums of the attack power's, of what else, of the share's, what of them is
+-- a guess; nil with no hand, "unknown" beside where a weapon tried says no damage yet, as the line's, Tried.DpsSum)
+function Tried.DpsParts(slots)
+    local hands, power, rest, share, ap, apart, any, unsure, asked = {}, 0, 0, 0, nil, false, false, false, false
+    for _, slot in ipairs(slots) do
+        local h, why = Tried.HandParts(slot)
+        if why == "unknown" then
+            return nil, why
+        elseif h then
+            local name, tip = Tried.HandName(slot)
+            hands[slot] = { name = name, tip = tip, unsure = h.unsure,
+                text = Format.Decimal((h.weaponLow + h.weaponHigh) / 2 / h.speed, 1) }
+            power, ap, apart, any = power + h.power / h.speed, h.ap, apart or h.own, true
+            rest = rest + h.rest / h.speed
+            share = share + h.shared * (h.pct - 1) / h.speed
+            unsure, asked = unsure or h.unsure, asked or h.asked
+        end
+    end
+    if not any then
+        return nil
+    end
+    return { hands = hands, ap = ap, unsure = unsure, asked = asked,
+        power = apart and ap ~= 0 and Tried.SignedFigure(power, 1) or nil,
+        rest = (rest >= 0.05 or rest <= -0.05) and Tried.SignedFigure(rest, 1) or nil,
+        share = (share >= 0.05 or share <= -0.05) and Tried.SignedFigure(share, 1) or nil }
+end
+function Tried.DpsRows(slots, keep)
+    local d = Tried.DpsParts(slots)
+    if not d then
+        return Tried.NoRows()
+    end
+    -- (with what is tried, on the card kept open, as a weapon's card's (Tried.WeaponRows): a hand that would come or go
+    -- too, from or down to 0)
+    local t, why
+    if keep then
+        t, why = Tried.Tried(Tried.DpsParts, slots)
+    end
+    local trying, unknown, guess = t ~= nil or why == "unknown", why == "unknown", t or {}
+    local function tried(now, would)
+        if unknown then
+            return now and UNKNOWN
+        end
+        return would
+    end
+    local rows = {}
+    for _, slot in ipairs(slots) do
+        local hand, other = d.hands[slot], guess.hands and guess.hands[slot]
+        if hand or other then
+            rows[#rows + 1] = { left = (other or hand).name, tip = not trying and hand.tip or nil,
+                right = Tried.Then(hand and hand.text, tried(hand and hand.text, other and other.text), trying,
+                    other and other.unsure) }
+        end
+    end
+    if d.power or guess.power then
+        rows[#rows + 1] = { left = Tried.PowerName(slots[1], t and t.ap or d.ap),
+            right = Tried.Then(d.power, tried(d.power, guess.power), trying, guess.unsure) }
+    end
+    Tried.RestRow(rows, d.rest, tried(d.rest, guess.rest), trying, guess)
+    if d.share or guess.share then
+        rows[#rows + 1] = { left = G("DAMAGE", "Damage"), right = Tried.Then(d.share, tried(d.share, guess.share), trying) }
+    end
+    return Tried.Wide(rows)
+end
 -- The ammunition a ranged weapon shoots, by its kind: arrows, bullets, none (thrown, a wand).
 function Tried.Ammo(link)
     local ok, _, _, _, _, _, _, subclass = pcall(C_Item.GetItemInfoInstant, link or "")
@@ -6597,7 +7026,16 @@ function Tried.DualCard(data, s, tried)
     data.sources = rowsOf(nil)
     if tried then
         data.sources, data.wide = mergeRows(data.sources, rowsOf(tried)), true
+        return
     end
+    -- nothing gives it, its total nothing in both columns: « Aucune », no table, as every value at its nothing (Ikar's
+    -- screenshot of 2026-11-27: the physical damage's « Total - - » alone); never in a fight (Tried.NoRows)
+    for _, row in ipairs(data.sources) do
+        if not row.rule and not (row.total and row.cells[1] == DASH and row.cells[2] == DASH) then
+            return
+        end
+    end
+    data.columns, data.sources = nil, Tried.NoRows()
 end
 
 -- A holder of sources: a value no line shows, whose rows a line tallies (Tried.Tally).
@@ -6846,6 +7284,32 @@ STAT_BY_KEY.OFFHAND_DAMAGE.available = function()
     return Tried.WornWeapon(17) ~= nil
 end
 STAT_BY_KEY.RANGED_DAMAGE.available = Stats.HasRanged
+-- (their cards' sources: Tried.WeaponRows; `keep`, the card kept open)
+STAT_BY_KEY.MAINHAND_DAMAGE.rows = function(keep)
+    return Tried.WeaponRows(16, keep)
+end
+STAT_BY_KEY.OFFHAND_DAMAGE.rows = function(keep)
+    return Tried.WeaponRows(17, keep)
+end
+STAT_BY_KEY.RANGED_DAMAGE.rows = function(keep)
+    return Tried.WeaponRows(18, keep)
+end
+-- A power that isn't mana (rage, energy, focus): its regeneration the game's alone, which gives not its parts, its
+-- sources first as every card's: « Aucune » at 0, else the class with the game's figure, asked (STAT_WHY_LEFT); the
+-- mana's are its table's (Stats.RegenCard).
+STAT_BY_KEY.REGEN.rows = function()
+    if hasMana() then
+        return nil
+    end
+    local v = ns.Plain(GetPowerRegen())
+    if type(v) ~= "number" then
+        return nil
+    elseif v > -0.05 and v < 0.05 then
+        return { { left = G("NONE", "None"), right = "", color = Infos.GREY } }
+    end
+    local className = UnitClass("player")
+    return { { left = className, right = Format.Decimal(v, 1) .. " " .. ask(string.format(L.STAT_WHY_LEFT, className)) } }
+end
 STAT_BY_KEY.RANGED_ATTACK_AP.available = Stats.HasRanged
 STAT_BY_KEY.MAINHAND_DAMAGE.name = function()
     if Tried.WornWeapon(16) == "INVTYPE_2HWEAPON" then
@@ -6897,7 +7361,7 @@ function Tried.DpsOf(slots, tried)
 end
 for _, d in ipairs({ { "MELEE_DPS", { 16, 17 } }, { "RANGED_DPS", { 18 } } }) do
     local s = { key = d[1], name = function() return G("STAT_DPS_SHORT", "DPS") end,
-        tip = function() return L.STAT_DPS_TIP end }
+        tip = function() return L.STAT_DPS_TIP end, rows = function(keep) return Tried.DpsRows(d[2], keep) end }
     s.value = function()
         local dps = Tried.DpsOf(d[2], nil)
         return dps and Format.Decimal(dps, 1) or nil
@@ -7586,14 +8050,16 @@ end, nil, 1)
 
 -- All read again on each of the sheet's events (PaperDollFrame_OnLoad) that can change one: a buff or a debuff come or
 -- gone (UNIT_AURA: a chance, a haste or a regeneration changes with no other event), talents, gear, the quiver's
--- arrows (BAG_UPDATE), the level; with the power's kind, the form, the skills, the fight's end.
+-- arrows (BAG_UPDATE), the level; with the power's kind, the form, the skills, the fight's end; a weapon's oil or
+-- stone put on or worn off (WEAPON_ENCHANT_CHANGED, WEAPON_SLOT_CHANGED: the buff frame's own, Blizzard_BuffFrame's
+-- BuffFrame.lua; till 2026-11-27 its sources' lines followed it at the next event).
 Infos.Updates(update, {
     "PLAYER_ENTERING_WORLD", "UNIT_STATS", "UNIT_AURA", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
     "UNIT_ATTACK_POWER", "UNIT_RANGED_ATTACK_POWER", "UNIT_DAMAGE", "UNIT_RANGEDDAMAGE", "UNIT_ATTACK_SPEED",
     "UNIT_ATTACK", "UNIT_SPELL_HASTE", "UNIT_RESISTANCES", "UNIT_LEVEL", "COMBAT_RATING_UPDATE", "SPELL_POWER_CHANGED",
     "PLAYER_DAMAGE_DONE_MODS", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
     "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_SHAPESHIFT_FORM", "SKILL_LINES_CHANGED",
-    "PLAYER_REGEN_ENABLED",
+    "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED",
 })
 
 -- ---------- What a card read of the game, for KaLi HUD's check of its cards ----------

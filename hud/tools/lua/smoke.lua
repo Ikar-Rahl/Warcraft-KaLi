@@ -4729,7 +4729,17 @@ do
             F.itemStats[5], F.itemStats[6] = { RESISTANCE0_NAME = 300 }, { RESISTANCE0_NAME = 200 }
             pin("KaLiHUD_Attr_ARMOR")
             local card = KaLiHUDStatCardPinned
-            local narrow = card:GetWidth()
+            -- (where the « À savoir » column starts: past the sources', which two figures a row widen; the card's own
+            -- width grows with its head too, which the fake measures with its colour codes)
+            local function aboutAt()
+                for i = 1, card.used do
+                    local text = card.texts[i]
+                    if text:GetText() == L.STAT_ABOUT then
+                        return select(4, text:GetPoint())
+                    end
+                end
+            end
+            local narrow, narrowAbout = card:GetWidth(), aboutAt()
             -- an item for the chest, whose own armour is 300 now: 450, and 10 of agility, 2 of armour a point. The
             -- value would be 1 510, 170 more; the item worn goes, its figure down to 0, the one tried comes in its own
             -- quality's colour, the agility's share and the gear's sum say both figures; what the game's sums leave
@@ -4746,7 +4756,9 @@ do
                 "the rows that would go, come or change aren't said so, in the blue: " .. t)
             expect(after(L.STAT_OTHER, Color("+" .. Number(680), GOOD)),
                 "what the game's sums leave over isn't as it was beside what would be: " .. t)
-            expect(card:GetWidth() >= narrow + 80, "the card isn't wider for two figures a row")
+            expect(card:GetWidth() >= narrow + 80 and narrowAbout and aboutAt() == narrowAbout + 80,
+                "the card isn't wider for two figures a row: its « À savoir » at " .. tostring(narrowAbout) .. ", then "
+                .. tostring(aboutAt()))
             -- the tooltip gone: the card as it was
             t = gone()
             expect(not t:find(ARROW, 1, true) and lines[2] ~= Color(Number(1510), BLUE) and card:GetWidth() == narrow,

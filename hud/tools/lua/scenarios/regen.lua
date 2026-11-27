@@ -198,11 +198,11 @@ F.auras.HELPFUL[2] = { name = "Nourriture", spellId = 433, points = { 17 } }
 F.auras.HELPFUL[3] = { name = "Rénovation", spellId = 139, points = { 41 } }
 refresh()
 t, lines = hover("HEALTH_REGEN")
-local health = row(lines, L.STAT_COL_STANDING, L.STAT_COL_SEATED, L.STAT_COL_FIGHT) and row(lines, spirit, "15", "20 ?", "0")
+local health = row(lines, L.STAT_COL_STANDING, L.STAT_COL_SEATED, L.STAT_COL_FIGHT) and row(lines, spirit, "15", "20", "0")
     and row(lines, "Peau de démon", "+5", "+5", "+5") and row(lines, "Nourriture", "–", "+17", "–")
     and row(lines, "Rénovation", "+68", "+68", "+68") and row(lines, string.format(L.STAT_RHYTHM, "41", "3"))
     and row(lines, L.STAT_TOTAL, "88", "110", "73") and not t:find(L.STAT_OTHER, 1, true)
-    and t:find(L.STAT_WHY_SEATED, 1, true) and t:find(string.format(L.STAT_GAME_FIGURE, "5 (20)"), 1, true)
+    and t:find(L.STAT_SEATED, 1, true) and t:find(string.format(L.STAT_GAME_FIGURE, "5 (20)"), 1, true)
 expect(health and line("HEALTH_REGEN"):find("73 (88)", 1, true),
     "the health's regeneration isn't a table of its states, eating seated alone, a HoT on its rhythm: " .. t .. " / "
     .. line("HEALTH_REGEN"))
@@ -219,7 +219,7 @@ refresh()
 
 -- the block value: the shield's own as its tooltip writes it (20), the strength's (110 / 20, 5), an item's +11, the
 -- point the game's figure has less (Ikar's screenshot of 2026-11-23: 7 and 3 made 9); nothing left of the game's 35;
--- what a block takes off a blow
+-- what a block takes off a blow, unsigned before its « less » (Ikar's screenshot of 2026-11-27: « -2 … en moins »)
 local shieldBlock = GetShieldBlock
 GetShieldBlock = function()
     return 35
@@ -233,7 +233,7 @@ F.itemLines[17], F.itemStats[6] = nil, nil
 refresh()
 expect(row(lines, "Objet 17", "20") and row(lines, ns.G("SPELL_STAT1_NAME", "Strength"), "5")
     and row(lines, L.STAT_BASE, "-1") and row(lines, "Objet 6", "+11") and not t:find(L.STAT_OTHER, 1, true)
-    and not t:find(L.STAT_ADDON_ERROR, 1, true) and t:find("-" .. Number(35), 1, true),
+    and not t:find(L.STAT_ADDON_ERROR, 1, true) and t:find("\n" .. Number(35) .. "\n" .. L.STAT_GIVES_BLOCKED, 1, true),
     "the block value's card isn't the shield's, the strength's and the items' own: " .. t)
 
 -- a part worked out of a skill against the level's most, with its sum: the defence's 143 of 115 on the dodge; 113,

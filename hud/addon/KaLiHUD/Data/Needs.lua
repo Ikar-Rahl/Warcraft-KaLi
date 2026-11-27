@@ -194,6 +194,7 @@ ns.NEEDS = {
         ["GetSessionTime"] = "",
         ["GetShapeshiftForm"] = "",
         ["GetShapeshiftFormID"] = "",
+        ["GetShapeshiftFormInfo"] = "",
         ["GetShieldBlock"] = "",
         ["GetSpellBonusDamage"] = "",
         ["GetSpellBonusHealing"] = "",
