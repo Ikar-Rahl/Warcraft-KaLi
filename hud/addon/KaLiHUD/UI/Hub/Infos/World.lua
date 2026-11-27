@@ -119,25 +119,29 @@ Infos.Updates(updateLevel, { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "
 
 local CALENDAR = "KaLiHUD_Today"
 
--- Today's events from the calendar's data, whatever month its window shows: { title, all day, hour, minute }.
-local function today()
+-- Today's events from the calendar's data, whatever month its window shows: { title, all day, hour, minute }; with
+-- `counted`, how many alone, none made for them (the item's text, each minute: the profile of 2026-11-27).
+local function today(counted)
     local now = ns.Call(C_DateAndTime.GetCurrentCalendarTime)
     local shown = ns.Call(C_Calendar.GetMonthInfo, 0)
-    local list = {}
+    local list, count = not counted and {} or nil, 0
     if type(now) ~= "table" or type(shown) ~= "table" or not shown.month then
-        return list
+        return list or count
     end
     local offset = (now.year - shown.year) * 12 + now.month - shown.month
     local n = ns.Plain(ns.Call(C_Calendar.GetNumDayEvents, offset, now.monthDay)) or 0
     for i = 1, n do
         local e = ns.Plain(ns.Call(C_Calendar.GetDayEvent, offset, now.monthDay, i))
         if type(e) == "table" and type(e.title) == "string" then
-            local start = type(e.startTime) == "table" and e.startTime or {}
-            list[#list + 1] = { title = e.title, holiday = e.calendarType == "HOLIDAY", hour = start.hour,
-                minute = start.minute }
+            count = count + 1
+            if list then
+                local start = type(e.startTime) == "table" and e.startTime or {}
+                list[#list + 1] = { title = e.title, holiday = e.calendarType == "HOLIDAY", hour = start.hour,
+                    minute = start.minute }
+            end
         end
     end
-    return list
+    return list or count
 end
 
 local function invites()
@@ -170,7 +174,7 @@ Hub.Add(CALENDAR, {
 
 local function updateCalendar()
     local n = invites()
-    Hub.Set(CALENDAR, "text", tostring(#today()) .. (n > 0 and Infos.Color(" +" .. n, "ffffd200") or ""))
+    Hub.Set(CALENDAR, "text", tostring(today(true)) .. (n > 0 and Infos.Color(" +" .. n, "ffffd200") or ""))
 end
 -- The month's events asked of the server once, as the calendar's own button does when it loads: nothing shows.
 Infos.OnStart(function()

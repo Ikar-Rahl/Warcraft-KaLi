@@ -280,9 +280,11 @@ function Model:Track(questID)
     return true
 end
 
-local function watchedSet(world)
-    local list = world:WatchedList()
-    local set = {}
+-- The game's list and the set of it, in the tables given: the model keeps two sets, the last look's and the other, and
+-- one list (the game's list changes at each tracking, and a set was made for it each time).
+local function watchedSet(world, set, list)
+    list = world:WatchedList(list)
+    wipe(set)
     for _, id in ipairs(list) do
         set[id] = true
     end
@@ -297,7 +299,8 @@ function Model:SettleWatches()
     if not self.watched or self.world:InCombat() then
         return false
     end
-    local now, list = watchedSet(self.world)
+    local now, list = watchedSet(self.world, self.spareWatched or {}, self.watchList)
+    self.watchList = list
     for _, questID in ipairs(list) do
         if not self.watched[questID] and not self:GroupOf(questID) then
             self:PlaceTracked(questID)
@@ -313,7 +316,7 @@ function Model:SettleWatches()
             end
         end
     end
-    self.watched = now
+    self.spareWatched, self.watched = self.watched, now
     return true
 end
 

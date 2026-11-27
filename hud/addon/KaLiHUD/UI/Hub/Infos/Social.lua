@@ -12,17 +12,18 @@ local MOST = 30
 -- A message of the day on its button, at most this many letters.
 local MOTD_LETTERS = 28
 
--- The first n letters of a text, whole letters (UTF-8), "…" after when it's longer.
+-- The first n letters of a text, whole letters (UTF-8), "…" after when it's longer: cut where the next starts, no letter
+-- made apart (at each of the guild's events: the profile of 2026-11-27).
 local function letters(text, n)
-    local out, count = {}, 0
-    for ch in tostring(text or ""):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    text = tostring(text or "")
+    local count = 0
+    for at in text:gmatch("()[%z\1-\127\194-\244][\128-\191]*") do
         count = count + 1
         if count > n then
-            return table.concat(out) .. "…"
+            return text:sub(1, at - 1) .. "…"
         end
-        out[#out + 1] = ch
     end
-    return table.concat(out)
+    return text
 end
 
 local function classColored(name, classFile)
@@ -57,23 +58,32 @@ local function guildMotd()
     return type(motd) == "string" and motd or ""
 end
 
--- Its members online: { name, label, level, zone, class }, and how many in all.
-local function guildOnline()
-    local list = {}
+-- Its members online: { name, label, level, zone, class }, and how many in all; with `counted`, how many online alone,
+-- none made for them (the item's text, at each of the roster's events: a big guild's come every few seconds; the
+-- profile of 2026-11-27).
+local function byName(a, b)
+    return ns.TextLess(a.name, b.name)
+end
+local function guildOnline(counted)
+    local list, online = not counted and {} or nil, 0
     if not IsInGuild() then
-        return list, 0
+        return list or 0, 0
     end
     local total = GetNumGuildMembers() or 0
     for i = 1, total do
-        local name, _, _, level, _, zone, _, _, online, _, class = ns.Plain(GetGuildRosterInfo(i))
-        if online and type(name) == "string" then
-            local short = Ambiguate and Ambiguate(name, "guild") or name
-            list[#list + 1] = { name = name, label = classColored(short, class), level = level, zone = zone }
+        local name, _, _, level, _, zone, _, _, isOnline, _, class = ns.Plain(GetGuildRosterInfo(i))
+        if isOnline and type(name) == "string" then
+            online = online + 1
+            if list then
+                local short = Ambiguate and Ambiguate(name, "guild") or name
+                list[#list + 1] = { name = name, label = classColored(short, class), level = level, zone = zone }
+            end
         end
     end
-    table.sort(list, function(a, b)
-        return ns.TextLess(a.name, b.name)
-    end)
+    if not list then
+        return online, total
+    end
+    table.sort(list, byName)
     return list, total
 end
 
@@ -123,8 +133,7 @@ Hub.Add(MOTD, {
 }, "hidden", 610)
 
 local function updateGuild()
-    local list = guildOnline()
-    Hub.Set(GUILD, "text", IsInGuild() and tostring(#list) or "—")
+    Hub.Set(GUILD, "text", IsInGuild() and tostring((guildOnline(true))) or "—")
     local motd = IsInGuild() and guildMotd() or ""
     Hub.Set(MOTD, "text", motd ~= "" and letters(motd, MOTD_LETTERS) or "—")
 end
@@ -144,16 +153,20 @@ Infos.Updates(updateGuild, { "PLAYER_ENTERING_WORLD", "GUILD_ROSTER_UPDATE", "GU
 local FRIENDS = "KaLiHUD_Friends"
 
 -- The friends online in the game: { name, label, level, zone }; and those of Battle.net, how many.
-local function friendsOnline()
-    local list = {}
+-- (with `counted`, how many online alone, none made for them: the item's text, as the guild's)
+local function friendsOnline(counted)
+    local list, online = not counted and {} or nil, 0
     for i = 1, ns.Call(C_FriendList.GetNumFriends) or 0 do
         local f = ns.Plain(ns.Call(C_FriendList.GetFriendInfoByIndex, i))
         if type(f) == "table" and f.connected and type(f.name) == "string" then
-            list[#list + 1] = { name = f.name, label = f.name, level = f.level, zone = f.area }
+            online = online + 1
+            if list then
+                list[#list + 1] = { name = f.name, label = f.name, level = f.level, zone = f.area }
+            end
         end
     end
     local _, bnet = ns.Call(BNGetNumFriends)
-    return list, type(bnet) == "number" and bnet or 0
+    return list or online, type(bnet) == "number" and bnet or 0
 end
 
 Hub.Add(FRIENDS, {
@@ -185,8 +198,8 @@ Hub.Add(FRIENDS, {
 }, "hidden", 620)
 
 local function updateFriends()
-    local list, bnet = friendsOnline()
-    Hub.Set(FRIENDS, "text", tostring(#list + bnet))
+    local online, bnet = friendsOnline(true)
+    Hub.Set(FRIENDS, "text", tostring(online + bnet))
 end
 Infos.Updates(updateFriends, { "PLAYER_ENTERING_WORLD", "FRIENDLIST_UPDATE", "BN_FRIEND_ACCOUNT_ONLINE",
     "BN_FRIEND_ACCOUNT_OFFLINE" })

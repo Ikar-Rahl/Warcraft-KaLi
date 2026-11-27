@@ -620,6 +620,9 @@ No bundled location table is needed, so **GPL-3.0 is no longer forced on the add
 | A log header's `headerSortKey` is 0x40000000 plus its area or 0x20000000 plus its `QuestSort`, and that ID names the header | `Categories`, `open.headers` | API check "log headers" (risk 7) |
 | A class header carries its class's `QuestSort` ID | `Categories.CLASS_SORT` | API check "log headers"; offline against `QuestSort`'s English names |
 | `C_QuestLog.GetInfo` lists every quest, even under a header collapsed in the game's log | `QuestLog.Read` | API check "log listing" (risk 8), which says how many headers were collapsed |
+| Each quest's row gives its ID through `GetQuestIDForLogIndex`, a header's none, and `GetTitleForLogIndex` gives a header's title as `GetInfo` does | `QuestLog.Read`, since 2026-11-27 | API check "log listing" (each ID's own index is its row; a row with no ID is a header) and "log headers" (the two titles the same) |
+| What `GetInfo` gives of a quest, and its tag, don't change while it's in the log, as Blizzard's own `QuestCache` keeps them (`Blizzard_ObjectAPI`'s `Quest.lua`) | `QuestLog.Read`, since 2026-11-27 | None can see the game change them. Read again when the game says the quest's data loaded (`QUEST_DATA_LOAD_RESULT`) and when it comes back to the log |
+| An objective's count is in its text (« 3/8 »), a progress bar's share in `GetQuestProgressBarPercent` | The progress glow, the area's learnt places, since 2026-11-27 | Blizzard's own tracker reads them so (`DoQuestObjectives`). In game: a kill glows its quest |
 | `GetZoneText()` is the name of the area your map shows, so the text of that zone's header | Monde's first zone, the filter's "Zone actuelle" | API check "zone name", every zone visited, through `Data/Maps.lua` made from the game's `UiMapAssignment`. Darkshore's map is named "Sombrivage" but its area "Sombrivage (Darkshore)", the header's text |
 | The quest tags, frequencies, classifications and difficulties are the numbers the filter reads | `Filter.TAG`, `Filter.FREQUENCY`, `Filter.QUESTLINE`, `Filter.DIFFICULTY`, `Filter.CLASSIFICATION` | API check "game numbers" against the game's enums and constants; offline, the tags against `QuestInfo`. Tag 21 is named "Life" there, while Questie calls it Class: the filter shows the game's own name for it and assumes nothing of its meaning |
 | The game tracks 25 quests at most, and `AddQuestWatch` refuses only past them | `Model`, the off-list marker | API check "game numbers" (`MAX_QUEST_WATCHES`) and "tracking limit", which notes each refusal (risk 4) |
@@ -637,6 +640,54 @@ No bundled location table is needed, so **GPL-3.0 is no longer forced on the add
 **Ikar's ruling on 2026-11-09: when something isn't as assumed, a chat message is enough.** Once per game build and addon version, a line in chat says the game doesn't answer quite as the addon expects, so some of what it shows may be wrong, and to type `/kq report`. The first check that fails says it: once the log has loaded after login, at a zone change, or at a refused tracking. A missing game string alone isn't said, as the addon has its own wording for each. Nothing else changes: no fallback, such as taking the zone's name from the map's area.
 
 Not assumptions, because the code works either way: when Blizzard sets up its tracker (sections are parked whenever it adds them), whether it hides an empty host (a stand-in places the rows), frame levels in Blizzard's templates (the windows' X goes above every part), whether Forever loads the group finder (looked for at run time), and the order the game sorts its log in (Monde sorts its own zones since 2026-11-09).
+
+## Lean, 2026-11-27
+
+Ikar, after the same work on KaLi HUD: "Take a look now more in depth for the 2 other add-ons. You know the drill." The
+drill: every allocation of the addon's hot paths traced to its line, the fake game first made to give what the game
+gives, then what changes nothing made to make nothing, each saving held by a budget and by a deliberate break. Offline
+only, in the fake game: nothing seen in game.
+
+**The tools.** `quest/tools/profile.py` plays the addon's life piece by piece on a log as in play (25 quests under 7
+headers, ten tracked, a group of the player's own, two achievements tracked, everything open) and says what each piece
+allocates, line by line; the family's profile (`tools/kali/profile.py`) and its tracer (`F.Trace`, in
+`tools/lua/fakewow.lua`, KaLi HUD's moved there for the three addons) say how. The runner's `lean` part
+(`quest/tools/lua/lean.lua`, about 14 s) holds the hot paths to their budgets.
+
+**The fake first.** `C_QuestLog.GetInfo` had handed the log's row itself, where the game makes a table of the
+`QuestInfo` structure's 27 fields at each call; `GetQuestTagInfo`, the tracked lists and `GetDifficultyColor` were
+the same story, and the watch list's index made a table at each call the game doesn't. Each now gives what the game
+gives. That alone showed what a redraw cost.
+
+**What a redraw cost, and costs.** The tracker redraws at each of the log's events and at a dozen others the game sends
+all the time (money looted, a subzone, the group, the super-tracked quest): every one of them a redraw of the whole
+log. Each made some 210 KB on the addon's lines, 42 KB of it the game's `GetInfo` tables, 22 KB its objectives' tables;
+a redraw that changes nothing now makes nothing, the next frame's timer alone. How:
+
+- **What the game gives once.** A quest's own fields (title, levels, size, frequency, completing itself) and its tag are
+  read from `GetInfo` once, as Blizzard's own `QuestCache` reads them, and its record is the same table from one read to
+  the next; a row is known by its quest's ID (`GetQuestIDForLogIndex`), a header by its title, its sort key read once.
+  A quest is read again when the game says its data loaded, and when it comes back to the log.
+- **Objectives** are read as Blizzard's own tracker reads them, through the leaderboards: no table, and a text the game
+  gives again is the one kept. A progress is a text changing (the count is in it) or a bar's share changing; a count
+  the text doesn't show, as a reputation's points, no longer glows a quest's row nor teaches the area where the player
+  stood.
+- **Everything the redraw builds is kept and filled again:** the tree's nodes by group and header, the layout's lines,
+  each frame's span for dragging, the rows' lines, markers and texts (a text equal to one kept costs nothing: the row
+  keeps its title, the counts and levels are kept by number), the item buttons' slots, the sections' entries, the
+  popups. **A line is kept by what it shows** (a bar by its ID, a group by its key, a quest's line by the quest), not by
+  its place: a menu opened on a group keeps that group's line, and a redraw while it's open (the log changes all the
+  time) no longer risks renaming or deleting another group from it. The smoke checks it.
+- What's tracked (recipes, achievements) is read again only when the game says the tracking changed, as Blizzard's own
+  sections do; the coverage of Blizzard's other sections, looked at after each of their own layouts, makes nothing.
+
+Other figures, on the addon's lines: a hover, a second passing, the wheel, a fight: nothing (the game's timers, its
+list of tasks); a quest tracked or untracked elsewhere: 0.3 KB, its line in Suivi made again; a zone entered, the API
+check's assumptions tried again as designed (the log's headers read whole): some 21 KB, from some 300.
+
+**Left, known.** Login, the frames made (some 580 KB the first time, once); the API check at each zone change, which
+reads the log's headers whole by design (its checks are what the game answers now); a group opened, its quests' lines
+made again (1 KB); a search or a filter, each keystroke (its view, made at each); a drag, a target table each frame.
 
 ## Risks to test in-game
 

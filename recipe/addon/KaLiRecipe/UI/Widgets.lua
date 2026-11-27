@@ -26,9 +26,29 @@ function W.AddonColor()
     return DEFAULT_BLUE[1], DEFAULT_BLUE[2], DEFAULT_BLUE[3]
 end
 
+-- The colour as a table, the same one each time, written again only when the colour changes; and how many times it
+-- has (W.ColorChanges), so the tooltips' kept lines know theirs is still the colour.
+local addonColor, colorChanges = {}, 0
+function W.AddonColorTable()
+    local r, g, b = W.AddonColor()
+    if addonColor[1] ~= r or addonColor[2] ~= g or addonColor[3] ~= b then
+        addonColor[1], addonColor[2], addonColor[3] = r, g, b
+        colorChanges = colorChanges + 1
+    end
+    return addonColor
+end
+function W.ColorChanges()
+    W.AddonColorTable()
+    return colorChanges
+end
+
+-- Each tooltip of a reagent shows the line, every 0.2 s while hovered: the colour is written only when it differs.
 function W.NoteReagentColor(color)
     if type(color) == "table" and type(color.r) == "number" and KaLiRecipeDevDB then
-        KaLiRecipeDevDB.reagentColor = { color.r, color.g, color.b }
+        local c = KaLiRecipeDevDB.reagentColor
+        if not (type(c) == "table" and c[1] == color.r and c[2] == color.g and c[3] == color.b) then
+            KaLiRecipeDevDB.reagentColor = { color.r, color.g, color.b }
+        end
     end
 end
 
@@ -98,8 +118,16 @@ W.CARD = {
 W.PARCHMENT = "QuestBG-Parchment"
 
 -- Some atlases may be missing from a build; a texture without one stays empty rather than green.
+-- (whether the game has each atlas, asked once a name: GetAtlasInfo makes a table at each call, and the bags' marks ask
+-- for theirs at each of the bags' updates)
+local atlases = {}
 function W.SetAtlas(texture, name, useSize)
-    if ns.Call(C_Texture.GetAtlasInfo, name) then
+    local known = atlases[name]
+    if known == nil then
+        known = ns.Call(C_Texture.GetAtlasInfo, name) ~= nil
+        atlases[name] = known
+    end
+    if known then
         texture:SetAtlas(name, useSize)
         return true
     end

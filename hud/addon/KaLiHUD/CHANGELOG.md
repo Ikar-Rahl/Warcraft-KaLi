@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3 (not released yet)
+
+- Hovering an item with the Attributes folder open is about ten times lighter: the lines are worked out from what the character wears and has read once for the whole hover, nothing made for a source that changes nothing, and drawn together once all are, the folder laid out once. Each value's reading is lighter too, and the bar no longer receives every unit's auras to drop them.
+- Lighter in play, everywhere: what changes nothing makes nothing. What you wear, your buffs and your talents are read once and kept until the game says they changed; a buff renewed is compared alone; a fight, a stance, a skill rising or one of the game's many events that change none of your attributes no longer draws them all again. Opening and closing folders, laying out the bar and opening its menu make next to nothing, and logging in does less work, a first install far less. Your guild's and friends' counts, the reputations, the experience and reputation bars and the junk's worth after each loot no longer make a list or a table for each member, faction or bag slot. Drawing the plate (logging in, folding a window, moving frames in Edit Mode) makes four to five times less garbage. The Attributes make nothing at all when one of the game's events changes none of them: the regenerations read your buffs only when they change, and each line's details are worked out only for its card.
+- Lighter still: an item's info the game sends for another addon or the auction house, and a change of your spells that changes none of your passives, no longer make the Attributes read everything again.
+
 ## 0.9.2 (2026-11-26)
 
 - **The Attributes folder, reorganised in five columns:**

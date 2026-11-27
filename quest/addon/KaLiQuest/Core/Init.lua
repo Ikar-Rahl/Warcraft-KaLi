@@ -35,14 +35,16 @@ function ns.Refused(reason)
 end
 
 -- One layout per frame, however many events asked for it. ns.Refresh is set once there's something to draw.
+-- (its function made once: it's asked for at every event the tracker follows)
+local function refresh()
+    if ns.Refresh then
+        ns.Refresh()
+    end
+    -- The options page too, while it shows: an option changed elsewhere (/kq tracker, the gear's menu).
+    if ns.Options and ns.Options.Changed then
+        ns.Options.Changed()
+    end
+end
 function ns.RequestRefresh()
-    ns.Later("refresh", function()
-        if ns.Refresh then
-            ns.Refresh()
-        end
-        -- The options page too, while it shows: an option changed elsewhere (/kq tracker, the gear's menu).
-        if ns.Options and ns.Options.Changed then
-            ns.Options.Changed()
-        end
-    end)
+    ns.Later("refresh", refresh)
 end

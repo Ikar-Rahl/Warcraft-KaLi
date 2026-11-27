@@ -6,22 +6,37 @@ local SelfCheck = ns.SelfCheck
 
 local SAMPLE = 25
 
--- A few recipes the notebook holds, lowest numbers first, so the same ones are tried each time.
+-- A few recipes the notebook holds, lowest numbers first, so the same ones are tried each time: the lowest kept as they
+-- come, in order (the check runs again each time the professions window shows one and the house closes; a list of all
+-- of them had been made and sorted each time, 16 KB for 600).
 local function sample(m)
-    local list = {}
+    local out = {}
+    local function keep(spell)
+        local n = #out
+        if n == SAMPLE then
+            if spell >= out[n] then
+                return
+            end
+            -- (the highest goes: its place is taken)
+            n = n - 1
+        end
+        local at = n + 1
+        while at > 1 and out[at - 1] > spell do
+            out[at] = out[at - 1]
+            at = at - 1
+        end
+        out[at] = spell
+    end
     for spell in pairs(m.db.sightings) do
-        list[#list + 1] = spell
+        keep(spell)
     end
     local c = m:Char(m.me)
-    for spell in pairs(c and c.known or {}) do
-        if not m.db.sightings[spell] then
-            list[#list + 1] = spell
+    if c then
+        for spell in pairs(c.known) do
+            if not m.db.sightings[spell] then
+                keep(spell)
+            end
         end
-    end
-    table.sort(list)
-    local out = {}
-    for i = 1, math.min(SAMPLE, #list) do
-        out[i] = list[i]
     end
     return out
 end

@@ -38,25 +38,29 @@ end
 
 -- Blizzard's MinimalScrollBar, right of the rows in the host's extra 12. Invisible unless the list is scrolling or
 -- the pointer is on it, Ikar's ruling.
-local barToken = 0
-local function showBar()
+-- Each scroll asks again for the fade 0.8 s later: only the last asked plays it, the others waiting out (one function
+-- for them all, made once: a scroll made two at each step).
+local waiting = 0
+local showBar
+local fadeLater = guarded(function()
+    waiting = waiting - 1
+    if waiting > 0 then
+        return
+    end
+    if scrollBar:IsMouseOver() then
+        showBar()
+    else
+        scrollBar.FadeOut:Play()
+    end
+end)
+showBar = function()
     if not scrollBar then
         return
     end
     scrollBar.FadeOut:Stop()
     scrollBar:SetAlpha(1)
-    barToken = barToken + 1
-    local token = barToken
-    C_Timer.After(0.8, guarded(function()
-        if token ~= barToken then
-            return
-        end
-        if scrollBar:IsMouseOver() then
-            showBar()
-        else
-            scrollBar.FadeOut:Play()
-        end
-    end))
+    waiting = waiting + 1
+    C_Timer.After(0.8, fadeLater)
 end
 
 local function buildScrollBar()
@@ -183,11 +187,15 @@ local function place(f, x, y)
     f:SetPoint("TOPLEFT", content, "TOPLEFT", Shared.SIDE + x, -y)
 end
 
--- What the last layout read, so a quest leaving the log keeps its place while it fades.
-local lastQuests, lastOrder, lastPlacement = {}, {}, {}
+-- What the last layout read, so a quest leaving the log keeps its place while it fades: the log as read (the read's
+-- own tables, kept until the next layout reads again: drawn, they're read alone), and each placed quest's group and
+-- place in it.
+local lastQuests, lastOrder = {}, {}
+local placedGroup, placedIndex = {}, {}
 local heldBack = {} -- quests accepted during a fight, drawn once it ends
 local expandPending = false -- a popup arrived during a fight, so the tracker opens once it ends
 
+-- (its record copied, as it stood: the log's records are kept and written again while the quest is in it)
 local function snapshot(id)
     local q = lastQuests[id]
     if not q then
@@ -200,8 +208,11 @@ local function snapshot(id)
             break
         end
     end
-    local p = lastPlacement[id]
-    return { quest = q, after = after, groupID = p and p.groupID, index = p and p.index, lines = ns.Rows.LinesOf(id) }
+    local quest = {}
+    for k, v in pairs(q) do
+        quest[k] = v
+    end
+    return { quest = quest, after = after, groupID = placedGroup[id], index = placedIndex[id], lines = ns.Rows.LinesOf(id) }
 end
 
 -- Leaving quests go back into the log and their group as they were, flagged so their row only fades.
@@ -248,6 +259,46 @@ local function withLeaving(quests, order, groups)
     return copy or groups
 end
 
+-- Each layout's tables, kept from one layout to the next and filled again (the profile of 2026-11-27: some 200 KB at
+-- each layout of a 25 quests' log, a redraw that changed nothing included, at each of the log's events): the log as
+-- read, two pairs, the last layout's and the other, which the next read fills; the log drawn, when quests held back or
+-- leaving change it; the tree's and the lines' states (Tree.Build, Layout.Lines); what was drawn, by kind, and each
+-- frame's span for dragging, one table a place; the recipes and achievements and the bars seen, two of each, the one
+-- the last layout handed on and the one this layout fills.
+local reads = { { {}, {} }, { {}, {} } }
+local shownQuests, shownOrder = {}, {}
+local treeState, linesState = {}, {}
+local drawn = { bars = {}, groups = {}, quests = {}, entries = {} }
+local spans = { bars = {}, groups = {}, rows = {} }
+local spanPool = { bars = {}, groups = {}, rows = {} }
+local entriesSeen, barsSeen = { {}, {} }, { {}, {} }
+local entriesHeld, barsHeld -- the ones the last layout handed on
+
+-- The one of the two not held: wiped, for this layout to fill.
+local function other(two, held)
+    return wipe(two[1] == held and two[2] or two[1])
+end
+
+-- A span of the layout, its kind's table kept by place, written again.
+local function span(kind)
+    local list = spans[kind]
+    local n = #list + 1
+    local s = spanPool[kind][n]
+    if not s then
+        s = {}
+        spanPool[kind][n] = s
+    end
+    list[n] = s
+    return s
+end
+
+local function rowDrawn(id)
+    return drawn.quests[id]
+end
+local function headerDrawn(id)
+    return Tracker.HeaderOf(id, drawn)
+end
+
 local function drawAll()
     if not active or not ns.model or not ns.categories then
         return
@@ -260,11 +311,13 @@ local function drawAll()
     -- room, and as tall as set, on screen. It keeps its size while the rows hide, so Edit Mode still shows its box.
     local height = db.options.height or ns.Host.Height()
     ns.EditFrame.SetSize((width + ns.Host.SCROLLBAR_ROOM) * layout.zoom, height)
-    local quests, order = ns.QuestLog.Read(ns.categories.Classify)
+    -- (the last layout's log kept apart: what's read now goes into the other pair)
+    local pair = reads[1][1] == lastQuests and reads[2] or reads[1]
+    local quests, order = ns.QuestLog.Read(ns.categories.Classify, pair[1], pair[2])
     ns.Area.Note(quests, ns.Motion.Scan(quests, InCombatLockdown()))
     ns.Filter.Forget(quests)
     local extra = ns.Sections.Read()
-    local entriesNow = {}
+    local entriesNow = other(entriesSeen, entriesHeld)
     for _, section in ipairs(extra) do
         for _, e in ipairs(section.entries) do
             entriesNow[e.key] = true
@@ -298,37 +351,35 @@ local function drawAll()
         db.open.tracker = true
     end
 
-    local logQuests = {}
-    for id, q in pairs(quests) do
-        logQuests[id] = q
-    end
-    lastOrder = {}
-    for i, id in ipairs(order) do
-        lastOrder[i] = id
-    end
-    -- Quests accepted during the fight wait for its end, so rows don't move under item buttons.
-    for id in pairs(heldBack) do
-        if quests[id] then
-            quests[id] = nil
-            for i = #order, 1, -1 do
-                if order[i] == id then
-                    table.remove(order, i)
-                end
+    -- The log as read is the last layout's from here on. Quests accepted during the fight wait for its end, so rows
+    -- don't move under item buttons, and leaving quests keep their place: the log drawn is then a copy.
+    lastQuests, lastOrder = quests, order
+    if next(heldBack) or next(ns.Motion.Leaving()) then
+        local copyQuests, copyOrder = wipe(shownQuests), wipe(shownOrder)
+        for id, q in pairs(quests) do
+            if not heldBack[id] then
+                copyQuests[id] = q
             end
         end
+        for _, id in ipairs(order) do
+            if not heldBack[id] then
+                copyOrder[#copyOrder + 1] = id
+            end
+        end
+        quests, order = copyQuests, copyOrder
     end
     local groups = withLeaving(quests, order, db.groups)
-    local tree = ns.Tree.Build(quests, order, groups, GetZoneText(), db.categoryOrder)
+    local tree = ns.Tree.Build(quests, order, groups, GetZoneText(), db.categoryOrder, treeState)
     tree.extra = extra
     Tracker.tree = tree
     local view = ns.Search.View(tree, quests)
-    local lines, shownCount, totalCount = ns.Layout.Lines(tree, db.open, view)
+    local lines, shownCount, totalCount = ns.Layout.Lines(tree, db.open, view, linesState)
     Tracker.lines = lines
-    lastQuests = logQuests
-    wipe(lastPlacement)
+    wipe(placedGroup)
+    wipe(placedIndex)
     for _, g in ipairs(db.groups) do
         for index, id in ipairs(g.quests) do
-            lastPlacement[id] = { groupID = g.id, index = index }
+            placedGroup[id], placedIndex[id] = g.id, index
         end
     end
 
@@ -374,10 +425,14 @@ local function drawAll()
     ns.Headers.BeginDraw()
     ns.Sections.BeginAdopt()
     local renameTop, renameBottom
-    local drawn = { bars = {}, groups = {}, quests = {}, entries = {} }
-    local spans = { bars = {}, groups = {}, rows = {} }
+    for _, list in pairs(drawn) do
+        wipe(list)
+    end
+    for _, list in pairs(spans) do
+        wipe(list)
+    end
     local openGroup -- the player's group whose span is still growing
-    local barsNow = {}
+    local barsNow = other(barsSeen, barsHeld)
     local y = fixedHeight > 0 and 0 or layout.titleGap
     for i, line in ipairs(lines) do
         local kind = line.kind
@@ -393,21 +448,23 @@ local function drawAll()
             place(b, 0, y)
             drawn.bars[line.id] = b
             barsNow[line.id] = true
-            spans.bars[#spans.bars + 1] = { id = line.id, top = y, bottom = y + Shared.BAR_HEIGHT, frame = b, line = line }
+            local s = span("bars")
+            s.id, s.top, s.bottom, s.frame, s.line = line.id, y, y + Shared.BAR_HEIGHT, b, line
             y = y + Shared.BAR_HEIGHT
         elseif kind == "group" then
             y = y + layout.groupGap
             local g = acquire(pools.group)
             ns.Headers.DrawGroup(g, line, ctx.size)
             place(g, layout.groupIndent, y)
-            drawn.groups[line.group and ("g" .. line.group.id) or ("h" .. line.name)] = g
+            drawn.groups[line.key] = g
             if line.group and line.group.id == renaming then
                 renameTop = y
                 renameBottom = y + g:GetHeight()
             end
             if line.group then
-                openGroup = { id = line.group.id, top = y - layout.groupGap / 2, bottom = y + g:GetHeight(), frame = g, line = line }
-                spans.groups[#spans.groups + 1] = openGroup
+                openGroup = span("groups")
+                openGroup.id, openGroup.top, openGroup.bottom, openGroup.frame, openGroup.line = line.group.id,
+                    y - layout.groupGap / 2, y + g:GetHeight(), g, line
             end
             y = y + g:GetHeight()
         elseif kind == "quest" then
@@ -417,7 +474,8 @@ local function drawAll()
             local top = y
             y = y + ns.Rows.DrawRow(row, line, ctx, superTracked)
             drawn.quests[line.quest.id] = row
-            spans.rows[#spans.rows + 1] = { id = line.quest.id, groupID = line.group and line.group.id, top = top, bottom = y, frame = row }
+            local s = span("rows")
+            s.id, s.groupID, s.top, s.bottom, s.frame = line.quest.id, line.group and line.group.id, top, y, row
             if openGroup and line.group then
                 openGroup.bottom = y + ROW_GAP / 2
             end
@@ -435,6 +493,7 @@ local function drawAll()
         end
     end
     ns.Rows.SetEntriesSeen(entriesNow)
+    entriesHeld = entriesNow
     for _, pool in pairs(pools) do
         finish(pool)
     end
@@ -442,18 +501,13 @@ local function drawAll()
     ns.Rows.KeepPicked(spans.rows)
     ns.Rows.ForgetLines(quests)
     ns.Headers.SetBarsSeen(barsNow)
+    barsHeld = barsNow
     ns.Headers.EndDraw()
     ns.Sections.EndAdopt()
     ns.Motion.DropUndrawn(drawn.quests)
     ns.Sections.DropUndrawn(drawn.entries)
-    ns.Motion.FlashHidden(function(id)
-        return Tracker.HeaderOf(id, drawn)
-    end, db.options.progressFlash ~= false)
-    ns.Area.PlayEntered(function(id)
-        return drawn.quests[id]
-    end, function(id)
-        return Tracker.HeaderOf(id, drawn)
-    end)
+    ns.Motion.FlashHidden(headerDrawn, db.options.progressFlash ~= false)
+    ns.Area.PlayEntered(rowDrawn, headerDrawn)
     ns.Drag.Record(spans)
 
     -- The list is clipped at the title's lower edge, or under the search box and popups, so rows scrolling up
@@ -499,13 +553,15 @@ end
 
 -- An error while drawing gives Blizzard's tracker back until /kq tracker on or the next login, so no quest goes unseen.
 Tracker.stats = { count = 0, total = 0, last = 0, max = 0 } -- milliseconds, for the debug panel
+local stack
+local function withStack(e)
+    stack = debugstack and debugstack(2) or debug.traceback()
+    return e
+end
 function Tracker.Refresh()
     local start = debugprofilestop and debugprofilestop()
-    local stack
-    local ok, err = xpcall(drawAll, function(e)
-        stack = debugstack and debugstack(2) or debug.traceback()
-        return e
-    end)
+    stack = nil
+    local ok, err = xpcall(drawAll, withStack)
     if start then
         local stats, ms = Tracker.stats, debugprofilestop() - start
         stats.count, stats.total, stats.last, stats.max = stats.count + 1, stats.total + ms, ms, math.max(stats.max, ms)
@@ -575,7 +631,10 @@ local function hookOnce()
         end
     end)
     ns.On("QUEST_DATA_LOAD_RESULT", function(_, questID)
-        ns.Filter.RewardsLoaded(questID)
+        if questID then
+            ns.Filter.RewardsLoaded(questID)
+            ns.QuestLog.Forget(questID)
+        end
         ns.RequestRefresh()
     end)
     -- A new quest's row glows in, or its closed header does. One accepted in combat waits for the fight's end.
@@ -637,6 +696,7 @@ function Tracker.SetEnabled(on)
             ns.Sections.Reset()
             ns.Rows.SetEntriesSeen(nil)
             ns.Headers.SetBarsSeen(nil)
+            entriesHeld, barsHeld = nil, nil
             wipe(heldBack)
         end
         active = true

@@ -34,22 +34,38 @@ function Coverage.Label(s)
     return s.label and L[s.label] or ns.G(s.name, s.fallback)
 end
 
--- Blizzard's sections above, then any other addon's own section in Blizzard's tracker.
+-- Blizzard's sections above, then any other addon's own section in Blizzard's tracker. In one list, kept from one
+-- look to the next, the names known made once, each other addon's section's entry made once: the check runs after each
+-- of those sections' own layouts, as often as the log changes (the profile of 2026-11-27: some 3 KB at each).
+local known, listed = nil, {}
+local moduleEntries = setmetatable({}, { __mode = "k" })
 function Coverage.List()
-    local list, known = {}, {}
-    for _, group in ipairs({ Coverage.SECTIONS, Coverage.DRAWN }) do
-        for _, s in ipairs(group) do
+    if not known then
+        known = {}
+        for _, s in ipairs(Coverage.SECTIONS) do
+            known[s.frame] = true
+        end
+        for _, s in ipairs(Coverage.DRAWN) do
             known[s.frame] = true
         end
     end
+    local list = wipe(listed)
     for _, s in ipairs(Coverage.SECTIONS) do
         list[#list + 1] = s
     end
     local host = ObjectiveTrackerFrame
-    for _, m in ipairs(host and type(host.modules) == "table" and host.modules or {}) do
-        local name = m.GetName and m:GetName()
-        if not (name and known[name]) then
-            list[#list + 1] = { frame = name or tostring(m), module = m }
+    local modules = host and type(host.modules) == "table" and host.modules
+    if modules then
+        for _, m in ipairs(modules) do
+            local name = m.GetName and m:GetName()
+            if not (name and known[name]) then
+                local entry = moduleEntries[m]
+                if not entry then
+                    entry = { frame = name or tostring(m), module = m }
+                    moduleEntries[m] = entry
+                end
+                list[#list + 1] = entry
+            end
         end
     end
     return list
@@ -138,8 +154,10 @@ local function alert(text)
     ns.Say(text)
 end
 
+-- The labels of the sections test passes, in a list kept for it.
+local named = {}
 local function names(test)
-    local out = {}
+    local out = wipe(named)
     for _, s in ipairs(Coverage.List()) do
         if test(s.frame) then
             out[#out + 1] = Coverage.Label(s)
@@ -148,10 +166,14 @@ local function names(test)
     return out
 end
 
+local function isBlocking(frame)
+    return filled[frame] and not ignored[frame]
+end
+local function isKept(frame)
+    return filled[frame] and ignored[frame]
+end
 local function blocking()
-    return names(function(frame)
-        return filled[frame] and not ignored[frame]
-    end)
+    return names(isBlocking)
 end
 
 function Coverage.IsFilled(s)
@@ -163,8 +185,9 @@ function Coverage.IsFilled(s)
     return (f ~= nil and (f.hasContents == true or f.hasTriedBlocks == true)) or (ask ~= nil and ask() == true)
 end
 
+local spare = {} -- the other of filled's two tables
 function Coverage.Check()
-    local now = {}
+    local now = wipe(spare)
     for _, s in ipairs(Coverage.List()) do
         if Coverage.IsFilled(s) then
             now[s.frame] = true
@@ -181,15 +204,13 @@ function Coverage.Check()
             tests[s.frame] = nil
         end
     end
-    filled = now
+    spare, filled = filled, now
     for frame in pairs(ignored) do
         if not filled[frame] then
             ignored[frame] = nil
         end
     end
-    local here = table.concat(names(function(frame)
-        return filled[frame] and ignored[frame]
-    end), ", ")
+    local here = table.concat(names(isKept), ", ")
     if here ~= shownHere then
         shownHere = here
         ns.RequestRefresh()

@@ -147,6 +147,12 @@ F.combat = false
 -- The tracker: Blizzard's sections parked, rows drawn from the log, and their clicks and menus.
 local ns = KaLiQuestDev.ns
 local tracker = ns.Tracker
+-- What the game never changes of a quest or a header while it's in the log (its tag, size and frequency, whether it
+-- completes itself, a header's key) the addon reads once (QuestLog, as Blizzard's own tracker): the session, which
+-- changes them on quests the addon already read, says so.
+local function dataChanged()
+    ns.QuestLog.Forget()
+end
 local function shown(poolName, test)
     for _, f in ipairs(tracker.pools[poolName].frames) do
         if f:IsShown() and test(f.line) then
@@ -306,6 +312,7 @@ F.MenuItem("Ouvrir les détails de la quête").choose()
 expect(F.details == 12, "the menu opens the quest's details window, as Blizzard's")
 local entry12 = F.entries[C_QuestLog.GetLogIndexForQuestID(12)]
 entry12.complete, entry12.isAutoComplete = true, true
+dataChanged()
 ns.RequestRefresh()
 F.RunTimers()
 row = rowOf(12)
@@ -321,6 +328,7 @@ click(rowOf(12), "RightButton")
 F.MenuItem("Ouvrir la carte des quêtes").choose()
 expect(F.opened == 12, "while the menu's map entry opens the map")
 entry12.complete, entry12.isAutoComplete = nil, nil
+dataChanged()
 entry12.requiredMoney, F.money = 500, 120
 ns.RequestRefresh()
 F.RunTimers()
@@ -531,6 +539,7 @@ do
     expect(text == [[header "Guerrier": QuestSort 82, but WARRIOR's is 81]], "and, with no name table, a class header with another class's key: " .. text)
     -- Forgeron's header in German, which the French categories in use don't hold, so only its key can place it.
     smith.title, smith.headerSortKey = "Schmiedekunst", keys.Forgeron
+    dataChanged()
     db.open.headers = { ["Marche de l'Ouest"] = true }
     ns.RequestRefresh()
     F.RunTimers()
@@ -561,6 +570,7 @@ do
         e.headerSortKey = nil
     end
     smith.title = "Forgeron"
+    dataChanged()
     db.open.headers = saved
     ns.RequestRefresh()
     F.RunTimers()
@@ -1543,7 +1553,7 @@ do
     expect(db.spots[1579] == nil and glows() == glowsBefore,
         "objectives coming to a quest read without any, as after a loading screen, aren't progress: nothing glows, no place is learnt")
     F.mapID = 1415
-    e1579.objectives[1].count = 2
+    e1579.objectives[1].count, e1579.objectives[1].text = 2, "Rouage : 2/3"
     ns.RequestRefresh()
     F.RunTimers()
     expect(db.spots[1579] == nil and glows() > glowsBefore,
@@ -1552,7 +1562,7 @@ do
     e1579.objectives = { { text = "Rouage : 0/3", count = 0 } }
     ns.RequestRefresh()
     F.RunTimers()
-    e1579.objectives[1].count = 1
+    e1579.objectives[1].count, e1579.objectives[1].text = 1, "Rouage : 1/3"
     ns.RequestRefresh()
     F.RunTimers()
     local spot = db.spots[1579]
@@ -1584,7 +1594,7 @@ do
     expect(db.options.areaHighlight == false and not rowOf(214).area and not select(2, ns.Area.Status())
         and not groupOf("Les Mortemines").Here:IsShown(), "the gear's switch turns it off: no arrow, no counts, no check")
     db.spots[1579] = nil
-    e1579.objectives[1].count = 2
+    e1579.objectives[1].count, e1579.objectives[1].text = 2, "Rouage : 2/3"
     ns.RequestRefresh()
     F.RunTimers()
     expect(db.spots[1579] == nil, "off, progress learns nothing")
@@ -1637,6 +1647,7 @@ do
     db.open.categories.journal, db.open.categories.classprof, db.open.headers.Forgeron = true, true, true
     db.open.categories.instances, db.open.headers["Les Mortemines"] = true, true
     F.tags = { [1579] = { tagID = 81 }, [214] = { tagID = 81 } }
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
     local dungeon = "|A:questlog-questtypeicon-dungeon:13:13|a"
@@ -1682,6 +1693,7 @@ do
         "in a player's group, past the game's 25, the off-list pin comes first, and the dungeon icon shows there too")
     ns.model:MoveQuest(214, nil)
     F.tags = { [1579] = { tagID = 88 } }
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
     expect(rowOf(1579).Title:GetText():find("|A:questlog-questtypeicon-raid:", 1, true)
@@ -1692,6 +1704,7 @@ do
     F.timed = { [1579] = { 600, 30 } }
     F.tags = { [1579] = { tagID = 83 } }
     e1579.suggestedGroup, e1579.frequency = 5, 1
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
     local t = rowOf(1579).Title:GetText()
@@ -1701,11 +1714,13 @@ do
         "timed, then group of 5 with its number, then daily: three at most, in the plan's order")
     F.timed, F.tags = nil, nil
     e1579.suggestedGroup, e1579.frequency = 0, 2
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
     expect(rowOf(1579).Title:GetText():find("questtypeicon-weekly", 1, true), "a weekly quest shows the weekly icon")
     e1579.frequency = 0
     F.repeatable[1579] = true
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
     expect(rowOf(1579).Title:GetText():find("|A:questrepeatableturnin:", 1, true), "a repeatable one, the repeatable icon")
@@ -1729,6 +1744,7 @@ do
     ns.model:MoveQuest(1579, nil)
     header.title = "Forgeron"
     F.tags = nil
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
     expect(rowOf(1579) and not rowOf(1579).Title:GetText():find("|A:", 1, true), "a plain quest in its own place has none")
@@ -1742,6 +1758,7 @@ do
         "icons by default, and Edit Mode's dialog offers Icônes, Texte and Aucun: " .. table.concat(choices, ","))
     F.tags = { [1579] = { tagID = 81 } }
     e1579.suggestedGroup = 5
+    dataChanged()
     setLook("markerStyle", "text")
     F.RunTimers()
     t = rowOf(1579).Title:GetText()
@@ -1759,6 +1776,7 @@ do
     setLook("dungeon", true, true)
     setLook("markerStyle", "icons")
     F.tags, e1579.suggestedGroup = nil, 0
+    dataChanged()
     F.RunTimers()
 end
 
@@ -2002,6 +2020,7 @@ do
     F.RunTimers()
     expect(not barOf("achievements"), "one earned behind its closed bar goes at once")
     F.achievements = {}
+    F.Fire("CONTENT_TRACKING_UPDATE", 2, 501, false)
     db.open.categories.achievements = nil
     F.RunTimers()
 end
@@ -2115,6 +2134,8 @@ do
     F.RunScript(panel, "OnUpdate", 1)
     expect(F.Plain(panel.Body:GetText() or ""):find("Recettes : 2 · hauts faits : 1", 1, true), "and how many recipes and achievements are tracked")
     F.recipes[false], F.achievements = {}, {}
+    F.Fire("TRACKED_RECIPE_UPDATE", 2000, false)
+    F.Fire("CONTENT_TRACKING_UPDATE", 2, 500, false)
     click(buttons.debug)
     ns.Debug.Log("smoke", "une ligne")
     F.RunScript(panel, "OnUpdate", 1)
@@ -2245,12 +2266,12 @@ F.RunTimers()
 expect(rowOf(601) and plays("row", "HeadSweep") == sweeps0 + 1, "one whose row shows glows in")
 local glows0 = plays("row", "ProgressGlow")
 entry12 = F.entries[C_QuestLog.GetLogIndexForQuestID(12)]
-entry12.objectives[1].count = 3
+entry12.objectives[1].count, entry12.objectives[1].text = 3, "Fermiers : 3/5"
 ns.RequestRefresh()
 F.RunTimers()
 expect(plays("row", "ProgressGlow") == glows0 + 1, "progress glows the row once")
 db.options.progressFlash = false
-entry12.objectives[1].count = 4
+entry12.objectives[1].count, entry12.objectives[1].text = 4, "Fermiers : 4/5"
 ns.RequestRefresh()
 F.RunTimers()
 expect(plays("row", "ProgressGlow") == glows0 + 1, "unless the option is off")
@@ -2706,6 +2727,7 @@ do
     expect(barOf("achievements") and plays("entry", "HeadSweep") == sweeps and plays("bar", "FadeIn") == barFades,
         "one tracked meanwhile doesn't slide in, nor does its new bar fade in")
     F.achievements, F.achievementInfo[503], F.achievementInfo[504] = {}, nil, nil
+    F.Fire("CONTENT_TRACKING_UPDATE", 2, 503, false)
     ns.RequestRefresh()
     F.RunTimers()
 
@@ -2817,6 +2839,7 @@ do
     local id = 1579
     local e = F.entries[C_QuestLog.GetLogIndexForQuestID(id)]
     e.isAutoComplete, e.complete = true, true
+    dataChanged()
     F.popups = { { questID = id, type = "COMPLETE" } }
     ns.Menus.OpenParents(id)
     F.RunTimers()
@@ -2828,6 +2851,7 @@ do
     end
     expect(F.shownComplete == id and #F.popups == 0, "clicking a finished auto-complete quest's row takes its popup away")
     e.isAutoComplete, e.complete, F.popups = nil, nil, {}
+    dataChanged()
     ns.RequestRefresh()
     F.RunTimers()
 end
@@ -3279,6 +3303,84 @@ do
         end
     end
     F.focus = nil
+end
+
+-- What the game gives once for a quest is read once (QuestLog, as Blizzard's own tracker): read again when the game
+-- says the quest's data loaded, and when the quest comes back to the log after leaving it.
+do
+    local e12 = F.entries[C_QuestLog.GetLogIndexForQuestID(12)]
+    local title = e12.title
+    db.open.tracker, db.open.categories.journal, db.open.categories.world = true, true, true
+    db.open.headers["Marche de l'Ouest"] = true
+    e12.title = "La milice du peuple, chargée"
+    ns.RequestRefresh()
+    F.RunTimers()
+    local before = rowOf(12) and rowOf(12).Title:GetText() or ""
+    F.Fire("QUEST_DATA_LOAD_RESULT", 12, true)
+    F.RunTimers()
+    local after = rowOf(12) and rowOf(12).Title:GetText() or ""
+    expect(not before:find("chargée", 1, true) and after:find("chargée", 1, true),
+        "a quest's data read again once the game says it loaded: " .. before .. " / " .. after)
+    local at = C_QuestLog.GetLogIndexForQuestID(12)
+    table.remove(F.entries, at)
+    ns.RequestRefresh()
+    F.RunTimers()
+    e12.title = "La milice du peuple, de retour"
+    table.insert(F.entries, at, e12)
+    ns.RequestRefresh()
+    F.RunTimers()
+    after = rowOf(12) and rowOf(12).Title:GetText() or ""
+    expect(after:find("de retour", 1, true), "a quest back in the log read again, as the game gives it now: " .. after)
+    e12.title = title
+    dataChanged()
+    ns.RequestRefresh()
+    F.RunTimers()
+end
+
+-- A progress bar's objective moves by its share, which its text doesn't say (Blizzard's suppresses the percent in it):
+-- the row glows for it.
+do
+    local e12 = F.entries[C_QuestLog.GetLogIndexForQuestID(12)]
+    local objectives = e12.objectives
+    e12.objectives = { { text = "Défendre la ferme", type = "progressbar", finished = false } }
+    F.barPercent = { [12] = 20 }
+    ns.RequestRefresh()
+    F.RunTimers()
+    local glows = plays("row", "ProgressGlow")
+    F.barPercent[12] = 35
+    ns.RequestRefresh()
+    F.RunTimers()
+    local row = rowOf(12)
+    expect(plays("row", "ProgressGlow") == glows + 1 and row and row.Progress and row.Progress:IsShown()
+        and row.Progress.Label:GetText() == "35%", "a progress bar's share moving glows its row, the bar at 35 %: "
+        .. tostring(row and row.Progress and row.Progress.Label:GetText()))
+    e12.objectives, F.barPercent = objectives, nil
+    ns.RequestRefresh()
+    F.RunTimers()
+end
+
+-- A menu opened on a group keeps that group's line: a redraw meanwhile, its groups moved, renames the one it was opened
+-- on (the layout's lines are kept by what they show, not by their place).
+do
+    db.open.tracker, db.open.categories.mine = true, true
+    local a = ns.model:CreateGroup("Menu A")
+    local b = ns.model:CreateGroup("Menu B")
+    db.open.groups[a.id], db.open.groups[b.id] = true, true
+    ns.RequestRefresh()
+    F.RunTimers()
+    click(groupOf("Menu A"), "RightButton")
+    ns.model:ReorderGroup(b.id, 1)
+    F.Fire("QUEST_LOG_UPDATE")
+    F.RunTimers()
+    F.MenuItem(ns.L.RENAME).choose()
+    F.RunTimers()
+    expect(ns.Headers.Renaming() == a.id, "a group's menu renames its own group after a redraw moved the groups: "
+        .. tostring(ns.Headers.Renaming()) .. " for " .. a.id)
+    ns.Headers.FinishRename(false)
+    ns.model:DeleteGroup(b.id)
+    ns.model:DeleteGroup(a.id)
+    ns.RequestRefresh()
+    F.RunTimers()
 end
 
 -- The probe: its passive checks ran after login. Now every command, then its report must hold no failed check.

@@ -1009,6 +1009,31 @@
    "part": "smoke"
   }
  },
+ "geometry: a band reads past its segments, into the last band's": {
+  "hud": {
+   "part": "tests"
+  }
+ },
+ "geometry: an outline on the way keeps the last one's stretches past its own": {
+  "hud": {
+   "part": "tests"
+  }
+ },
+ "geometry: an outline's xs keep the last one's past its own": {
+  "hud": {
+   "part": "alone"
+  }
+ },
+ "geometry: the plate's edge keeps the last drawing's quads past its own": {
+  "hud": {
+   "part": "tests"
+  }
+ },
+ "geometry: the plate's edge line keeps the last drawing's points": {
+  "hud": {
+   "part": "lean"
+  }
+ },
  "groups: an item's own armour and what it adds on two rows": {
   "hud": {
    "at": "the gear's rows aren't under one name with their sum, an item's own spell on its row, its enchantmen",
@@ -1270,6 +1295,18 @@
    "part": "smoke"
   }
  },
+ "junk: a grey item whose quality the game doesn't know yet left out": {
+  "hud": {
+   "at": "junk's worth, the items' quality unknown:",
+   "part": "smoke"
+  }
+ },
+ "junk: nothing counted where the client has no call for a slot's item id": {
+  "hud": {
+   "at": "junk's worth, the items' quality unknown:",
+   "part": "smoke"
+  }
+ },
  "kept open: Escape doesn't shut it": {
   "hud": {
    "at": "Escape doesn't shut the card kept open for good, or the hover's card doesn't come back after it",
@@ -1430,6 +1467,17 @@
  "kept whole: the account's copy forgets how things stand": {
   "hud": {
    "part": "sets"
+  }
+ },
+ "kept: a value that reads the game's figures kept with the character": {
+  "hud": {
+   "part": "lines"
+  }
+ },
+ "kept: the auras' spells met kept from auras gone": {
+  "hud": {
+   "at": "a talent met as an aura is named twice:",
+   "part": "smoke"
   }
  },
  "kinds left out: Juju Flurry's melee speed not named": {
@@ -1749,6 +1797,12 @@
    "part": "smoke"
   }
  },
+ "menu: a box shows or takes off another element than its own": {
+  "hud": {
+   "at": "a box in the bar's menu isn't ticked as its element shows, or untick and tick don't take it off and ",
+   "part": "smoke"
+  }
+ },
  "menus: one of ours has the place's reset as well as its own": {
   "hud": {
    "at": "one of ours has the place's reset as well as its own",
@@ -1873,6 +1927,11 @@
   "hud": {
    "at": "a note's tooltip doesn't show that the left button opens it",
    "part": "smoke"
+  }
+ },
+ "numbers: one kept as written in the language before": {
+  "hud": {
+   "part": "tests"
   }
  },
  "one right-click: Ctrl still needed on a Blizzard widget": {
@@ -2285,6 +2344,12 @@
  "reputations: a faction the pane no longer lists stays": {
   "hud": {
    "at": "a faction the pane no longer lists stays in the reputations' folder: Reputation_69 Reputation_72 Rep",
+   "part": "smoke"
+  }
+ },
+ "reputations: a faction's text kept as its standing changes": {
+  "hud": {
+   "at": "a reputation's line doesn't follow what's gained with it:",
    "part": "smoke"
   }
  },

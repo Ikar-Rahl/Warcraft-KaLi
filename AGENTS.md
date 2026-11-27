@@ -10,9 +10,10 @@ The owner's time is what counts. Each minute they wait on a tool run is wasted. 
    has parts, `--only <part>`: `static` (~4 s, ~20 s once after Blizzard's source, the build's tables or
    `tools/kali/game.py`, their reader, change: what it reads of them is kept in `tools/.cache/`; `--at <check>` one
    of its checks, `needs`, `api`...), `tests` and `shared` and `labels` (under a second), `smoke` (the HUD's ~12 s,
-   the others' under a second; `--at <text>` the one block whose check says it, ~1 s), and the HUD's `alone`,
-   `scenarios` (~4 s) and each scenario by its name (~1 s). `tools/run_tests.py` passes the same options to each
-   runner. A new smoke check goes into a block (a line `do` alone, every line of it indented, to an `end` alone),
+   the others' under a second; `--at <text>` the one block whose check says it, ~1 s), the HUD's `alone`,
+   `scenarios` (~4 s) and each scenario by its name (~1 s), and the others' `lean` (what their hot paths allocate:
+   Quest's ~14 s, Recipe's ~1 s; the HUD's is its scenario `lean`). `tools/run_tests.py` passes the same options to
+   each runner. A new smoke check goes into a block (a line `do` alone, every line of it indented, to an `end` alone),
    never between them: what stands between them runs for every block's breaks:
    - code: the part that covers it, then `--only static` if it names something new of the game's;
    - art or a data table only: `--only static`;

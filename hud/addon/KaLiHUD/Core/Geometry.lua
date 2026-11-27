@@ -293,28 +293,66 @@ local function round(v)
     return math.floor(v * 100 + 0.5) / 100
 end
 
+-- A list emptied, kept for the next (plain Lua: the tests run this file as it is).
+local function clear(t)
+    for i = #t, 1, -1 do
+        t[i] = nil
+    end
+    return t
+end
+
+-- What an outline is worked out from, kept from one to the next: its cuts (CUTS, filled by the outline's maker, read
+-- whole by sample before another is begun) and their xs sorted (XS). Each had been a list made at each stage of it,
+-- thirty of them in a fold's every frame, with a table for each edge of each stretch (the profile of 2026-11-27).
+local CUTS, XS = {}, {}
+local function cutsOf(a, b, c, d)
+    clear(CUTS)
+    CUTS[1], CUTS[2], CUTS[3], CUTS[4] = a, b, c, d
+    return CUTS
+end
+
 -- A function over 0..W in stretches, from its value at the middle of each stretch between cuts: value(x) gives a top
--- and whether it's the dome's arch. Neighbours alike merge.
-local function sample(cuts, W, value)
-    local seen, xs = {}, {}
+-- and whether it's the dome's arch. Neighbours alike merge. into: a list of this file's own to fill again, its
+-- stretches' tables reused (an outline worked out on the way to another, done with before it's filled again); else a
+-- new one.
+local function sample(cuts, W, value, into)
+    local xs, n = clear(XS), 0
     for _, x in ipairs(cuts) do
-        x = round(max(0, min(W, x)))
-        if not seen[x] then
-            seen[x] = true
-            xs[#xs + 1] = x
-        end
+        n = n + 1
+        xs[n] = round(max(0, min(W, x)))
     end
     table.sort(xs)
-    local segs = {}
+    -- each x once: the same ones side by side, sorted
+    local m = 0
+    for i = 1, n do
+        local x = xs[i]
+        if m == 0 or xs[m] ~= x then
+            m = m + 1
+            xs[m] = x
+        end
+    end
+    for i = n, m + 1, -1 do
+        xs[i] = nil
+    end
+    local segs, count = into or {}, 0
     for i = 1, #xs - 1 do
         local lo, hi = xs[i], xs[i + 1]
         local top, dome = value((lo + hi) / 2)
-        local last = segs[#segs]
+        local last = segs[count]
         if last and abs(last.top - top) < 0.01 and last.dome == dome then
             last.x1 = hi
         else
-            segs[#segs + 1] = { x0 = lo, x1 = hi, top = top, dome = dome }
+            count = count + 1
+            local s = segs[count]
+            if s then
+                s.x0, s.x1, s.top, s.dome = lo, hi, top, dome
+            else
+                segs[count] = { x0 = lo, x1 = hi, top = top, dome = dome }
+            end
         end
+    end
+    for i = #segs, count + 1, -1 do
+        segs[i] = nil
     end
     return segs
 end
@@ -329,8 +367,8 @@ end
 
 -- The plate's top edge across the screen: the highest box over each stretch, the info bar's (T) under all. Returns
 -- { { x0, x1, top, dome } } from left to right; dome marks a stretch of the dome's arch.
-function Geometry.Envelope(boxes, W, T)
-    local cuts = { 0, W }
+local function envelope(boxes, W, T, into)
+    local cuts = cutsOf(0, W)
     for _, b in ipairs(boxes) do
         cuts[#cuts + 1] = b.x0
         cuts[#cuts + 1] = b.x1
@@ -343,15 +381,16 @@ function Geometry.Envelope(boxes, W, T)
             end
         end
         return top, dome
-    end)
+    end, into)
+end
+function Geometry.Envelope(boxes, W, T)
+    return envelope(boxes, W, T)
 end
 
 local function edges(cuts, segs, by)
     for _, s in ipairs(segs) do
-        for _, x in ipairs({ s.x0, s.x1 }) do
-            cuts[#cuts + 1] = x - by
-            cuts[#cuts + 1] = x + by
-        end
+        local n = #cuts
+        cuts[n + 1], cuts[n + 2], cuts[n + 3], cuts[n + 4] = s.x0 - by, s.x0 + by, s.x1 - by, s.x1 + by
     end
     return cuts
 end
@@ -359,12 +398,14 @@ end
 -- The outline closed over every gap narrower than reach: a hollow between two higher stretches, or between one and
 -- the screen's edge, fills up to its lower side; nothing else changes. A closing by a flat reach-wide segment: the
 -- highest over each reach around, then the lowest of that.
-function Geometry.Close(segs, W, reach)
+-- (into: as sample's; the widest over each reach around, on the way, one list for all)
+local WIDE = {}
+local function close(segs, W, reach, into)
     if not (reach and reach > 0 and W > reach) then
         return segs
     end
     local e = reach / 2
-    local wide = sample(edges({ 0, W, e, W - e }, segs, e), W, function(x)
+    local wide = sample(edges(cutsOf(0, W, e, W - e), segs, e), W, function(x)
         -- Past the screen's edges, a wall.
         if x - e < 0 or x + e > W then
             return huge, false
@@ -376,8 +417,8 @@ function Geometry.Close(segs, W, reach)
             end
         end
         return top, false
-    end)
-    return sample(edges({ 0, W }, wide, e), W, function(x)
+    end, WIDE)
+    return sample(edges(cutsOf(0, W), wide, e), W, function(x)
         local top = huge
         for _, s in ipairs(wide) do
             if s.x0 < x + e and s.x1 > x - e then
@@ -385,15 +426,19 @@ function Geometry.Close(segs, W, reach)
             end
         end
         return top, false
-    end)
+    end, into)
+end
+function Geometry.Close(segs, W, reach)
+    return close(segs, W, reach)
 end
 
 -- Where two outlines over 0..W stand apart: { { x0, x1 } } from left to right.
+local DIFF = {}
 function Geometry.Differ(a, b, W)
     local out = {}
-    for _, s in ipairs(sample(edges(edges({ 0, W }, a, 0), b, 0), W, function(x)
+    for _, s in ipairs(sample(edges(edges(cutsOf(0, W), a, 0), b, 0), W, function(x)
         return abs(segmentAt(a, x).top - segmentAt(b, x).top) > 0.01 and 1 or 0, false
-    end)) do
+    end, DIFF)) do
         if s.top > 0 then
             out[#out + 1] = { x0 = s.x0, x1 = s.x1 }
         end
@@ -403,7 +448,7 @@ end
 
 -- The outline `base` with `over` in its place within zones ({ x0, x1 }): one outline over 0..W.
 function Geometry.Splice(base, over, zones, W)
-    return sample(edges(edges(edges({ 0, W }, base, 0), over, 0), zones, 0), W, function(x)
+    return sample(edges(edges(edges(cutsOf(0, W), base, 0), over, 0), zones, 0), W, function(x)
         local from = base
         for _, z in ipairs(zones) do
             if z.x0 <= x and z.x1 >= x then
@@ -419,30 +464,38 @@ end
 -- o.reach): widest horizontal gap to close. The dome stands on an arch, a column up to its centre that the disc rounds
 -- off. Every gap narrower than bridge closes, the dome's upper half counting as steps inside it, so the plate fills up
 -- its side; where the disc stands higher than what fills up to it, the arch stays as it is. Returns Envelope's stretches.
+-- (its working lists kept for the next: the boxes, the dome's among them, the chords standing for its upper half, and
+-- the outlines on the way to its own: the plain one, the one with the chords and that one closed)
+local BOXES, ALL, CHORD_BOXES, DOME_BOX, PLAIN, WITH_CHORDS, CLOSED = {}, {}, {}, {}, {}, {}, {}
+for i = 1, CHORDS do
+    CHORD_BOXES[i] = {}
+end
 function Geometry.Outline(o)
     local W, T, dome = o.W, o.T, o.dome
     local bridge = o.bridge ~= nil and o.bridge or o.reach
-    local boxes, chords = {}, {}
+    local boxes, chords = clear(BOXES), CHORD_BOXES
     for _, b in ipairs(o.boxes) do
         boxes[#boxes + 1] = b
     end
     if not dome then
-        return Geometry.Close(Geometry.Envelope(boxes, W, T), W, bridge)
+        return close(envelope(boxes, W, T), W, bridge)
     end
-    boxes[#boxes + 1] = { x0 = dome.cx - dome.r, x1 = dome.cx + dome.r, top = dome.cy, dome = true }
-    local plain = Geometry.Envelope(boxes, W, T)
-    local all = {}
+    DOME_BOX.x0, DOME_BOX.x1, DOME_BOX.top, DOME_BOX.dome = dome.cx - dome.r, dome.cx + dome.r, dome.cy, true
+    boxes[#boxes + 1] = DOME_BOX
+    local plain = envelope(boxes, W, T, PLAIN)
+    local all = clear(ALL)
     for i, b in ipairs(boxes) do
         all[i] = b
     end
     for i = 1, CHORDS do
         local a = i * pi / 2 / (CHORDS + 1)
         local half = dome.r * cos(a)
-        chords[i] = { x0 = dome.cx - half, x1 = dome.cx + half, top = dome.cy + dome.r * sin(a) }
-        all[#all + 1] = chords[i]
+        local c = chords[i]
+        c.x0, c.x1, c.top = dome.cx - half, dome.cx + half, dome.cy + dome.r * sin(a)
+        all[#all + 1] = c
     end
-    local closed = Geometry.Close(Geometry.Envelope(all, W, T), W, bridge)
-    local cuts = edges(edges({ 0, W }, closed, 0), plain, 0)
+    local closed = close(envelope(all, W, T, WITH_CHORDS), W, bridge, CLOSED)
+    local cuts = edges(edges(cutsOf(0, W), closed, 0), plain, 0)
     return sample(edges(cuts, chords, 0), W, function(x)
         local c, p = segmentAt(closed, x).top, segmentAt(plain, x)
         local k = -huge
@@ -596,28 +649,31 @@ end
 -- but onto the plate's floor (sunk under it, a place is gone into it), their steps drawn as small as they come, the
 -- curves shrunk to them (Pieces; Ikar 2026-11-16: a window folding near the foot had the border next to it jump up to
 -- its top "for a couple of frames ... looks bad").
-function Geometry.Smooth(segs, e, corner, fillet, moving)
-    local jump, notch = max(e, corner + fillet), max(e, 2 * fillet)
-    local function movingFloor(s)
-        for _, m in ipairs(moving or {}) do
-            if abs(s.top - m.top) < 0.01 and s.x0 >= m.x0 - 0.01 and s.x1 <= m.x1 + 0.01 then
-                return m.floor or -huge
-            end
+-- (its helpers made once: a list made for each stretch where nothing moves, and two functions at each smoothing, had
+-- been garbage)
+local NONE = {}
+local function movingFloor(moving, s)
+    for _, m in ipairs(moving or NONE) do
+        if abs(s.top - m.top) < 0.01 and s.x0 >= m.x0 - 0.01 and s.x1 <= m.x1 + 0.01 then
+            return m.floor or -huge
         end
     end
+end
+local function smoothHigher(n, s)
+    return n and not n.dome and not n.moving and n.top > s.top + 0.01 and n.top or nil
+end
+function Geometry.Smooth(segs, e, corner, fillet, moving)
+    local jump, notch = max(e, corner + fillet), max(e, 2 * fillet)
     local out = {}
     for i, s in ipairs(segs) do
-        local floor = movingFloor(s)
+        local floor = movingFloor(moving, s)
         out[i] = { x0 = s.x0, x1 = s.x1, top = s.top, dome = s.dome, moving = floor ~= nil, floor = floor }
-    end
-    local function higher(n, s)
-        return n and not n.dome and not n.moving and n.top > s.top + 0.01 and n.top or nil
     end
     local changed = true
     while changed do
         changed = false
         for i, s in ipairs(out) do
-            local hp, hn = higher(out[i - 1], s), higher(out[i + 1], s)
+            local hp, hn = smoothHigher(out[i - 1], s), smoothHigher(out[i + 1], s)
             if not s.dome and (hp or hn) then
                 local narrow = s.x1 - s.x0 < (hp and hn and notch or jump)
                 local up
@@ -740,35 +796,57 @@ function Geometry.Circle(cx, cy, r, step)
     return pts
 end
 
+-- A corner of a rectangle (Rect's), made once.
+local function rectCorner(pts, cx, cy, a0, r, style, step)
+    if r <= 0 then
+        pts[#pts + 1], pts[#pts + 2] = cx, cy
+        return
+    end
+    local n = style == "bevel" and 1 or max(2, math.ceil(pi / 2 * r / (step or 1)))
+    for i = 0, n do
+        local a = a0 - pi / 2 * i / n
+        pts[#pts + 1], pts[#pts + 2] = cx + r * cos(a), cy + r * sin(a)
+    end
+end
 -- A rectangle as a closed line, clockwise: Band puts its inner side inside it. Its corners r round (in steps about
 -- `step` long), cut (style "bevel") or square (r 0).
 function Geometry.Rect(x0, y0, x1, y1, r, style, step)
     r = max(0, min(r or 0, (x1 - x0) / 2, (y1 - y0) / 2))
     local pts = {}
-    local function corner(cx, cy, a0)
-        if r <= 0 then
-            pts[#pts + 1], pts[#pts + 2] = cx, cy
-            return
-        end
-        local n = style == "bevel" and 1 or max(2, math.ceil(pi / 2 * r / (step or 1)))
-        for i = 0, n do
-            local a = a0 - pi / 2 * i / n
-            pts[#pts + 1], pts[#pts + 2] = cx + r * cos(a), cy + r * sin(a)
-        end
-    end
-    corner(x0 + r, y1 - r, pi)
-    corner(x1 - r, y1 - r, pi / 2)
-    corner(x1 - r, y0 + r, 0)
-    corner(x0 + r, y0 + r, -pi / 2)
+    rectCorner(pts, x0 + r, y1 - r, pi, r, style, step)
+    rectCorner(pts, x1 - r, y1 - r, pi / 2, r, style, step)
+    rectCorner(pts, x1 - r, y0 + r, 0, r, style, step)
+    rectCorner(pts, x0 + r, y0 + r, -pi / 2, r, style, step)
     pts[#pts + 1], pts[#pts + 2] = pts[1], pts[2]
     return pts
 end
 
+-- (its xs, and those on the screen sorted, kept for the next: lists of hundreds made at each drawing of the plate)
+local PATH_XS, PATH_SORTED = {}, {}
+local function addPoint(pts, x, y)
+    local n = #pts
+    if n >= 2 and abs(pts[n - 1] - x) < 1e-6 and abs(pts[n] - y) < 1e-6 then
+        return
+    end
+    -- three points in a line: the middle one goes
+    if n >= 4 then
+        local x0, y0, x1, y1 = pts[n - 3], pts[n - 2], pts[n - 1], pts[n]
+        local len = sqrt((x - x0) ^ 2 + (y - y0) ^ 2)
+        local ahead = (x1 - x0) * (x - x1) + (y1 - y0) * (y - y1) >= 0
+        if ahead and len > 0 and abs((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) / len < 0.01 then
+            pts[n - 1], pts[n] = x, y
+            return
+        end
+    end
+    pts[n + 1], pts[n + 2] = x, y
+end
 -- The plate's edge as one line across the screen, left to right: { x1, y1, x2, y2, ... }. Pieces draw the plate from
 -- the foot up, so its edge is the highest piece over each x: walls upright, curves in steps about `step` long.
-function Geometry.Path(pieces, W, step)
+-- into: a list of the caller's to fill again, emptied first (the plate's edge, drawn at once and never kept).
+function Geometry.Path(pieces, W, step, into)
     step = step or 2
-    local xs = { 0, W }
+    local xs = clear(PATH_XS)
+    xs[1], xs[2] = 0, W
     for _, p in ipairs(pieces) do
         local kind, r = p[1], p[4]
         if kind == "rect" then
@@ -785,31 +863,14 @@ function Geometry.Path(pieces, W, step)
             arcXs(xs, p[2], r, pi, 0, step)
         end
     end
-    local sorted = {}
+    local sorted = clear(PATH_SORTED)
     for _, x in ipairs(xs) do
         if x >= 0 and x <= W then
             sorted[#sorted + 1] = x
         end
     end
     table.sort(sorted)
-    local pts = {}
-    local function add(x, y)
-        local n = #pts
-        if n >= 2 and abs(pts[n - 1] - x) < 1e-6 and abs(pts[n] - y) < 1e-6 then
-            return
-        end
-        -- three points in a line: the middle one goes
-        if n >= 4 then
-            local x0, y0, x1, y1 = pts[n - 3], pts[n - 2], pts[n - 1], pts[n]
-            local len = sqrt((x - x0) ^ 2 + (y - y0) ^ 2)
-            local ahead = (x1 - x0) * (x - x1) + (y1 - y0) * (y - y1) >= 0
-            if ahead and len > 0 and abs((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) / len < 0.01 then
-                pts[n - 1], pts[n] = x, y
-                return
-            end
-        end
-        pts[n + 1], pts[n + 2] = x, y
-    end
+    local pts = into and clear(into) or {}
     -- edges less than a hundredth apart are one, read past all of them: a disc's rim a hair inside it tilted the line
     local i = 1
     while i <= #sorted do
@@ -820,34 +881,49 @@ function Geometry.Path(pieces, W, step)
         local lo, hi = sorted[i], sorted[j]
         local x = round((lo + hi) / 2)
         if lo > 0 then
-            add(x, topAt(pieces, lo - 1e-3))
+            addPoint(pts, x, topAt(pieces, lo - 1e-3))
         end
         if hi < W then
-            add(x, topAt(pieces, hi + 1e-3))
+            addPoint(pts, x, topAt(pieces, hi + 1e-3))
         end
         i = j + 1
     end
     return pts
 end
 
+-- (its working lists kept for the next, its first n read alone: each segment's ends and inward normal, a table each
+-- reused, and its inner corners; with the function that tells an inner edge running backwards, they had been made at
+-- each drawing of the plate and of every border, a table each segment)
+local BAND_SEGS, BAND_IX, BAND_IY = {}, {}, {}
+local function backwards(segs, ix, iy, i)
+    local s = segs[i]
+    return (ix[i] - ix[i - 1]) * (s[3] - s[1]) + (iy[i] - iy[i - 1]) * (s[4] - s[2]) < -1e-6
+end
 -- The band `e` wide inside a line { x1, y1, ... } walked left to right with the plate below it: a quad a segment,
 -- { ox0, oy0, ox1, oy1, ix0, iy0, ix1, iy1 }, its outer edge on the line and its inner one e in, cut at each bend along
 -- the bisector so the quads meet edge to edge; a line that ends where it starts is cut there too. Where a convex bend is
 -- tighter than e, inner edges would run backwards: their ends gather at one point instead.
-function Geometry.Band(pts, e)
-    local segs = {}
+-- into: a list of the caller's to fill again, its quads' tables reused (the plate's edge, drawn at once and never
+-- kept).
+function Geometry.Band(pts, e, into)
+    local segs, n = BAND_SEGS, 0
     for i = 1, #pts - 3, 2 do
         local x0, y0, x1, y1 = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
         local len = sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2)
         if len > 1e-6 then
-            segs[#segs + 1] = { x0, y0, x1, y1, (y1 - y0) / len, -(x1 - x0) / len }
+            n = n + 1
+            local s = segs[n]
+            if not s then
+                s = {}
+                segs[n] = s
+            end
+            s[1], s[2], s[3], s[4], s[5], s[6] = x0, y0, x1, y1, (y1 - y0) / len, -(x1 - x0) / len
         end
     end
-    local n = #segs
     local closed = n > 2 and abs(pts[1] - pts[#pts - 1]) < 1e-6 and abs(pts[2] - pts[#pts]) < 1e-6
-    local ix, iy = {}, {}
+    local ix, iy = BAND_IX, BAND_IY
     for j = 0, n do
-        local a, b = segs[j], segs[j + 1]
+        local a, b = segs[j], j < n and segs[j + 1] or nil
         if closed then
             a, b = a or segs[n], b or segs[1]
         end
@@ -860,16 +936,12 @@ function Geometry.Band(pts, e)
             ix[j], iy[j] = a[3] + a[5] * e, a[4] + a[6] * e
         end
     end
-    local function backwards(i)
-        local s = segs[i]
-        return (ix[i] - ix[i - 1]) * (s[3] - s[1]) + (iy[i] - iy[i - 1]) * (s[4] - s[2]) < -1e-6
-    end
     for _ = 1, 6 do
         local fixed, i = false, 1
         while i <= n do
-            if backwards(i) then
+            if backwards(segs, ix, iy, i) then
                 local j = i
-                while j < n and backwards(j + 1) do
+                while j < n and backwards(segs, ix, iy, j + 1) do
                     j = j + 1
                 end
                 local sx, sy = 0, 0
@@ -889,43 +961,53 @@ function Geometry.Band(pts, e)
             break
         end
     end
-    local quads = {}
-    for i, s in ipairs(segs) do
-        quads[i] = { s[1], s[2], s[3], s[4], ix[i - 1], iy[i - 1], ix[i], iy[i] }
+    local quads = into or {}
+    for i = 1, n do
+        local s, q = segs[i], quads[i]
+        if q then
+            q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8] = s[1], s[2], s[3], s[4], ix[i - 1], iy[i - 1], ix[i], iy[i]
+        else
+            quads[i] = { s[1], s[2], s[3], s[4], ix[i - 1], iy[i - 1], ix[i], iy[i] }
+        end
+    end
+    for i = #quads, n + 1, -1 do
+        quads[i] = nil
     end
     return quads
 end
 
 -- A convex closed line { x1, y1, ..., x1, y1 } as upright slabs between its corners, left to right, to fill it with
 -- quads: each { x0, top0, foot0, x1, top1, foot1 }.
+-- (its xs kept for the next, and the function that reads the line over x made once)
+local SLAB_XS = {}
+-- The line's top and foot over x; an upright edge there gives both its ends.
+local function span(pts, x)
+    local top, foot = -huge, huge
+    for i = 1, #pts - 3, 2 do
+        local ax, ay, bx, by = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
+        if x >= min(ax, bx) - 1e-6 and x <= max(ax, bx) + 1e-6 then
+            if abs(bx - ax) < 1e-6 then
+                top, foot = max(top, ay, by), min(foot, ay, by)
+            else
+                local y = ay + (by - ay) * (x - ax) / (bx - ax)
+                top, foot = max(top, y), min(foot, y)
+            end
+        end
+    end
+    return top, foot
+end
 function Geometry.Slabs(pts)
-    local xs = {}
+    local xs = clear(SLAB_XS)
     for i = 1, #pts - 3, 2 do
         xs[#xs + 1] = pts[i]
     end
     table.sort(xs)
-    -- the line's top and foot over x; an upright edge there gives both its ends
-    local function span(x)
-        local top, foot = -huge, huge
-        for i = 1, #pts - 3, 2 do
-            local ax, ay, bx, by = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
-            if x >= min(ax, bx) - 1e-6 and x <= max(ax, bx) + 1e-6 then
-                if abs(bx - ax) < 1e-6 then
-                    top, foot = max(top, ay, by), min(foot, ay, by)
-                else
-                    local y = ay + (by - ay) * (x - ax) / (bx - ax)
-                    top, foot = max(top, y), min(foot, y)
-                end
-            end
-        end
-        return top, foot
-    end
     local slabs, last = {}, nil
     for _, x in ipairs(xs) do
         if last == nil or x - last > 1e-3 then
             if last then
-                local t0, f0 = span(last)
-                local t1, f1 = span(x)
+                local t0, f0 = span(pts, last)
+                local t1, f1 = span(pts, x)
                 slabs[#slabs + 1] = { last, t0, f0, x, t1, f1 }
             end
             last = x

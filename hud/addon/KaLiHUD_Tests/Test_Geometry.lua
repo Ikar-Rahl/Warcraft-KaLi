@@ -519,6 +519,47 @@ T.Add("geometry", "the border's band: quads edge to edge, cut along each bend", 
     T.True(ok, "a bend tighter than the band: no inner edge runs backwards")
 end)
 
+-- The lists the geometry fills again (its own on the way to an outline, the plate's edge's: the profile of
+-- 2026-11-27): each holds what it was filled with last, nothing of a longer one before it.
+T.Add("geometry", "what's filled again holds the last one alone", function()
+    local function text(list)
+        local parts = {}
+        for _, v in ipairs(list) do
+            if type(v) == "table" then
+                local inner = { tostring(v.x0), tostring(v.x1), tostring(v.top), tostring(v.dome) }
+                for i = 1, #v do
+                    inner[#inner + 1] = tostring(v[i])
+                end
+                parts[#parts + 1] = table.concat(inner, ",")
+            else
+                parts[#parts + 1] = tostring(v)
+            end
+        end
+        return table.concat(parts, ";")
+    end
+    local dome = G.Dome(450, 22, 100, 100, G.RING, G.DOME)
+    local small = { W = 1000, T = 22, reach = 40, boxes = { { x0 = 100, x1 = 300, top = 80 } }, dome = dome }
+    local other = { W = 1000, T = 22, reach = 40, boxes = { { x0 = 150, x1 = 300, top = 60 } }, dome = dome }
+    local big = { W = 1000, T = 22, reach = 40, dome = dome, boxes = {} }
+    for i = 0, 9 do
+        big.boxes[#big.boxes + 1] = { x0 = 20 + i * 95, x1 = 80 + i * 95, top = 40 + (i % 3) * 30 }
+    end
+    local outline, zones = text(G.Outline(small)), text(G.Differ(G.Outline(small), G.Outline(other), 1000))
+    G.Differ(G.Outline(big), G.Outline(small), 1000)
+    T.Eq(text(G.Outline(small)), outline, "an outline the same after a bigger one")
+    T.Eq(text(G.Differ(G.Outline(small), G.Outline(other), 1000)), zones, "where two stand apart, the same")
+    local long, short = {}, { 0, 0, 10, 0, 10, 10 }
+    for i = 0, 40 do
+        long[#long + 1], long[#long + 2] = i * 10, (i % 2) * 5
+    end
+    local quads = {}
+    G.Band(long, 2, quads)
+    T.Eq(text(G.Band(short, 2, quads)), text(G.Band(short, 2)), "a band filled again as long as its own line")
+    local pieces, pts = G.Pieces(G.Outline(small), dome, 0), {}
+    G.Path(G.Pieces(G.Outline(big), dome, 0), 1000, nil, pts)
+    T.Eq(text(G.Path(pieces, 1000, nil, pts)), text(G.Path(pieces, 1000)), "an edge's line filled again, its own alone")
+end)
+
 T.Add("geometry", "a ring of the border round a circle: closed, its inner side outside", function()
     local pts = G.Circle(100, 50, 40)
     T.True(pts[1] == pts[#pts - 1] and pts[2] == pts[#pts], "the line ends where it starts")

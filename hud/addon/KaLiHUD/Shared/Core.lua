@@ -36,6 +36,24 @@ function ns.On(event, fn)
     list[#list + 1] = fn
 end
 
+-- (while its event is being sent, a handler taken off is blanked, false in its place, and the list tidied once the
+-- sending is over, Fire's: none after it skipped, nothing copied)
+local firing, blanked = {}, {}
+local function tidy(event)
+    local list = handlers[event]
+    if not list then
+        return
+    end
+    for i = #list, 1, -1 do
+        if list[i] == false then
+            table.remove(list, i)
+        end
+    end
+    if #list == 0 then
+        handlers[event] = nil
+        pcall(eventFrame.UnregisterEvent, eventFrame, event)
+    end
+end
 function ns.Off(event, fn)
     local list = handlers[event]
     if not list then
@@ -43,12 +61,13 @@ function ns.Off(event, fn)
     end
     for i = #list, 1, -1 do
         if list[i] == fn then
-            table.remove(list, i)
+            list[i] = false
         end
     end
-    if #list == 0 then
-        handlers[event] = nil
-        pcall(eventFrame.UnregisterEvent, eventFrame, event)
+    if (firing[event] or 0) > 0 then
+        blanked[event] = true
+    else
+        tidy(event)
     end
 end
 
@@ -71,10 +90,20 @@ function ns.Fire(event, ...)
     if ns.Debug then
         ns.Debug.TraceEvent(event, ...)
     end
-    -- A copy, so a handler that removes itself doesn't skip the next one.
-    local copy = { unpack(list) }
-    for i = 1, #copy do
-        ns.SafeCall(copy[i], event, ...)
+    -- The handlers there as it starts, each once: one added meanwhile waits for the next time (the loop's end read
+    -- once), one taken off is blanked (ns.Off), the list tidied after. Nothing is made: a copy of the list had been,
+    -- at every event (the profile of 2026-11-27).
+    firing[event] = (firing[event] or 0) + 1
+    for i = 1, #list do
+        local fn = list[i]
+        if fn then
+            ns.SafeCall(fn, event, ...)
+        end
+    end
+    firing[event] = firing[event] - 1
+    if firing[event] == 0 and blanked[event] then
+        blanked[event] = nil
+        tidy(event)
     end
 end
 
@@ -103,18 +132,49 @@ function ns.Say(msg)
     print("|cffffd200" .. ns.TITLE .. ns.Colon() .. "|r " .. tostring(msg))
 end
 
--- Runs fn and reports an error instead of letting it escape. Returns ok, then fn's results.
+-- What an error in a guarded call does: kept with its stack (ns.Debug), given back.
+local function failed(err)
+    if ns.Debug then
+        ns.Debug.Error(err, debugstack and debugstack(2) or debug.traceback())
+    end
+    return err
+end
+
+-- Runs fn and reports an error instead of letting it escape. Returns ok, then fn's results. Nothing is made at each
+-- call (the profile of 2026-11-27: a table and two functions each time, under every event and every guarded draw):
+-- fn and its arguments wait in these for the one function the guard runs, which reads them at once and lets them go,
+-- so a guarded call inside fn has its own; fn called with as many as it was given, as it was (more than six, rare,
+-- the old way).
+local callFn, callN, c1, c2, c3, c4, c5, c6
+local function runCall()
+    local fn, n, x1, x2, x3, x4, x5, x6 = callFn, callN, c1, c2, c3, c4, c5, c6
+    callFn, c1, c2, c3, c4, c5, c6 = nil, nil, nil, nil, nil, nil, nil
+    if n == 0 then
+        return fn()
+    elseif n == 1 then
+        return fn(x1)
+    elseif n == 2 then
+        return fn(x1, x2)
+    elseif n == 3 then
+        return fn(x1, x2, x3)
+    elseif n == 4 then
+        return fn(x1, x2, x3, x4)
+    elseif n == 5 then
+        return fn(x1, x2, x3, x4, x5)
+    end
+    return fn(x1, x2, x3, x4, x5, x6)
+end
 function ns.SafeCall(fn, ...)
     local n = select("#", ...)
-    local args = { ... }
-    return xpcall(function()
-        return fn(unpack(args, 1, n))
-    end, function(err)
-        if ns.Debug then
-            ns.Debug.Error(err, debugstack and debugstack(2) or debug.traceback())
-        end
-        return err
-    end)
+    if n > 6 then
+        local args = { ... }
+        return xpcall(function()
+            return fn(unpack(args, 1, n))
+        end, failed)
+    end
+    callFn, callN = fn, n
+    c1, c2, c3, c4, c5, c6 = ...
+    return xpcall(runCall, failed)
 end
 
 -- A handler the game runs every frame (a frame's OnUpdate). An error in one comes back every frame, thousands a
@@ -126,12 +186,7 @@ local frameFn, frameSelf, frameElapsed
 local function runFrame()
     return frameFn(frameSelf, frameElapsed)
 end
-local function frameFailed(err)
-    if ns.Debug then
-        ns.Debug.Error(err, debugstack and debugstack(2) or debug.traceback())
-    end
-    return err
-end
+local frameFailed = failed
 function ns.EveryFrame(frame, fn, after)
     if not fn then
         frame:SetScript("OnUpdate", nil)
@@ -168,17 +223,32 @@ function ns.Guarded(fn)
     end
 end
 
--- Work asked for many times in one frame runs once, on the next frame.
-local pending = {}
+-- Work asked for many times in one frame runs once, on the next frame: the first asking's, in the order asked. One
+-- timer a frame for them all, its function made once (the profile of 2026-11-27: a function made at each asking, a
+-- hundred a hover of the attributes); what is asked while they run waits for the next frame, as it did.
+local pending, queue, spare, queued = {}, {}, {}, false
+local function runLater()
+    queued = false
+    local list = queue
+    queue, spare = spare, list
+    for i = 1, #list do
+        local key = list[i]
+        list[i] = nil
+        local fn = pending[key]
+        pending[key] = nil
+        ns.SafeCall(fn)
+    end
+end
 function ns.Later(key, fn)
     if pending[key] then
         return
     end
-    pending[key] = true
-    C_Timer.After(0, function()
-        pending[key] = nil
-        ns.SafeCall(fn)
-    end)
+    pending[key] = fn
+    queue[#queue + 1] = key
+    if not queued then
+        queued = true
+        C_Timer.After(0, runLater)
+    end
 end
 
 -- In a fight, from its first moment to its last. The game sends PLAYER_REGEN_DISABLED just before the fight's lockdown

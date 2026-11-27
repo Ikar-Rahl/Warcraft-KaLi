@@ -6,6 +6,8 @@ GAME, SCAN, MAIN, CHECK, DB, NOTEBOOK, MINIMAP, SOUNDS, OPTIONS, FOLLOW, MODEL, 
     f"recipe/addon/KaLiRecipe/{name}.lua"
     for name in ("Core/Game", "Core/Scan", "Core/Main", "Core/SelfCheck", "Core/DB", "UI/Notebook", "UI/MinimapButton",
                  "Core/Sounds", "UI/Options", "UI/Follow", "Core/Model", "Core/Text", "UI/Chat", "Core/Locale"))
+TOOLTIPS, WIDGETS, MARKERS, COUNTLINES, INIT = (
+    f"recipe/addon/KaLiRecipe/{name}.lua" for name in ("UI/Tooltips", "UI/Widgets", "UI/Markers", "UI/CountLines", "Core/Init"))
 # One language a file since 2026-11-21 (Core/Locale.lua keeps the machinery)
 LOCALE_DEDE = "recipe/addon/KaLiRecipe/Locale/deDE.lua"
 LOCALE_ESES = "recipe/addon/KaLiRecipe/Locale/esES.lua"
@@ -81,7 +83,7 @@ BREAKS = [
     ("options window: Escape leaves it open", OPTIONS, "    escape = true,", "    escape = false,"),
     ("options window: cancelling goes back to an older opening", OPTIONS, "    snapshotOnOpen = true,", "    snapshotOnOpen = false,"),
     # A vendor's limited stock (Ikar, 2026-11-13): stored in full, the highest seen kept, a grey clock after the name
-    ("stock: not stored at the visit", SCAN, "costs = costs, stock = Scan.MerchantStock(i) }", "costs = costs }"),
+    ("stock: not stored at the visit", SCAN, "costs = costs, stock = Scan.MerchantStock(i, info) }", "costs = costs }"),
     ("stock: the latest kept, not the highest", MODEL, "old.stock = ns.DB.MaxStock(old.stock, s.stock)",
      "old.stock = s.stock or old.stock"),
     ("stock: two copies merged keep the latest", DB, "    out.stock = DB.MaxStock(a.stock, b.stock)\n", ""),
@@ -192,4 +194,47 @@ BREAKS = [
     # Ikar 2026-11-22: "I waans't able to close kali receipe I opened during a fight"
     ("notebook: its X through Blizzard's HideUIPanel, refused in a fight", "recipe/addon/KaLiRecipe/UI/Notebook.lua",
      "        frame.CloseButton:SetScript(\"OnClick\", function()\n            Notebook.Close()\n        end)\n", ""),
+    # Lean (Ikar 2026-11-27: "Take a look now more in depth for the 2 other add-ons"): each saving undone, and what the notebook
+    # keeps let go when it should be
+    ('lean: each row of the log read whole at each QUEST_LOG_UPDATE', SCAN, '        local info = id and id ~= 0 and not logRead[id] and ns.DB.IsID(id) and ns.Call(C_QuestLog.GetInfo, i)\n', '        local info = ns.Call(C_QuestLog.GetInfo, i)\n', 'test:lean'),
+    ("lean: the window's recipes each read whole at each update of its list", GAME, '        local info = not (recipeRead[id] and c.known[id]) and ns.Call(C_TradeSkillUI.GetRecipeInfo, id)\n', '        local info = ns.Call(C_TradeSkillUI.GetRecipeInfo, id)\n', 'test:lean'),
+    ('window: a recipe given up never read again', GAME, '        local info = not (recipeRead[id] and c.known[id]) and ns.Call(C_TradeSkillUI.GetRecipeInfo, id)\n', '        local info = not recipeRead[id] and ns.Call(C_TradeSkillUI.GetRecipeInfo, id)\n'),
+    ("lean: a tooltip's lines made again each time the game sets it", TOOLTIPS, '    if k and k.colors == colors and k.style == o.recipeTip', '    if false and k.colors == colors and k.style == o.recipeTip', 'test:lean'),
+    ('tooltips: a name that loads not shown, the lines kept', TOOLTIPS, '    ns.On("GET_ITEM_INFO_RECEIVED", function(_, item)\n        if ns.book and ns.book:HasItem(item) then\n            ns.book:NamesChanged()\n        end\n    end)\n', ''),
+    ("tooltips: a vendor's name taken anew not shown, the lines kept", DB, '        if ns.book and ns.db == db then\n            ns.book:Invalidate()\n        end\n', ''),
+    ("lean: the reagent's colour written again at each tooltip", WIDGETS, '        if not (type(c) == "table" and c[1] == color.r and c[2] == color.g and c[3] == color.b) then\n', '        if true then\n', 'test:lean'),
+    ("lean: the bags' numbers listed again at each read", GAME, '    if bagLists[bank] then\n        return bagLists[bank]\n    end\n', '', 'test:lean'),
+    ("lean: the bags' counts in a table of their own at each read", GAME, 'wipe(spareCounts[bank and "bank" or "bags"])', '{}', 'test:lean'),
+    ("lean: the player's place read at each loot", SCAN, '    local map, x, y, placed\n', '    local map, x, y = Game.Spot()\n    local placed = true\n', 'test:lean'),
+    ("lean: a wrapper made at each event's later", SCAN, '    local wrapper = wrappers[fn]\n', '    local wrapper = nil\n', 'test:lean'),
+    ("lean: the open bags' marks listed in a table of their own", MARKERS, '    local shown = wipe(shownParts)\n', '    local shown = {}\n', 'test:lean'),
+    ("lean: a mark's parts in a table at each hiding", MARKERS, '    for _, part in ipairs(PARTS) do\n        o[part]:Hide()\n', '    for _, part in ipairs({ o.check, o.badge, o.craft, o.discMine, o.mine, o.alt }) do\n        part:Hide()\n', 'test:lean'),
+    ("lean: the own bags' context made for each slot", MARKERS, '        Markers.Apply(overlay(button), item, OWN_BAGS)\n', '        Markers.Apply(overlay(button), item, { owned = false })\n', 'test:lean'),
+    ('lean: who makes an item worked out again for each mark', MODEL, '    local out = madeBy[item]\n    if out then\n        return out\n    end\n', '    local out\n', 'test:lean'),
+    ('lean: an atlas asked of the game at each mark', WIDGETS, '    local known = atlases[name]\n', '    local known = nil\n', 'test:lean'),
+    ("lean: the window's profession read at each update", GAME, '    if openSkill == nil then\n', '    if true then\n', 'test:lean'),
+    ("lean: the count line's text not kept, made again at each update", COUNTLINES, '        byLearn[seen] = text\n', '', 'test:lean'),
+    ("lean: the change's broadcast a function at each change", INIT, '    ns.Later("changed", tell)\n', '    ns.Later("changed", function()\n        tell()\n    end)\n', 'test:lean'),
+    ("lean: the notebook's following a function at each update", FOLLOW, '            ns.Later("follow", follow)\n', '            ns.Later("follow", function()\n                follow()\n            end)\n', 'test:lean'),
+    ('lean: the count lines asked a function at each event', COUNTLINES, '        ns.On(event, later)\n', '        ns.On(event, function()\n            ns.Later("countLines", function()\n                CountLines.Refresh()\n            end)\n        end)\n', 'test:lean'),
+    ("lean: the index's entries of one value each a list", MODEL, '    if v == nil then\n        t[key] = value\n', '    if v == nil then\n        t[key] = { value }\n', 'test:lean'),
+    # The notebook open while item names load (Ikar 2026-11-27, in game: "kali receipt 18mb when opened"): what holds
+    # names let go, the rest kept; each drawing of it lighter
+    ("lean: an item's name that loads lets the whole cache go", TOOLTIPS, '            ns.book:NamesChanged()\n', '            ns.book:Invalidate()\n', 'test:lean'),
+    ("names: the tooltips' lines kept when a name loads", MODEL, 'local NAMED = { "tips", "usedIn", "madeBy", "mapSpots" }', 'local NAMED = { "usedIn", "madeBy", "mapSpots" }'),
+    ('names: « Utilisé dans » kept in its order when a name loads', MODEL, 'local NAMED = { "tips", "usedIn", "madeBy", "mapSpots" }', 'local NAMED = { "tips", "madeBy", "mapSpots" }'),
+    ('names: « Fabriqué par » kept in its order when a name loads', MODEL, 'local NAMED = { "tips", "usedIn", "madeBy", "mapSpots" }', 'local NAMED = { "tips", "usedIn", "mapSpots" }'),
+    ("names: the map's spots kept in their order when a name loads", MODEL, 'local NAMED = { "tips", "usedIn", "madeBy", "mapSpots" }', 'local NAMED = { "tips", "usedIn", "madeBy" }'),
+    ("lean: the notebook's lists copied with nothing searched", NOTEBOOK, '        if not sifted then\n            return list\n        end\n', '', 'test:lean'),
+    ("lean: a category's colour made at each drawing", NOTEBOOK, '            textColour(c.text, book() and W.INK or LIGHT)\n', '            textColour(c.text, book() and W.INK or { 0.9, 0.9, 0.9 })\n', 'test:lean'),
+    ('lean: a list of names and a function for each group sorted', MODEL, '        table.sort(g.spells, byRankThenName)\n', '        local names = {}\n        for _, spell in ipairs(g.spells) do\n            names[spell] = self:Name(spell)\n        end\n        table.sort(g.spells, function(a, b)\n            return byRankThenName(a, b)\n        end)\n', 'test:lean'),
+    ("lean: a place's name asked of the game at each row", GAME, '    if name == nil then\n        local info = ns.Call(C_Map.GetMapInfo, map)\n', '    if true then\n        local info = ns.Call(C_Map.GetMapInfo, map)\n', 'test:lean'),
+    ("lean: a category's name asked of the game at each drawing", GAME, '    local name = categoryNames[cat]\n    if name then\n        return name\n    end\n', '    local name\n', 'test:lean'),
+    # Kept what will be needed again (Ikar 2026-11-27): the recipes' info past the notebook's changes, an item's
+    # name that loads for the data's items alone
+    ("names: any item's name lets what holds names go", TOOLTIPS, '        if ns.book and ns.book:HasItem(item) then\n            ns.book:NamesChanged()\n', '        if ns.book then\n            ns.book:NamesChanged()\n'),
+    ("lean: the notebook drawn again at any item's name", NOTEBOOK, '        if ns.book and ns.book:HasItem(item) then\n            ns.Later("notebookItems", Notebook.Refresh)\n', '        if ns.book then\n            ns.Later("notebookItems", Notebook.Refresh)\n', 'test:lean'),
+    ("lean: the recipes' info made again at each change of the notebook", MODEL, 'function M:Invalidate()\n    self.cache = {}\nend\n', 'function M:Invalidate()\n    self.cache = {}\n    self.infos = nil\nend\n', 'test:lean'),
+    ('notebook: a rank noted for a recipe not read, its info kept', MODEL, '    if info and info.noted == noted and info.filed == filed then\n', '    if info and info.filed == filed then\n'),
+    ('notebook: a category noted for a recipe not read, its info kept', MODEL, '    if info and info.noted == noted and info.filed == filed then\n', '    if info and info.noted == noted then\n'),
 ]

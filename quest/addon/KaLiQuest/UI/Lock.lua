@@ -239,13 +239,16 @@ function Lock.Build(parent)
     return b
 end
 
+-- Around its right leg's foot: x across the shackle's part of the art, y up from its bottom (made once: Blizzard's
+-- CreateVector2D makes a table, and the game reads it at each call).
+local foot
 function Lock.Draw(b)
     local locked = isLocked()
     if b.whole then
         b.Body:SetDesaturated(not locked)
     else
-        -- Around its right leg's foot: x across the shackle's part of the art, y up from its bottom.
-        b.Shackle:SetRotation(locked and 0 or -SWING, CreateVector2D and CreateVector2D(0.75, 0) or nil)
+        foot = foot or CreateVector2D and CreateVector2D(0.75, 0) or nil
+        b.Shackle:SetRotation(locked and 0 or -SWING, foot)
     end
     b.Add:SetShown(locked)
     b.restAlpha = locked and 1 or 0.65

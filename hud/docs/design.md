@@ -3539,3 +3539,208 @@ read again, the data's auras (SpellEffect) beside the lines that read them. Foun
   weapon and a shield is checked on the lines as on the card ("it should replace both"); one break more. The lesson:
   where Ikar names what the game shows, its code read first (here TooltipComparisonManager) and the fake made to do
   it, before a test can say anything.
+
+**The profile of 2026-11-26.** Ikar, of the HUD at 40 MB in game: "Significant. Probably unwarranted. Let's work a bit
+on optimization. You will need instrumentation ... The goals is to be lean and remove both unnecessary allocation and
+calculation when hovering". `hud/tools/profile.py` (with `hud/tools/lua/profile.lua`) measures, in the fake game: what
+each file keeps once loaded (about 4 MB in all, Data/Effects.lua and Stats.lua the most), the hot paths' time and
+allocations (the collector stopped), the calls for one hover, and a sampling of where the time goes. A hover of the
+attributes' fifty lines took 147 ms and made 8 MB of garbage: the churn behind the 40 MB.
+
+- What was done, each measured: the sections' availability measured on the events alone, never at each layout
+  (`Tried.Measure`); a pass of readings (`Tried.Kept`: the auras, each item's stats, kind, name and link, the gear by
+  slot, the quiver), let go as what is tried changes, as the values are read again, on the events that change it, and
+  as a card or a skill's tooltip is drawn anew; a spell's effects parsed once (`Tried.EffectsOf`) and whether it
+  touches a value known once (`Tried.Touches`), nothing made for one that doesn't; no row for an item that gives a
+  value nothing; a reading kept for the pass with what it stood on (`tallyWith`), the speed's apart (it changes with
+  no event); the same-or-not of two readings without writing them out; the lines drawn together once all are worked
+  out, the folder laid out once a hover; the character's auras alone sent to the HUD (Infos.OnPlayer), not every
+  unit's.
+- Now, the same fake: a hover 14.5 ms and 768 KB (from 147 ms and 8 MB), a card kept open and an item 16 ms and 880 KB
+  (from 191 ms and 8.4 MB), every line read again 2 ms and 154 KB (from 12 ms and 723 KB). The scenario `lean` holds
+  these under a budget a quarter above them, for a character of twenty-five buffs and twenty talents; five breaks undo
+  a saving each. Not measured in game: the Performance item's figure after its click (a full collection) says what is
+  kept, the one before it what waits to be collected.
+
+**The profile of 2026-11-27, piece by piece.** Ikar: "Do a full in depth analysis. Piece by piece. Take your time and
+do all necessary tests. Ideally, every allocation should be marked, known. Don't let the garbage collector make you
+careless." `hud/tools/profile.py` now traces each piece of the addon's life line by line (`F.Trace`, in the fake:
+every allocation charged to the addon's line that made it, what a game call makes for it with it, the fake frames'
+setters, which are the game's C, without), and keeps its figures (`--last` reads them again, nothing run): login, a
+second and a minute passing, each event the addon listens to, the bar's tooltips, every folder opened and shut, a
+fight, the bar's menu, a value changing with its folder open, a hover. The principle: what changes nothing allocates
+nothing, and works nothing out.
+
+- The shared core (all three addons): a guarded call, an event sent and work asked for the next frame make nothing
+  each time (`SafeCall`'s arguments wait in upvalues for its one function; `Fire` walks its list in place, a handler
+  taken off while it runs marked and tidied after; `Later`'s queue and its timer's function made once). Four checks
+  in `smoke_shared.lua`, four breaks.
+- What the character is, kept from one reading to the next (Stats.lua's `Tried.world`: the worn items, their links,
+  kinds, stats and names, the auras, the quiver, and the tallies of the values its sources alone make), let go on the
+  events that change it: the gear's, an item's info arrived, the world entered (all of it); the talents', the spells',
+  a weapon's oil or stone (`WEAPON_ENCHANT_CHANGED`, `WEAPON_SLOT_CHANGED`: the buff frame's own events, now on the
+  attributes' list too, which waited for the next event before); a form only where it is another
+  (`Tried.FormChanged`). An aura's, a bag's and the inventory's event checked before anything goes (`Tried.Check`): the
+  aura event's `updateInfo` read as the game's own aura frames read it (Blizzard_ManagedAuraContainer's
+  ProcessUnitAuraUpdate), an aura renewed compared alone by its instance (`GetAuraDataByAuraInstanceID`), all of them
+  where one came, went, or the game sends the list anew; the quiver's link and slot; the worn links. A fight keeps it
+  all: the sources none in one, as they were; what it changed checked at its end.
+- A line's numeral worked out again only where its value or what its thresholds stand on changed (`Tried.Numeral`:
+  the level, a hand's skill line or skill, the gear: `Tried.thresholds`; the kind of attack the hit shows,
+  `capsOn`); never for the white hits', which count for none. A skill risen redoes them only where it is a hand's
+  (`Tried.SkillsChanged`), a stance where a hand's skill line changes with it (a druid's forms).
+- The update draws nothing where no line's text changed and nothing they stand on (`Tried.drawn`), every line's text
+  compared in place, none written out together.
+- Each reading of sources lighter: the auras met one set kept with them (`Tried.SeenOf`), no list copied, no function
+  made for each aura, talent or passive met (`Tried.AuraName`, `Tried.TalentValue`...), a row's tooltip made with its
+  row (`Tried.TipFor`), the tally itself kept with what it stood on, one table a thing tried.
+- The folders' layouts keep their records from one to the next (`p.layout`), a member's place on its record, no
+  function made for a layout (`pointIn`); the bar's items' records the same (InfoBar.lua's `records`); the folders'
+  value settings one table a folder; the bar's menu's boxes one pair of functions for all, the element their data, as
+  the game's menu passes it.
+- The fake made to do what the game does: an aura read is a new table each time, with
+  `GetAuraDataByAuraInstanceID`; a menu entry's functions get its data, its methods shared as the game's mixins are;
+  the resistances read make nothing. The tests made to send the game's events where they change the character:
+  `PLAYER_EQUIPMENT_CHANGED` with the gear, `UNIT_AURA` with the auras, the talents' and the spells' (the smoke's
+  cards, the scenarios cards, follow, pins, regen, rows); `lines` counts the readings themselves (`Stats.readings`).
+- Now, the same character of twenty-five buffs and twenty talents, on the addon's lines: one of the sheet's events
+  that changes nothing 2 KB (from 160), an aura renewed 3 KB, an aura event read whole 14 KB (from 230), a fight 3 KB
+  (from 240), a skill risen 12 KB (from 170), the attributes' folder laid out again 5 KB, the twelve folders opened and
+  shut 26 KB (from 5 MB), the bar's menu 10 KB (from 120), a value that changes with its folder open 74 KB (from 320),
+  a hover 302 KB (from 680), the same item again 2 KB; a second passing nothing, a minute 0.3 KB. A hover 15 ms in the
+  fake (21 the day before). The scenario `lean` holds each under a budget a quarter above it; `kept` checks each
+  event's case and that what changes nothing reads nothing (`Stats.readings`, `Stats.numerals`); 27 breaks more
+  undo a saving or a case each, 23 older ones moved onto the new code.
+- Known and left (the ledger): a sheet's event, the lines' texts' pieces of string (2 KB: the colours, the numbers'
+  digits, made again once the collector has taken them); an aura event the game sends whole, each aura's table (the
+  game's); what changes the character (the gear, a talent, the level, an oil), every line's sources read again once,
+  120 to 200 KB (each reading's tally, 1 KB, and its rows: what the cards show); a hover, a hundred readings with the
+  item tried in place (each line's would-be: 300 KB, the tallies' working tables 83 KB of it, which a smaller tally
+  could halve); at login, once, the frames (the fake's are tables, the game's C), the hub's entries built fourteen
+  times (1.5 MB; four since, the entry below), the history's snapshots (360 KB). Not measured in game.
+
+**The hub's list built no more than it must, 2026-11-27.** Ikar, of the ledger's "built fourteen times at login": "Why
+the entries are built 15 times ? Seems suspicious no ?", then "do both". Traced (who asked for the list after whom
+let it go): at a first login the locked folders' seeding (Seeds.lua) made each folder, placed it on the left side
+(Hub.Insert: the list let go) and read it back at once (its members, ours by their home, the next folder's place),
+seventeen builds, each a table for each of the hundred and fifty elements; at every login after, three, one of them
+the seeding drawing the hub again with nothing changed.
+- Now: the seeding draws the hub again only where the saved data changed (`History.Attempt`'s third result, told at
+  the first difference against the snapshot it takes anyway); a folder just made isn't asked for its members, which it
+  can't hold yet; ours by their home found without the list (`Hub.Homed`, the list's order: their saved order or
+  their own, then their name); the left side kept by the seeding as it writes it (`leftOf`), read again once an element
+  no longer stands where it wrote it; a place written whole asks nothing of the list (`write`: the entry read, before
+  anything is written as before, only where the patch and the saved place leave a gap).
+- A first login builds it four times (the first, the left side once, the bar's first drawing, other addons' buttons),
+  every login after twice (the first, other addons' buttons): the saved data a first login and the next leave the
+  same as before but for their times. The scenario `builds` holds both counts and the cases the seeding's shortcuts
+  must keep (an item of a folder's home on the left while folders are made again, ours by their home outside its list
+  in their order, one not had left out); nine breaks more, four moved onto the new code.
+
+**The rest of the addon, 2026-11-27.** Ikar: "No, I préfère you to take a look at the rest of the plugin, not over
+focus the info bar only." Each piece traced as the attributes were (`F.Trace`, the profile's pieces and the scenario
+`lean`), every allocation found to its line:
+- A frame passing makes nothing on the addon's lines (the coordinates', the clock's, the speed's and the performance's
+  ticks write texts the same as the ones shown: Lua keeps one string of each, none made); the minimap hovered and left
+  next to nothing once warm.
+- The guild's members online and the friends' counted, not listed (`guildOnline(true)`, `friendsOnline(true)`: a list
+  of them, a table each, at each roster event, every few seconds in a guild); a name cut to its letters by their
+  places in it, no table of them. Fifty members online: the roster's event 0.6 KB (1.9).
+- A status bar's reading its own record, filled in place at each of its events (a table each); a colour's parts kept
+  by colour. The experience's event 1.8 KB (3.0).
+- A faction's reading its own record, its text kept until its name, standing, colour or values change; the colours
+  kept; the pane's lists one pair for all. Thirty-three factions: the reputations' event 27 KB, 23 of it the game's
+  own tables (`C_Reputation.GetFactionDataByIndex`, one a faction: this build has no call that reads one without);
+  the fake's three, 2.1 KB (4.7). A number written one table of parts for all (`Format.Number`).
+- The junk's worth after a loot (`BAG_UPDATE_DELAYED`): each slot by its item's id and quality, a slot read whole for
+  a grey item alone or one whose quality the game doesn't know yet, or where the client has no such call (a table of
+  the game's for each item in the bags, a hundred in full bags); a grey item's sell price read once; the worth's text
+  made again only when the worth changes (the game's money string, its coins' textures formatted); the ammunition
+  told by its item's id, no link. The bags full, a loot makes the game's table for each grey item (0.4 KB for the
+  fake's two) and the next frame's timer, nothing else.
+- The measure's own: the debug library names each event as it calls the hook, and "tail return" was made anew after
+  the tracer's collections, 36 bytes charged to the line before it; the hook names it now, so it lives on.
+- The plate drawn again (the world entered, a window folded, a frame dragged in Edit Mode) 42 KB on the addon's lines
+  (187), a frame of a fold on its way 76 KB (357, at every frame of its half second): Geometry's working lists kept
+  from one outline to the next, each read whole before it's filled again (the cuts, their xs sorted and each one once
+  without a set of them, the outlines on the way to the plate's own, the dome's chords, the band's segments and inner
+  corners, the path's xs), no table for each edge of each stretch, no function made at each band, smoothing, rectangle
+  or slab; the plate's edge, its line and its quads, filled again (drawn at once, never kept). Every result the same:
+  a smoke session's 25,293 results of Geometry's recorded before and after, compared to the last digit. What's left
+  is what's new each time: each outline's stretches, the smoothed ones, the slots and their boxes.
+- Held: `lean` budgets a roster's, a reputations', an experience's event and a loot, the bags full, and counts a
+  loot's calls of the game's (the slots read whole, the items' info, the money texts, the links); a bar's reading
+  kept from one event to the next; the smoke, a reputation's line following what's gained, the junk's worth the same
+  where the quality isn't known or the client lacks the call; the plate drawn again and a fold's frame; a geometry
+  test, what's filled again holds the last one alone. Twenty breaks more.
+- Known and left (the ledger): a drag's frame, the folders' ordered list (0.3 KB); a folder opened and shut, its
+  layout's records growing (4.6 KB); at login, the self-check's atlases, a table of the game's each (54 KB), and the
+  emotes' names read from the game's globals (none made in game, where they all exist); a reputations' event, the
+  game's table for each faction; a fold's every frame, what's new in its outline (its still parts could be kept for
+  the fold's half second: about half of the 76 KB).
+
+**The sheet's events that change nothing make nothing, 2026-11-27.** Ikar, of the ledger's "each character-sheet
+event still makes about 2 KB of string pieces": "Ok go." Traced: 1.85 KB on the addon's lines in the fake, but 19.9 KB
+with the health's regeneration as the game gives it. The fake's `GetHealthRegen` had given one figure where the game
+gives two (PlayerScriptDocumentation's healthRegen and combatHealthRegen, never nil), so the line had read nothing
+there and its cost had gone unseen: at each event it read every buff again, a table of the game's, a tip, a list and a
+name each (18 KB with twenty-five buffs), a caster's mana line the same again. The fake gives two since.
+- The regeneration's gains read from the auras kept (Tried.Auras, how many are buffs: `helpful`) and kept themselves
+  (Tried.GainsNow), read again once the auras kept are others, a fight begun or ended, the health's most changed (a
+  share of it a tick) or the language; never with a camp's, whose text may change alone. What an item tried brings is
+  added after them, theirs shared (a hover had read every buff again too).
+- The lines read their text alone (read's `withParts`, Stats.textOnly meanwhile): the tooltips' parts, « (base
+  +raised) », made at each event for every line and thrown away, are made for the card alone.
+- What was written kept by what it was written from: Format's numbers, decimals and shares, Infos.Color's coloured
+  texts, a few hundred each at most, by the language (ns.LOCALE). Written again, nothing is made: Lua keeps one string
+  of each text, and it was their pieces that were made anew, not the lines' texts (a number's digits, a decimal's
+  point, a coloured piece within a line). A memo's lookup saves the work alone; keeping the texts saves the memory.
+- The regeneration line's totals in its own tables (Tried.regenLine), the enemy's blows in the pass's (Tried.taken), a
+  pass's tables emptied rather than made anew.
+- Now, on the addon's lines: an event that changes nothing makes nothing (the next frame's timer, the game's); an aura
+  event read whole 12 KB (14: the game's own tables of the auras); a buff renewed 0.6 KB (3); a fight 1.2 KB (3); an
+  experience event 0.2 KB (1.8). A hover 313 KB, a card kept open 386 KB, every line read anew 203 KB: each 8 to 13 KB
+  more than before, the health's regeneration having its figures in the fake now (with none, 300, 373 and 195 KB, less
+  than before).
+- Held: `lean`'s quiet event to the byte (the timer's 16 alone); `kept`, a share of the most health followed and a
+  debuff counting for none; `regen`, a camp's mana well grown, its text alone. Fifteen breaks more, two moved onto the
+  new code. Left: the language's key has no check (a session keeps its language; the tests switch it).
+
+**The figure in game, 2026-11-27.** Ikar, after his in-game run: "his still eat 8 to 20mb ... Maybe it is expected, but
+I want to be sure of it." Expected, from the profile; nothing changed in the HUD for it. The game's figure for an addon
+(`GetAddOnMemoryUsage`, the Performance item's tooltip) is what its code allocated that the collector hasn't taken
+back yet: what it keeps, plus its garbage until the game's collector passes; it climbs with what the addon makes and
+falls back when a pass ends.
+- Kept: the files once loaded, 4.2 MB (Data/Effects.lua 0.9 MB, Stats.lua's code 0.75 MB, the five languages 0.47 MB,
+  0.2 MB of it the three not the client's nor English); the saved data (Ikar's files, 318 KB and the probe's 59 KB, more
+  once read into tables); the frames' tables and the fields the addon puts on them; what Stats.lua keeps of the
+  character. Not measured in game (the fake's frames are tables of the fake's, the game's C): some 6 to 8 MB, the 8 MB
+  seen at the lowest.
+- Made between two passes (the profile, on the addon's lines): idle, nothing (a minute 0.5 KB, a frame nothing); at
+  login, once, 3 MB besides the frames (the hub's list, the history's snapshots, every line's first readings); an item,
+  a talent or a consumable hovered while the attributes show, about 0.3 MB (every line read again with it in place);
+  the gear changed 0.2 MB, the level or the talents 0.15 MB, a weapon's oil 0.12 MB; an aura event 0.6 to 12 KB. Twelve
+  MB of garbage is a login and a few dozen hovers.
+- To see what is kept in game: the Performance item's left click runs a full collection, and its tooltip, drawn again,
+  gives each addon's figure with no garbage.
+- Left, known: the three other languages, 0.2 MB (Quest's and Recipe's, 50 KB each); a hover's tallies (the ledger of
+  the profile above).
+
+**What will be needed again, kept, 2026-11-27.** Ikar, of the lean work: "check that you do not agresaivly clean other data that will need to recalculated most probably. Sacrificing speed and CPU to get memory is not a good deal." Every place
+the three addons let what they keep go was looked at again: most only empty a working list to fill it again, nothing
+worked out anew. In the HUD, two let it all go for nothing:
+- What the game says of an item arrived (`GET_ITEM_INFO_RECEIVED`) let all that is kept of the character go
+  (`Tried.NewWorld`): the game sends one for every item any addon asks about, an auction house's by the hundred, and
+  the next reading read the gear, the auras and every line's sources again. Now for an item worn alone
+  (`Tried.InfoArrived`, the slots' item ids, no table made).
+- The spells' event (`SPELLS_CHANGED`, which the game sends for an icon's or a form's change too) let the tallies go:
+  the passives the sources count are now read again and compared (`Tried.SamePassives`, some 170 of the game's calls,
+  no table), the tallies let go only where they are others. The talents keep their own events.
+- Looked at and left: the gear changed lets all of it go, each item's own readings and the auras too, which a change
+  of another slot leaves as they were (some 10 to 20 % of what is worked out again then, the tallies the rest, which
+  must be): the tests change an item's stats under the same link, which the game never does, and would each need
+  another; the world entered, once a loading screen; a weapon's oil's events (its enchantments are read at each
+  reading); the texts written, kept 512 a kind and begun again past that (a few written again). Quest lets go each
+  quest's own as it leaves the log or its data loads, nothing else.
+- Held: scenario `kept`, another item's info and the spells' event with nothing changed read nothing, a passive learnt
+  is read; four breaks, two older ones moved onto the new code.

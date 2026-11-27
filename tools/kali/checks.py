@@ -902,3 +902,18 @@ def labels_part(runtime, addon, dialog, opens):
     return label_problems(lua, addon, dialog)
 
 
+def lean_part(runtime, addon, path):
+    """What the addon allocates on its hot paths, under budgets (F.Trace, the family's fake's), as KaLi HUD's lean
+    scenario holds its own (Ikar 2026-11-27: "Take a look now more in depth for the 2 other add-ons"): the session at
+    `path`, in a game started for it with the addon alone, which logs in itself and gives back its failures, as a
+    smoke does. One that raises proves nothing: said, with its first line."""
+    lua, load_addon = runtime()
+    load_addon(addon)
+    try:
+        failures = list(lua.execute(path.read_text(encoding="utf-8")).values())
+    except Exception as error:
+        failures = [f"error: {str(error).splitlines()[0]}"]
+    print(f"lean: {'PASS' if not failures else 'FAIL'}")
+    return [f"lean: {failure}" for failure in failures] + leaks(lua, addon)
+
+

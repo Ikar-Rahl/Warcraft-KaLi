@@ -160,10 +160,12 @@ local function hearAgain(deaf)
     end
 end
 
+-- (the other bars' names, one list for all: one had been made at each of the bars' updates)
+local EXTERNAL_XP = { "StatusTrackingBarManager", "FlareUI_XPBar" }
 local function syncExternalXP()
     local o = ns.db.options
     local hide = o.hideExternalXP and (o.statusLeft ~= "none" or o.statusRight ~= "none")
-    for _, name in ipairs({ "StatusTrackingBarManager", "FlareUI_XPBar" }) do
+    for _, name in ipairs(EXTERNAL_XP) do
         local f = _G[name]
         if type(f) == "table" then
             local st = externalSaved[name]
@@ -239,12 +241,32 @@ local function numbers(value, max, side)
     return format == "both" and values .. " (" .. percent .. ")" or values
 end
 
+-- A colour of the game's ({ r, g, b }) as the bars take it: one table for each, made once (read at each of the
+-- experience's and the reputations' events: the profile of 2026-11-27).
+local rgbOf = {}
 local function rgb(c, fallback)
-    return type(c) == "table" and c.r and { c.r, c.g, c.b } or fallback
+    if type(c) ~= "table" or not c.r then
+        return fallback
+    end
+    local t = rgbOf[c]
+    if not t then
+        t = {}
+        rgbOf[c] = t
+    end
+    t[1], t[2], t[3] = c.r, c.g, c.b
+    return t
 end
 
 -- What a side's bar shows, read as Blizzard's bars read it: { kind, value, max, rested, colour, text, ... } or nil.
+-- One record a side, written again at each reading (the bar's own, bar.info; none made at each of the experience's
+-- and the reputations' events: the profile of 2026-11-27).
 local Read = {}
+local records = { [-1] = {}, [1] = {} }
+local function record(side)
+    local t = records[side]
+    wipe(t)
+    return t
+end
 
 function Read.xp(side)
     if not canShowXP() then
@@ -255,8 +277,10 @@ function Read.xp(side)
         return nil
     end
     local rested = GetXPExhaustion() or 0
-    return { kind = "xp", value = value, max = max, rested = rested, colour = rested > 0 and RESTED or XP,
-        text = L.STATUS_XP .. "  " .. numbers(value, max, side), level = UnitLevel("player") }
+    local t = record(side)
+    t.kind, t.value, t.max, t.rested, t.colour = "xp", value, max, rested, rested > 0 and RESTED or XP
+    t.text, t.level = L.STATUS_XP .. "  " .. numbers(value, max, side), UnitLevel("player")
+    return t
 end
 
 -- The watched faction, paragon, renown and friendship included; at the top standing only its name shows, as Blizzard's.
@@ -298,8 +322,10 @@ function Read.rep(side)
     -- "Honoré", "Honorée": the game's own, by the character's sex
     local key = "FACTION_STANDING_LABEL" .. reaction
     standing = standing or ns.Call(GetText, key, ns.Call(UnitSex, "player")) or ns.G(key, "")
-    return { kind = "rep", name = data.name, standing = standing, capped = capped, value = value, max = max, rested = 0,
-        colour = tint, text = capped and data.name or data.name .. "  " .. numbers(value, max, side), id = id }
+    local t = record(side)
+    t.kind, t.name, t.standing, t.capped, t.value, t.max, t.rested = "rep", data.name, standing, capped, value, max, 0
+    t.colour, t.text, t.id = tint, capped and data.name or data.name .. "  " .. numbers(value, max, side), id
+    return t
 end
 
 function Read.honor(side)
@@ -309,9 +335,11 @@ function Read.honor(side)
     end
     local faction = ns.Call(UnitFactionGroup, "player")
     local index = faction == "Alliance" and 1 or faction == "Horde" and 0 or nil
-    return { kind = "honor", level = ns.Call(UnitHonorLevel, "player"), value = value, max = max, rested = 0,
-        colour = rgb(index and PLAYER_FACTION_COLORS and PLAYER_FACTION_COLORS[index], HONOR),
-        text = ns.G("HONOR", L.STATUS_honor) .. "  " .. numbers(value, max, side) }
+    local t = record(side)
+    t.kind, t.level, t.value, t.max, t.rested = "honor", ns.Call(UnitHonorLevel, "player"), value, max, 0
+    t.colour = rgb(index and PLAYER_FACTION_COLORS and PLAYER_FACTION_COLORS[index], HONOR)
+    t.text = ns.G("HONOR", L.STATUS_honor) .. "  " .. numbers(value, max, side)
+    return t
 end
 
 -- A side's: what it's set to show, read as Blizzard's bars read it.

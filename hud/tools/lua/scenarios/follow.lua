@@ -212,6 +212,8 @@ UnitDamage = function()
     return 30 + power, 45 + power, 0, 0, 0, 0, 1
 end
 F.mainHand.equip, F.itemStats[16] = "INVTYPE_2HWEAPON", { ITEM_MOD_STRENGTH_SHORT = 10 }
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
+F.RunTimers()
 hover(3007, 67)
 local bare, weaker = text("MAINHAND_DAMAGE"), text("STRENGTH")
 -- (the main hand named « Deux mains » with a two-handed weapon, the game's word)
@@ -259,6 +261,8 @@ expect(withShield == stamina(8) and withSword == stamina(8) and withSecond == st
     "a weapon or a shield tried over a two-handed one isn't paired as the game's comparison pairs it: " .. withShield
     .. " / " .. shieldArmor .. " / " .. withSword .. " / " .. swordArmor .. " / " .. withSecond .. " / " .. armed)
 F.mainHand.equip, F.itemStats[16] = nil, nil
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
+F.RunTimers()
 -- a weapon and a shield worn (the shield's 642 armour and 8 stamina), a two-handed weapon tried: it replaces both, the
 -- shield's armour and stamina gone with it, on the lines (Ikar 2026-11-26: "if I have the shield and a weapon and hover
 -- a 2h, it should replace both"; the card kept open's in the smoke)
@@ -412,12 +416,14 @@ expect(fire:find(BLUE, 1, true) and not frost:find(BLUE, 1, true)
 F.itemIDs[11], F.items[18537] = 18537, { class = 4, subclass = 0, equip = "INVTYPE_FINGER" }
 F.auras.HELPFUL[#F.auras.HELPFUL + 1] = { name = "Puissance", spellId = 1318938, icon = 1, applications = 0,
     auraInstanceID = 9101 }
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 ring(3015, 75, {})
 local stripped = text("ATTACK_AP")
 gone()
 F.itemIDs[11], F.auras.HELPFUL[#F.auras.HELPFUL] = nil, nil
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 expect(stripped:find(BLUE, 1, true), "a ring tried keeps the worn one's own buff: " .. stripped)
@@ -431,6 +437,7 @@ F.itemIDs[31] = 2101
 F.items[2101] = { class = 11, subclass = 2, equip = "INVTYPE_BAG" }
 F.items[8217] = { class = 11, subclass = 2, equip = "INVTYPE_BAG" }
 F.items[1018] = { class = 2, subclass = 2, equip = "INVTYPE_RANGED" }
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 F.Hover("Item", { id = 8217, hyperlink = link(8217, 76) })
@@ -454,6 +461,7 @@ UnitRangedDamage = rangedDamage
 expect(bowCard:find(ns.Stats.Became(ns.Format.Decimal(3, 2), ns.Format.Decimal(3 * 110 / 113, 2)), 1, true),
     "a quiver tried doesn't change the bow's speed on its card: " .. bowCard)
 GetRangedHaste, F.itemIDs[31], F.items[1018] = rangedHaste, nil, nil
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 expect(quick:find(BLUE .. "13", 1, true),

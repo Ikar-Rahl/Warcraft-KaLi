@@ -213,19 +213,24 @@ local function depth(id)
     return n
 end
 
--- Every folder's id, those standing in none first, each before those it holds (laid out after it, beside it).
+-- Every folder's id, those standing in none first, each before those it holds (laid out after it, beside it). (Its
+-- depths in one table, the sort's own function: made once, not at each ordering, each of the bar's layouts' (the
+-- profile of 2026-11-27).)
+local orderDepth = {}
+local function byDepth(a, b)
+    if orderDepth[a] ~= orderDepth[b] then
+        return orderDepth[a] < orderDepth[b]
+    end
+    return made.Number(a) < made.Number(b)
+end
 function Folders.Ordered()
-    local list, deep = {}, {}
+    local list = {}
+    wipe(orderDepth)
     for _, id in ipairs(Folders.List()) do
         list[#list + 1] = id
-        deep[id] = depth(id)
+        orderDepth[id] = depth(id)
     end
-    table.sort(list, function(a, b)
-        if deep[a] ~= deep[b] then
-            return deep[a] < deep[b]
-        end
-        return made.Number(a) < made.Number(b)
-    end)
+    table.sort(list, byDepth)
     return list
 end
 
@@ -829,14 +834,23 @@ function Folders.ShowEntries(id, styles)
 end
 
 -- What its list does with its members' texts: each value set apart and aligned on its right, those that say nothing
--- in grey, texts alone without their icons (its style "names"); nil for a list of icons alone, or one doing none.
+-- in grey, texts alone without their icons (its style "names"); nil for a list of icons alone, or one doing none. One
+-- table a folder, written again at each asking (asked at each layout: the profile of 2026-11-27); read, its fields
+-- alone (Buttons.Fill).
+local valuesOf = {}
 function Folders.Values(id)
     local f = all()[id]
     local style = Folders.Setting(id, "style")
     if not f or style == "icons" or not (f.align or f.dim or style == "names") then
         return nil
     end
-    return { align = f.align == true, dim = f.dim == true, names = style == "names" }
+    local v = valuesOf[id]
+    if not v then
+        v = {}
+        valuesOf[id] = v
+    end
+    v.align, v.dim, v.names = f.align == true, f.dim == true, style == "names"
+    return v
 end
 
 -- The folder's settings, as the hub's menus take them.
@@ -1044,6 +1058,9 @@ local function panel(id)
     -- a secure frame passes clicks on to what's under it; the list takes them, as a plain one did
     p:SetPropagateMouseClicks(false)
     p.labels, p.cells = {}, {}
+    -- (what each layout works out, kept from one to the next: Folders.Layout's records)
+    -- (in a table of its own: a frame's own fields, the fake game's `shown`, left alone)
+    p.layout = { members = {}, shown = {}, records = {}, lines = {}, linePool = {}, frame = {} }
     p.Empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.Empty:SetTextColor(0.5, 0.5, 0.5)
     p.Empty:SetPoint("CENTER")
@@ -1104,15 +1121,31 @@ local function label(p, i)
     return fs
 end
 
+-- A member's record, the list's own (its i-th), emptied: each layout's, kept from one to the next (the profile of
+-- 2026-11-27: two tables a member and one a line made at each layout, the attributes' folder some 90 KB a layout,
+-- the folders opened and shut 6 MB). Read in the layout alone.
+local function record(pool, i)
+    local m = pool[i]
+    if m then
+        wipe(m)
+    else
+        m = {}
+        pool[i] = m
+    end
+    return m
+end
 -- What shows in the list, each { e, w, b (ours), label (with text), sep, title, starts, nameW, valueW }: ours as
 -- buttons filled for it (`values`, what the list does with them: Folders.Values), Blizzard's widgets that can show,
 -- other addons' map buttons their addon shows, the separators as buttons their line is drawn on, a named one's title
--- drawn when `titled` (a list with text running down). Returns it and how many labels it took.
+-- drawn when `titled` (a list with text running down). Returns it (the list's own, p.layout.shown) and how many
+-- labels it took.
 local function measure(p, members, icons, cell, level, titled, values)
     local S, drag = Hub.IconSize(), ns.HubDrag.Current()
-    local shown, labels = {}, 0
+    local shown, labels = p.layout.shown, 0
+    wipe(shown)
     for _, e in ipairs(members) do
-        local m = { e = e }
+        local m = record(p.layout.records, #shown + 1)
+        m.e = e
         if e.isSeparator then
             local b = Buttons.Make(e.name)
             b.slotSide = "folder"
@@ -1172,19 +1205,32 @@ end
 -- one after a full line ends it. One that starts a line (Separators.StartsLine) begins the next, whatever the count;
 -- a title (a named one, drawn) goes with what follows it, to the next line after a full one, as tall as a member.
 -- Each line { items (its members in order, separators among them), n (but them), along, thick, values (a column's
--- names' and values' room, its values set apart) }: how long it runs and how thick it stands. Returns the lines and
--- the contents' size along and across.
-local function linesOf(shown, icons, flow, per, cell)
-    local lines = { { items = {}, n = 0 } }
-    local function room(m)
-        return m.title and cell or SEP
+-- names' and values' room, its values set apart) }: how long it runs and how thick it stands. Returns the lines (the
+-- list's own, p.layout.lines, each from p.layout.linePool) and the contents' size along and across.
+local function lineOf(p, k)
+    local line = p.layout.linePool[k]
+    if line then
+        local items = line.items
+        wipe(items)
+        wipe(line)
+        line.items = items
+    else
+        line = { items = {} }
+        p.layout.linePool[k] = line
     end
+    line.n = 0
+    p.layout.lines[k] = line
+    return line
+end
+local function linesOf(p, shown, icons, flow, per, cell)
+    local lines = p.layout.lines
+    wipe(lines)
+    lineOf(p, 1)
     for _, m in ipairs(shown) do
         local line = lines[#lines]
         local full = line.n >= per
         if #line.items > 0 and (m.sep and (m.starts or (m.title and full)) or not m.sep and full) then
-            line = { items = {}, n = 0 }
-            lines[#lines + 1] = line
+            line = lineOf(p, #lines + 1)
         end
         line.items[#line.items + 1] = m
         if not m.sep then
@@ -1217,7 +1263,7 @@ local function linesOf(shown, icons, flow, per, cell)
             -- right (Folders.Values)
             local widest, names, values, along = 0, 0, 0, 0
             for _, m in ipairs(line.items) do
-                along = along + (m.sep and room(m) or cell)
+                along = along + (m.sep and (m.title and cell or SEP) or cell)
                 if m.title then
                     widest = max(widest, m.w)
                 elseif not m.sep then
@@ -1274,12 +1320,32 @@ function Folders.Place(owner, host, dir, pw, ph)
     return max(0, min(UIParent:GetWidth() - pw, x0)), max(0, min(UIParent:GetHeight() - ph, y0))
 end
 
+-- A point `a` along a line from where lines start and `t` across them from where they start, on the screen, in a
+-- layout's frame `c` (the list's own, p.layout.frame: across, fromRight, fromFoot, x0, y0, pw, ph, edge); along it
+-- alone (alongIn). No function made at each layout (the profile of 2026-11-27: two a folder, 146 KB the folders opened
+-- and shut).
+local function pointIn(c, a, t)
+    if c.across then
+        return c.fromRight and (c.x0 + c.pw - c.edge - a) or (c.x0 + c.edge + a),
+            c.fromFoot and (c.y0 + c.edge + t) or (c.y0 + c.ph - c.edge - t)
+    end
+    return c.fromRight and (c.x0 + c.pw - c.edge - t) or (c.x0 + c.edge + t),
+        c.fromFoot and (c.y0 + c.edge + a) or (c.y0 + c.ph - c.edge - a)
+end
+local function alongIn(c, a)
+    local ax, ay = pointIn(c, a, 0)
+    return c.across and ax or ay
+end
+
 -- Lays out folder id's members (the hub's entries) in its list next to `owner`, its button where InfoBar put it (nil
 -- when it doesn't show): ours as buttons in the list, Blizzard's widgets and other addons' map buttons over it. The
 -- list shows while the folder is open.
 function Folders.Layout(id, members, owner)
-    -- (a section's title while its lines don't show: left out of the list, kept in the folder, Seeds.Title's `when`)
-    local kept = {}
+    local p = panel(id)
+    -- (a section's title while its lines don't show: left out of the list, kept in the folder, Seeds.Title's `when`;
+    -- the list's own, p.layout.members)
+    local kept = p.layout.members
+    wipe(kept)
     for _, e in ipairs(members) do
         if not (e.isSeparator and type(e.obj) == "table" and type(e.obj.available) == "function"
             and not e.obj.available()) then
@@ -1287,7 +1353,6 @@ function Folders.Layout(id, members, owner)
         end
     end
     members = kept
-    local p = panel(id)
     local S = Hub.IconSize()
     local icons = Folders.Setting(id, "style") == "icons"
     local flow, per, dir = Folders.Setting(id, "flow"), Folders.Setting(id, "perLine"), Folders.Setting(id, "dir")
@@ -1344,7 +1409,7 @@ function Folders.Layout(id, members, owner)
     end
     local w, h
     local across = flow == "horizontal"
-    local lines, along, thick = linesOf(shown, icons, flow, per, cell)
+    local lines, along, thick = linesOf(p, shown, icons, flow, per, cell)
     p.Empty:SetShown(#shown == 0)
     if #shown == 0 then
         Buttons.SizeText(p.Empty)
@@ -1371,48 +1436,42 @@ function Folders.Layout(id, members, owner)
     -- 2026-11-20, the attributes' folder opening up from the bar: "somethings off", each title under its group; then
     -- the emotes', opening to the left: "emote ordered weirdly", its columns from the right). A point `a` along a line
     -- from where lines start and `t` across them from where they start, on the screen.
-    local fromRight, fromFoot = left and icons, up and icons
-    local function point(a, t)
-        if across then
-            return fromRight and (x0 + pw - edge - a) or (x0 + edge + a), fromFoot and (y0 + edge + t) or (y0 + ph - edge - t)
-        end
-        return fromRight and (x0 + pw - edge - t) or (x0 + edge + t), fromFoot and (y0 + edge + a) or (y0 + ph - edge - a)
-    end
-    -- where each member goes: { m, cx, cy, x (the left of one with its text) }; a separator's rule across its line, as
-    -- long as the line is thick less its edges, `w` x `h`
-    -- its line's on the screen, for a drop's rule between two (Folders.DropTarget): the span `lo`..`hi` it takes
-    -- along the line, the line's middle across it (`mid`), its thickness less its edges (`len`), which way along it
-    -- runs on the screen (`dir`)
-    local function alongOf(a)
-        local ax, ay = point(a, 0)
-        return across and ax or ay
-    end
-    local dir = alongOf(1) > alongOf(0) and 1 or -1
-    local spots, t0 = {}, 0
+    -- (pointIn's frame, the list's own)
+    local frame = p.layout.frame
+    frame.across, frame.fromRight, frame.fromFoot = across, left and icons, up and icons
+    frame.x0, frame.y0, frame.pw, frame.ph, frame.edge = x0, y0, pw, ph, edge
+    -- where each member goes, on its record: cx, cy, x (the left of one with its text); a separator's rule across its
+    -- line, as long as the line is thick less its edges, `sw` x `sh`
+    -- its line's on the screen, for a drop's rule between two (Folders.DropTarget): its line (`at`), the span
+    -- `lo`..`hi` it takes along the line, the line's middle across it (`mid`), its thickness less its edges (`len`),
+    -- which way along it runs on the screen (`dir`). The members in their lines' order, as measured (`shown`).
+    local dir = alongIn(frame, 1) > alongIn(frame, 0) and 1 or -1
+    local t0 = 0
     for li, line in ipairs(lines) do
         local cursor = 0
-        local mx, my = point(0, t0 + line.thick / 2)
+        local mx, my = pointIn(frame, 0, t0 + line.thick / 2)
         local mid, len = across and my or mx, max(line.thick - 2 * PAD, 4)
         for _, m in ipairs(line.items) do
-            local s = { m = m, line = li, mid = mid, len = len, dir = dir }
+            m.at, m.mid, m.len, m.dir = li, mid, len, dir
             local a0 = cursor + ((across and not icons) and PAD or 0)
             if m.sep then
                 local length, room = max(line.thick - 2 * PAD, 4), m.title and cell or SEP
-                s.sep, s.w, s.h, s.title = true, across and room or length, across and length or room, m.title
-                s.cx, s.cy = point((across and not icons and PAD or 0) + cursor + room / 2, t0 + line.thick / 2)
+                m.sw, m.sh = across and room or length, across and length or room
+                m.cx, m.cy = pointIn(frame, (across and not icons and PAD or 0) + cursor + room / 2,
+                    t0 + line.thick / 2)
                 cursor = cursor + room + ((across and not icons) and SPACING or 0)
             elseif icons then
-                s.cx, s.cy = point(cursor + cell / 2, t0 + cell / 2)
+                m.cx, m.cy = pointIn(frame, cursor + cell / 2, t0 + cell / 2)
                 cursor = cursor + cell
             elseif across then
                 local start = PAD + cursor
                 cursor = cursor + m.w + SPACING
-                s.x, s.cy = point(start, t0 + cell / 2)
+                m.x, m.cy = pointIn(frame, start, t0 + cell / 2)
             else
                 local columnLeft = x0 + edge + t0
-                local _, cy = point(cursor + cell / 2, 0)
+                local _, cy = pointIn(frame, cursor + cell / 2, 0)
                 cursor = cursor + cell
-                s.x, s.cy = columnLeft + PAD + (m.bare and line.indent or 0), cy
+                m.x, m.cy = columnLeft + PAD + (m.bare and line.indent or 0), cy
                 -- its value on the column's right: the button as wide as the column, less its edges
                 if line.values and m.valueW and m.b then
                     m.w = line.thick - 2 * PAD - (m.bare and line.indent or 0)
@@ -1421,27 +1480,26 @@ function Folders.Layout(id, members, owner)
                 end
             end
             local a1 = m.sep and a0 + (m.title and cell or SEP) or icons and a0 + cell or across and a0 + m.w or a0 + cell
-            s.lo, s.hi = min(alongOf(a0), alongOf(a1)), max(alongOf(a0), alongOf(a1))
-            spots[#spots + 1] = s
+            m.lo, m.hi = min(alongIn(frame, a0), alongIn(frame, a1)), max(alongIn(frame, a0), alongIn(frame, a1))
         end
         t0 = t0 + line.thick
     end
     local cells, drag = p.cells, ns.HubDrag.Current()
-    for i = #spots + 1, #cells do
+    for i = #shown + 1, #cells do
         cells[i] = nil
     end
-    for i, spot in ipairs(spots) do
-        local m, cx, cy, x = spot.m, spot.cx, spot.cy, spot.x
-        if not icons and not spot.sep then
+    for i, m in ipairs(shown) do
+        local cx, cy, x = m.cx, m.cy, m.x
+        if not icons and not m.sep then
             cx = x + S / 2
         end
         local e = m.e
-        if spot.sep then
+        if m.sep then
             if e.name ~= drag then
                 m.b:ClearAllPoints()
                 m.b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
             end
-            Buttons.Separator(m.b, spot.w, spot.h, across, spot.title)
+            Buttons.Separator(m.b, m.sw, m.sh, across, m.title)
             m.b.ux, m.b.uy = cx, cy
             m.b:Show()
             ns.InfoBar.Keep(m.b)
@@ -1468,8 +1526,8 @@ function Folders.Layout(id, members, owner)
             m.label:Show()
         end
         local c = cells[i] or {}
-        c.name, c.x, c.y = e.name, (icons or spot.sep) and cx or x + m.w / 2, cy
-        c.line, c.lo, c.hi, c.mid, c.len, c.dir, c.rows = spot.line, spot.lo, spot.hi, spot.mid, spot.len, spot.dir, across
+        c.name, c.x, c.y = e.name, (icons or m.sep) and cx or x + m.w / 2, cy
+        c.line, c.lo, c.hi, c.mid, c.len, c.dir, c.rows = m.at, m.lo, m.hi, m.mid, m.len, m.dir, across
         cells[i] = c
     end
 

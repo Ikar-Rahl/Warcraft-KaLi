@@ -31,6 +31,9 @@ local bar, lockBtn
 -- The last layout. rows: the bar's items by side, each { name, w, pos, x, y, b | native | foreign }; round: the
 -- elements round the map but Blizzard's (UI/Hub/Natives.lua's); members: each folder's; then by name where each is.
 local rows = { left = {}, free = {}, centre = {}, right = {} }
+-- (the items' records, the bar's own, emptied at each layout for the next: none made at each, the profile of
+-- 2026-11-27, a table an item at each layout and its places beside, 8 KB a layout)
+local records, used = {}, 0
 local round, members = {}, {}
 local inRow, inRound, inFolder = {}, {}, {}
 -- On the bar by name ({ x, w }), where its ends stop and the screen's edges for them, the block below the map.
@@ -358,7 +361,15 @@ end
 
 local function addRow(side, name, w, pos)
     local list = rows[side]
-    local g = { name = name, w = w, pos = pos }
+    used = used + 1
+    local g = records[used]
+    if g then
+        wipe(g)
+    else
+        g = {}
+        records[used] = g
+    end
+    g.name, g.w, g.pos = name, w, pos
     list[#list + 1] = g
     inRow[name] = g
     return g
@@ -424,6 +435,7 @@ local function collect()
     wipe(inRow)
     wipe(inRound)
     wipe(inFolder)
+    used = 0
     local o = ns.db.options
     local drag = ns.HubDrag.Current()
     local d, onPlate = ns.Minimap.Dome()

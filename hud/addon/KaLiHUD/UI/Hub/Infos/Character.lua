@@ -36,8 +36,9 @@ Hub.Add(AMMO, {
     end),
 }, "hidden", 300)
 
+-- (whether the slot holds any by its item's id: its link, a string of the game's, made for nothing)
 local function updateAmmo()
-    local count = GetInventoryItemLink("player", AMMO_SLOT) and (GetInventoryItemCount("player", AMMO_SLOT) or 0) or 0
+    local count = GetInventoryItemID("player", AMMO_SLOT) and (GetInventoryItemCount("player", AMMO_SLOT) or 0) or 0
     Hub.Set(AMMO, "icon", GetInventoryItemTexture("player", AMMO_SLOT) or 132382)
     Hub.Set(AMMO, "text", count > 0 and Format.Number(count) or Infos.Color("0", Infos.BAD))
 end
@@ -113,17 +114,42 @@ Infos.Updates(updateReagents, { "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "
 local JUNK = "KaLiHUD_Junk"
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 
+-- Whether the item in a bag's slot may be grey: by its id and its quality alone, no table (each slot's read whole
+-- had made a table of the game's for each item in the bags, a hundred after each loot: the profile of 2026-11-27);
+-- read whole where its quality isn't known yet, or the client has no such call.
+local function mayBeJunk(bag, slot)
+    local id = ns.Call(C_Container.GetContainerItemID, bag, slot)
+    if id == nil then
+        return C_Container.GetContainerItemID == nil
+    end
+    local quality = ns.Call(C_Item.GetItemQualityByID, id)
+    return quality == nil or quality == POOR
+end
+-- What a vendor gives for one of an item, by its id: read once, as it never changes (the game's whole item info, a
+-- dozen values and its strings, had been read again at each loot for each grey item); 0 while the game doesn't know
+-- it yet.
+local prices = {}
+local function priceOf(id)
+    local price = prices[id]
+    if price == nil then
+        price = select(11, C_Item.GetItemInfo(id))
+        if type(price) ~= "number" then
+            return 0
+        end
+        prices[id] = price
+    end
+    return price
+end
 -- The grey items in the bags: how many, and what a vendor gives for them.
 local function junk()
     local last = Constants and Constants.InventoryConstants and Constants.InventoryConstants.NumBagSlots or 4
     local count, worth = 0, 0
     for bag = 0, last do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            local info = ns.Call(C_Container.GetContainerItemInfo, bag, slot)
+            local info = mayBeJunk(bag, slot) and ns.Call(C_Container.GetContainerItemInfo, bag, slot)
             if type(info) == "table" and info.quality == POOR and not info.hasNoValue and info.itemID then
-                local price = select(11, C_Item.GetItemInfo(info.itemID))
                 count = count + (info.stackCount or 1)
-                worth = worth + (type(price) == "number" and price or 0) * (info.stackCount or 1)
+                worth = worth + priceOf(info.itemID) * (info.stackCount or 1)
             end
         end
     end
@@ -146,9 +172,15 @@ Hub.Add(JUNK, {
     end,
 }, "hidden", 400)
 
+-- The worth's text made again only when the worth changes (the game's money string, its coins' textures and figures
+-- formatted, had been made anew at each loot).
+local worthShown, worthText
 local function updateJunk()
     local _, worth = junk()
-    Hub.Set(JUNK, "text", worth > 0 and GetMoneyString(worth, true) or "0")
+    if worth ~= worthShown then
+        worthShown, worthText = worth, worth > 0 and GetMoneyString(worth, true) or "0"
+    end
+    Hub.Set(JUNK, "text", worthText)
 end
 Infos.Updates(updateJunk, { "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED" })
 

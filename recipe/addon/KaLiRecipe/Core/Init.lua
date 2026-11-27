@@ -17,10 +17,12 @@ function ns.OnChange(fn)
     listeners[#listeners + 1] = fn
 end
 
+-- (its function made once: each change asks for it)
+local function tell()
+    for _, fn in ipairs(listeners) do
+        ns.SafeCall(fn)
+    end
+end
 function ns.Changed()
-    ns.Later("changed", function()
-        for _, fn in ipairs(listeners) do
-            ns.SafeCall(fn)
-        end
-    end)
+    ns.Later("changed", tell)
 end

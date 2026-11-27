@@ -11,7 +11,7 @@ local RANGE = 300 -- yards, for the three signals that measure
 local RANGE_SQ = RANGE * RANGE
 Area.SIGNALS = { "blob", "pin", "distance", "spot" }
 
-local quests = {} -- questID -> { title, complete } from the last layout
+local quests = {} -- questID -> its record, from the last layout's read (QuestLog keeps it as long as the quest)
 local here = {} -- questID -> the first signal that answered
 local entered = {} -- questID -> true: came into its area since the last layout, to glow once
 local primed = false -- the first check only notes what's here, so a login or switching it on glows nothing
@@ -177,14 +177,14 @@ end
 function Area.Note(log, progressed)
     wipe(quests)
     for id, q in pairs(log) do
-        quests[id] = { title = q.title, complete = q.complete }
+        quests[id] = q
     end
     for id in pairs(here) do
         if not log[id] then
             here[id], entered[id] = nil, nil
         end
     end
-    if not (ns.db and ns.db.options.areaHighlight ~= false) or not next(progressed or {}) then
+    if not (ns.db and ns.db.options.areaHighlight ~= false) or not (progressed and next(progressed)) then
         return
     end
     local mapID, x, y = playerOnMap()
@@ -205,7 +205,10 @@ end
 -- How many of a header's quests are here.
 function Area.Count(list)
     local n = 0
-    for _, q in ipairs(list or {}) do
+    if not list then
+        return 0
+    end
+    for _, q in ipairs(list) do
         if here[q.id] then
             n = n + 1
         end

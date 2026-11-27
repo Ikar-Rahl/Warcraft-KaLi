@@ -32,6 +32,8 @@ KaLi Quest):
    where identities are restricted) reads it through ns.Plain.
 14. Every text of the options window and of the options page fits the room its frame gives it, in each language the
    addon speaks, measured with the game's own font (tools/kali/labels.py).
+15. What the addon allocates on its hot paths stays under its budgets (recipe/tools/lua/lean.lua, a game of its own): a
+   tooltip, a loot, the log's and the bags' events, made again and again in play.
 
 Run with: python -I recipe/tools/run_tests.py
 --addons <dir> runs on a copy, for experiments: recipe/addon is linked into the game.
@@ -39,8 +41,8 @@ Run with: python -I recipe/tools/run_tests.py
 (5 to 11 and 13, --at <check> one of them: api, globals, methods, enums, needs, package, nan, secret, data, strings,
 sounds), tests (3), smoke (4 with the shared code's, the labels' and the restarts' checks after it; --at <text> the
 smoke's one block whose check says that text), shared (the shared code's checks after a login alone), labels (14 after
-a login alone), restart (12, after the whole smoke, less than a second). tools/breaks.py runs each deliberate break
-against the part linked to it, in seconds.
+a login alone), restart (12, after the whole smoke, less than a second), lean (15). tools/breaks.py runs each
+deliberate break against the part linked to it, in seconds.
 """
 import csv
 import json
@@ -57,6 +59,7 @@ from kali.paths import RECIPE, REFERENCE  # noqa: E402
 ADDON = "KaLiRecipe"
 RECIPE_LUA = RECIPE / "tools/lua"
 SMOKE = RECIPE_LUA / "smoke.lua"
+LEAN = RECIPE_LUA / "lean.lua"
 NEEDS_FILE = "KaLiRecipe/Data/Needs.lua"
 ALLOWED_GLOBALS = {
     "KaLiRecipeDev", "KaLiRecipeDB", "KaLiRecipeDevDB", "KaLiRecipeCopyDB", "SLASH_KALIRECIPE1", "SLASH_KALIRECIPE2",
@@ -345,7 +348,7 @@ def restart_problems(lua, load_addon):
     return problems, len(sessions)
 
 
-PARTS = ("static", "tests", "smoke", "shared", "labels", "restart")
+PARTS = ("static", "tests", "smoke", "shared", "labels", "restart", "lean")
 
 
 def part_static(sources, at):
@@ -413,6 +416,7 @@ def main():
         run.part("shared", lambda: checks.shared_part(runtime, ADDON))
         run.part("labels", lambda: checks.labels_part(runtime, ADDON, DIALOG, OPENS))
         run.part("restart", part_restart)
+    run.part("lean", lambda: checks.lean_part(runtime, ADDON, LEAN))
     run.end()
 
 

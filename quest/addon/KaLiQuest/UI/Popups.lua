@@ -155,9 +155,9 @@ function Popups.Build(fixed)
     container = fixed
 end
 
-local function draw(p, questID, popUpType, title)
+local function draw(p, questID, popUpType, title, key)
     local c = p.Contents
-    local key = questID .. popUpType
+    key = key or questID .. popUpType
     local changed = p.questID ~= questID or p.popUpType ~= popUpType
     p.questID, p.popUpType = questID, popUpType
     local campaign = C_QuestInfoSystem and Enum and Enum.QuestClassification and C_QuestInfoSystem.GetQuestClassification
@@ -211,42 +211,54 @@ local function draw(p, questID, popUpType, title)
     end
 end
 
--- The game's popups, as Blizzard's tracker filters them. Read once per draw, for Arrived and Layout.
+-- The game's popups, as Blizzard's tracker filters them. Read once per draw, for Arrived and Layout: in one list,
+-- kept from one draw to the next, each popup's table kept by place and written again, its key made again only when
+-- the popup there changed (the profile of 2026-11-27: a list and a table at each draw).
+local read, entries = {}, {}
 function Popups.Read()
-    local list = {}
+    local list = wipe(read)
     local splash = SplashFrame and SplashFrame.IsShown and SplashFrame:IsShown()
     for i = 1, (not splash and GetNumAutoQuestPopUps) and GetNumAutoQuestPopUps() or 0 do
         local questID, popUpType = GetAutoQuestPopUp(i)
         local title = questID and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID)
         local bounty = questID and C_QuestLog.IsQuestBounty and C_QuestLog.IsQuestBounty(questID)
         if title and title ~= "" and not bounty then
-            list[#list + 1] = { id = questID, type = popUpType, title = title }
+            local n = #list + 1
+            local entry = entries[n] or {}
+            entries[n] = entry
+            if entry.id ~= questID or entry.type ~= popUpType then
+                entry.id, entry.type, entry.key = questID, popUpType, questID .. popUpType
+            end
+            entry.title = title
+            list[n] = entry
         end
     end
     return list
 end
 
-local known -- the popups at the last look, nil before the first
+-- the popups at the last look, nil before the first; and the other of the two tables
+local known, spare = nil, {}
 
 -- True once for each popup in list added since the last look, as Blizzard's tracker expands for one. Those already
 -- there at login don't count.
 function Popups.Arrived(list)
-    local now, arrived = {}, false
+    local now, arrived = wipe(spare), false
     for _, entry in ipairs(list) do
-        local key = entry.id .. entry.type
-        now[key] = true
-        arrived = arrived or (known ~= nil and not known[key])
+        now[entry.key] = true
+        arrived = arrived or (known ~= nil and not known[entry.key])
     end
+    spare = known or {}
     known = now
     return arrived
 end
 
 -- Draws list's popups from y down, centred in width. Returns the height used, nothing if there are none.
+local present = {}
 function Popups.Layout(fixed, y, width, textSize, list)
     local used = 0
-    local present = {}
+    wipe(present)
     for _, entry in ipairs(list) do
-        present[entry.id .. entry.type] = true
+        present[entry.key or (entry.id .. entry.type)] = true
     end
     -- A popup that went and comes back slides in again.
     for key in pairs(shown) do
@@ -264,7 +276,7 @@ function Popups.Layout(fixed, y, width, textSize, list)
             p:ClearAllPoints()
             p:SetPoint("TOP", fixed, "TOP", 0, -(y + used) / scale)
             p:EnableMouse(not Shared.EditMode())
-            draw(p, entry.id, entry.type, entry.title)
+            draw(p, entry.id, entry.type, entry.title, entry.key)
             p:Show()
             used = used + HEIGHT * scale + (i < #list and 10 or 0)
         end

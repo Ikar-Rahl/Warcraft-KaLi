@@ -139,10 +139,16 @@ C_Container = {
         local item = F.bags[bag] and F.bags[bag][slot]
         return item or nil
     end,
+    -- As the game's: a new table at each call, the ContainerItemInfo structure's twelve fields, its link a string
+    -- made for it.
     GetContainerItemInfo = function(bag, slot)
         local item = F.bags[bag] and F.bags[bag][slot]
         if item then
-            return { itemID = item, stackCount = F.bagCounts[bag] and F.bagCounts[bag][slot] or 1 }
+            local name = F.itemNames[item] or ("item " .. item)
+            return { iconFileID = 134400, stackCount = F.bagCounts[bag] and F.bagCounts[bag][slot] or 1, isLocked = false,
+                quality = 1, isReadable = false, hasLoot = false, isFiltered = false, hasNoValue = false, itemID = item,
+                isBound = false, itemName = name, hyperlink = "|cffffffff|Hitem:" .. item .. "::::::::60:::::|h[" .. name
+                .. "]|h|r" }
         end
     end,
 }
@@ -439,11 +445,24 @@ end
 C_TradeSkillUI.IsNPCCrafting = function()
     return false
 end
+-- As the game's, a new list at each call; and a new table of the TradeSkillRecipeInfo structure's 42 fields
+-- (TradeSkillUITypesDocumentation), three lists among them, for each recipe asked about (KaLi Recipe's window read,
+-- 2026-11-27: the fake's three fields had hidden what reading the window's every recipe at each list update made).
 C_TradeSkillUI.GetFilteredRecipeIDs = function()
-    return F.windowRecipes
+    return { unpack(F.windowRecipes) }
 end
 C_TradeSkillUI.GetRecipeInfo = function(id)
-    return { recipeID = id, learned = F.windowLearned[id] ~= false, categoryID = F.windowCats[id] }
+    local name = F.spellNames[id] or ("recipe " .. id)
+    return { categoryID = F.windowCats[id] or 0, name = name, relativeDifficulty = 1, maxTrivialLevel = 0, itemLevel = 0,
+        alternateVerb = "", numSkillUps = 1, canSkillUp = true, firstCraft = false, sourceType = 0,
+        learned = F.windowLearned[id] ~= false, disabled = false, favorite = false, supportsQualities = false,
+        craftable = true, disabledReason = "", recipeID = id, skillLineAbilityID = id, previousRecipeID = 0,
+        nextRecipeID = 0, icon = 134400, hyperlink = "|cffffd000|Henchant:" .. id .. "|h[" .. name .. "]|h|r",
+        currentRecipeExperience = 0, nextLevelRecipeExperience = 0, unlockedRecipeLevel = 0, earnedExperience = 0,
+        supportsCraftingStats = false, hasSingleItemOutput = true, qualityItemIDs = {}, qualityIlvlBonuses = {},
+        alwaysUsesLowestQuality = false, maxQuality = 0, qualityIDs = {}, canCreateMultiple = true, abilityVerb = "",
+        abilityAllVerb = "", isRecraft = false, isDummyRecipe = false, isGatheringRecipe = false,
+        isEnchantingRecipe = false, isSalvageRecipe = false }
 end
 C_TradeSkillUI.GetCategoryInfo = function()
     return nil

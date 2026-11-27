@@ -303,3 +303,84 @@ The sighting's place is now a rule of the format, the same one merging uses. A f
 - **An event the game refuses** as the addon registers it, by an error or by answering no, is named by the API check: its handlers never run, and nothing said so.
 
 **Its tests in parts, the night of 2026-11-24.** `recipe/tools/run_tests.py` runs parts alone (`--only static`, `tests`, `smoke`, `shared`, `labels`, `restart`; `--at` one block of the smoke or one static check), and each of this addon's 84 deliberate breaks is linked to the part that catches it (`tools/breaks/links/recipe.json`): all 84 run in about 9 seconds, where each had run the whole runner, 14 seconds a break. The record is in hud/docs/design.md, « The breaks made quick, the night of 2026-11-24 ».
+
+**Lean, 2026-11-27** (Ikar, after the same work on KaLi HUD: "Take a look now more in depth for the 2 other add-ons. You
+know the drill"). Every allocation of the addon's hot paths traced to its line (`recipe/tools/profile.py`, the family's
+profile and tracer, `tools/kali/profile.py` and `F.Trace` in `tools/lua/fakewow.lua`), on an account as in play: five
+characters knowing some hundred recipes each, three hundred recipes seen at forty vendors, five bags full, a full quest
+log. The fake first made to give what the game gives: `C_QuestLog.GetInfo` a table of 27 fields at each call, the bags'
+`GetContainerItemInfo` one of twelve, the professions window's `GetRecipeInfo` one of 42 fields with three lists, its
+list a new table; the fake's three fields had hidden the largest cost of all. Then what changes nothing made to make
+nothing, held by the runner's `lean` part (`recipe/tools/lua/lean.lua`, a second) and a deliberate break for each
+saving. Offline only: nothing seen in game.
+
+- **A hovered item's tooltip** is set again by the game every 0.2 s (its bag button's `UpdateTooltip`,
+  `ContainerFrame.lua`), and each time the lines were made again: 56 KB a time for a material of 310 recipes, a
+  function and a list for each recipe it goes into. The lines are kept with the model's cache, by item and by recipe,
+  until the notebook changes, an option they read does, or the colour; a name that loads, or a name the notebook takes
+  anew, lets them go. Now nothing, for every kind of tooltip. The model keeps what it worked out the same way (who knows
+  a recipe, who holds it, what an item is used in and made by, the names), with no key nor function made at each
+  asking.
+- **The quest log** was read whole at each `QUEST_LOG_UPDATE` (42 KB of the game's tables for 25 quests) for the
+  rewards of quests not read yet: a row is known by its quest's ID, and only a quest not read yet is read whole. Now
+  nothing.
+- **The professions window's list**, which comes again at each craft and each change of the bags while it shows, read
+  each of its recipes whole (in the game some 3 KB each, a few hundred KB for a profession): each is read once a session,
+  while it stays known (Forever lists learned recipes alone; one learned after comes with `NEW_RECIPE_LEARNED`; one given
+  up is read again). Its profession, its count line's text and the functions asked for at each update are kept too.
+  Now the game's list alone, a table.
+- **A loot** (`BAG_UPDATE_DELAYED`): the bags' numbers, the counts' and the read's tables kept, the player's place read
+  only for a recipe that arrived unseen: now the game's table for each recipe's slot alone. **The open bags' marks**,
+  drawn again at each of the bags' updates: nothing (the atlases asked once a name, the marks' lists kept).
+- **The index of the data** (which items teach, make or use what), made at login and kept: an entry of one value holds
+  the value, not a list, some 400 KB less, a login's 1064 KB on the addon's lines now 719.
+- The API check at a window shown and at the house closed no longer lists every recipe to keep 25; a vendor's slot is
+  read once for its price and its stock.
+
+**Found on the way, not changed (a question for Ikar):** `ns.Call` gives back three results, so the item's class read
+through it (`GetItemInfoInstant`'s sixth) is always nil: a recipe item the data doesn't know is never noted, from the
+bags nor at a vendor (`Game.unknownRecipeItems`, for the API check). Reading it directly would fix it, and the API check
+could then say in chat that the data misses recipes.
+
+**The notebook open while names load, 2026-11-27.** Ikar, after his in-game run: "kali receipt 18mb when opened. Maybe
+it is expected, but I want to be sure of it." It wasn't: each item's name the game sent (`GET_ITEM_INFO_RECEIVED`, many
+of them while the notebook asks for names: its detail, its search, a row's tooltip, and any other addon's) had let the
+model's whole cache go (Tooltips.lua's handler), and the notebook, open, drew itself again at the next frame with every
+recipe of the profession worked out again: in the profile, thirty names loading one a frame made 21.4 MB, 8.3 MB of it
+the recipes' info tables alone (19,020 of them).
+- A name that loads lets go only what holds names, or an order by them (`M:NamesChanged`: the tooltips' lines,
+  « Utilisé dans », « Fabriqué par », the map's spots); the recipes' info, the lists and the counts stand on none. The
+  thirty names: 0.43 MB on the addon's lines with the drawings lighter as below (in the lean account, a name 13.2 KB,
+  from 728.6 KB); a drawing with nothing changed 15 KB (24), the search's two letters typed and taken back 21 KB (30).
+- Each drawing lighter: the lists themselves when nothing is searched or filtered, not copies; the groups sorted by one
+  comparison made once, the model's names kept by it, no list of names nor function for each group; the colours made
+  once; a place's name (`C_Map.GetMapInfo`) and a category's (`C_TradeSkillUI.GetCategoryInfo`, once the professions
+  window gives it) read once, each a table of the game's at each row and each heading before.
+- Held: the smoke, a name that loads lets go what holds names and keeps the info and the lists; `lean`, the notebook
+  open and a name loading, to the byte (13,824), and no place or category asked of the game again; ten breaks, one
+  moved onto the new code.
+- Left (the ledger): a drawing makes a group's table and list for each category and a row's sub-line pieces, about
+  13 KB for the lean account's cooking, made at each name that loads while the notebook shows (one drawing a frame,
+  however many came in it); after any change of the notebook (a recipe noted, learned, an item moved), the open
+  notebook works its profession's recipes' info out again, about 1 KB a recipe, kept until the next change; the frames
+  and their rows, made once. What the game's figure for the addon shows once the notebook is open: not measured in game.
+
+**What will be needed again, kept, 2026-11-27.** Ikar, of the lean work: "check that you do not agresaivly clean other data that will need to recalculated most probably. Sacrificing speed and CPU to get memory is not a good deal."
+- The recipes' info (`M:Info`) kept past the notebook's changes, none of which changes it: it stands on the data and on
+  the rank and the category noted for the recipe (`db.reqs`, `db.cats`), compared at each reading and read again where
+  either is another. Each change (a recipe noted, learnt, an item moved) had let every one go, about 1 KB a recipe, and
+  an open notebook made its profession's all again: in the lean account a change with the notebook open makes 97 KB
+  (742 KB).
+- An item's name that loads lets go what holds names, and draws the open notebook again, for an item the data names
+  alone (`M:HasItem`: a recipe's own, what one makes, what one uses): the game sends one for every item any addon asks
+  about. Another's: nothing.
+- Left as it is: a change lets the rest go (the lists, the counts, who knows and holds what, the tooltips' lines), each
+  standing on what changed; the names the game gave, read again after a change (a call of the game's each, no table).
+- Held: the smoke (the info kept past a change, a rank and a category noted each read at once, another item's name
+  keeping the tooltips' lines); `lean` (a change with the notebook open, to the byte; another item's name, nothing);
+  five breaks, one moved onto the new code.
+
+**Left, known.** Login, the frames made (once); the API check at a window shown and at the house closed, by design (a
+recipe's schematic, the game's table, for each of its 25); the world map open, its pins made again at each change; the
+notebook open, its list at each change and keystroke (lighter since, the entry below); a unit's tooltip, a few bytes for
+the NPC's number read from its GUID.

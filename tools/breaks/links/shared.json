@@ -166,6 +166,18 @@
    "part": "shared"
   }
  },
+ "Later: what is asked while a frame's work runs run in it": {
+  "hud": {
+   "part": "alone"
+  },
+  "quest": {
+   "part": "shared"
+  },
+  "recipe": {
+   "at": 0,
+   "part": "smoke"
+  }
+ },
  "Later: work asked twice in a frame runs twice": {
   "hud": {
    "part": "shared"
@@ -189,6 +201,28 @@
   }
  },
  "Plain: only the first value looked at": {
+  "hud": {
+   "part": "shared"
+  },
+  "quest": {
+   "part": "shared"
+  },
+  "recipe": {
+   "part": "shared"
+  }
+ },
+ "SafeCall: a function called with more than it was given": {
+  "hud": {
+   "part": "shared"
+  },
+  "quest": {
+   "part": "shared"
+  },
+  "recipe": {
+   "part": "shared"
+  }
+ },
+ "SafeCall: a guarded call inside another takes its arguments": {
   "hud": {
    "part": "shared"
   },
@@ -577,6 +611,17 @@
   }
  },
  "events: a failing handler stops the ones after it": {
+  "hud": {
+   "part": "shared"
+  },
+  "quest": {
+   "part": "shared"
+  },
+  "recipe": {
+   "part": "shared"
+  }
+ },
+ "events: a handler taken off while its event is sent skips the next one": {
   "hud": {
    "part": "shared"
   },

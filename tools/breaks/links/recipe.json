@@ -131,6 +131,48 @@
    "part": "smoke"
   }
  },
+ "names: any item's name lets what holds names go": {
+  "recipe": {
+   "at": "an item's name that loads, one the data doesn't name, lets the tooltips' lines go",
+   "part": "smoke"
+  }
+ },
+ "names: the map's spots kept in their order when a name loads": {
+  "recipe": {
+   "at": "an item's name that loads lets go the tooltips' lines, « Utilisé dans », « Fabriqué par », the map's",
+   "part": "smoke"
+  }
+ },
+ "names: the tooltips' lines kept when a name loads": {
+  "recipe": {
+   "at": "a name that loads shows at the next tooltip",
+   "part": "smoke"
+  }
+ },
+ "names: « Fabriqué par » kept in its order when a name loads": {
+  "recipe": {
+   "at": "an item's name that loads lets go the tooltips' lines, « Utilisé dans », « Fabriqué par », the map's",
+   "part": "smoke"
+  }
+ },
+ "names: « Utilisé dans » kept in its order when a name loads": {
+  "recipe": {
+   "at": "an item's name that loads lets go the tooltips' lines, « Utilisé dans », « Fabriqué par », the map's",
+   "part": "smoke"
+  }
+ },
+ "notebook: a category noted for a recipe not read, its info kept": {
+  "recipe": {
+   "at": "a category noted for a recipe, its info kept, isn't read:",
+   "part": "smoke"
+  }
+ },
+ "notebook: a rank noted for a recipe not read, its info kept": {
+  "recipe": {
+   "at": 0,
+   "part": "smoke"
+  }
+ },
  "notebook: its X through Blizzard's HideUIPanel, refused in a fight": {
   "recipe": {
    "at": 0,
@@ -382,6 +424,18 @@
    "part": "tests"
   }
  },
+ "tooltips: a name that loads not shown, the lines kept": {
+  "recipe": {
+   "at": "a name that loads shows at the next tooltip",
+   "part": "smoke"
+  }
+ },
+ "tooltips: a vendor's name taken anew not shown, the lines kept": {
+  "recipe": {
+   "at": "a vendor's name taken anew shows at the recipe's next tooltip",
+   "part": "smoke"
+  }
+ },
  "vendors: a copy's visits not merged": {
   "recipe": {
    "part": "tests"
@@ -470,6 +524,12 @@
  "volume: the percentage asked alone, louder than the kit's own": {
   "recipe": {
    "part": "tests"
+  }
+ },
+ "window: a recipe given up never read again": {
+  "recipe": {
+   "at": "a recipe given up, listed learned again by the window, is known again",
+   "part": "smoke"
   }
  }
 }

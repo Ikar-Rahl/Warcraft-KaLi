@@ -16,9 +16,10 @@ function World:IsWatched(questID)
     return C_QuestLog.GetQuestWatchType(questID) ~= nil
 end
 
--- The game's list without task and bounty quests, which Blizzard's own auto-tracking skips too.
-function World:WatchedList()
-    local list = {}
+-- The game's list without task and bounty quests, which Blizzard's own auto-tracking skips too: in into, emptied
+-- first, when given.
+function World:WatchedList(into)
+    local list = into and wipe(into) or {}
     for i = 1, C_QuestLog.GetNumQuestWatches() do
         local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
         if id and not C_QuestLog.IsQuestTask(id) and not C_QuestLog.IsQuestBounty(id) then

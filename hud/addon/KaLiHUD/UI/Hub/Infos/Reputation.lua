@@ -22,29 +22,51 @@ local made = {}
 local count = 0
 
 -- A standing's colour as a text's, "aarrggbb": the game's own for its bars, white without one.
+-- (written once a standing)
+local colours = {}
 local function colourOf(reaction)
+    local text = colours[reaction]
+    if text then
+        return text
+    end
     local c = FACTION_BAR_COLORS and FACTION_BAR_COLORS[reaction]
     if type(c) ~= "table" or not c.r then
         return "ffffffff"
     end
-    return string.format("ff%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
+    text = string.format("ff%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5),
+        math.floor(c.b * 255 + 0.5))
+    colours[reaction] = text
+    return text
 end
 
 -- A faction of the pane's as an item reads it: its standing by its name for the character ("Honoré", "Honorée": the
--- game's own, by the character's sex, as UI/StatusBars.lua's), how far into it, none at the last one.
+-- game's own, by the character's sex, as UI/StatusBars.lua's), how far into it, none at the last one. Into its own
+-- record, kept from one reading to the next (`records`, by id: none made at each of the reputations' events, the
+-- profile of 2026-11-27).
+local records = {}
 local function reading(data)
     local reaction = data.reaction or 4
     local key = "FACTION_STANDING_LABEL" .. reaction
     local low, high = data.currentReactionThreshold or 0, data.nextReactionThreshold or 0
     local max = high - low
-    return {
-        name = data.name, description = data.description,
-        standing = ns.Call(GetText, key, ns.Call(UnitSex, "player")) or ns.G(key, ""),
-        colour = colourOf(reaction),
-        value = (data.currentStanding or 0) - low, max = max,
-        capped = reaction >= (MAX_REPUTATION_REACTION or 8) or max <= 0,
-        watched = data.isWatched == true,
-    }
+    local r = records[data.factionID]
+    if not r then
+        r = {}
+        records[data.factionID] = r
+    end
+    local standing = ns.Call(GetText, key, ns.Call(UnitSex, "player")) or ns.G(key, "")
+    local colour, value = colourOf(reaction), (data.currentStanding or 0) - low
+    local capped = reaction >= (MAX_REPUTATION_REACTION or 8) or max <= 0
+    -- (its text written again only where what it says changed: read's, the pane's dozens of factions at each gain of
+    -- one, 29 KB an event; 2026-11-27)
+    if r.name ~= data.name or r.standing ~= standing or r.colour ~= colour or r.value ~= value or r.max ~= max
+        or r.capped ~= capped then
+        r.text = nil
+    end
+    r.name, r.description = data.name, data.description
+    r.standing, r.colour, r.value, r.max, r.capped = standing, colour, value, max, capped
+    r.watched = data.isWatched == true
+    return r
 end
 
 local function textOf(f)
@@ -117,14 +139,16 @@ end
 
 -- The pane's factions read again: one item for each, made the first time; drawn again if one came or went. A header
 -- with no standing of its own is none.
+-- (what was there, and the pane's order: the reading's own, kept for the next)
+local was, order = {}, {}
 function read()
-    local was = {}
+    wipe(was)
     for id in pairs(have) do
         was[id] = true
     end
     wipe(have)
     -- in the pane's order: the first made are listed so
-    local order = {}
+    wipe(order)
     local n = C_Reputation and ns.Call(C_Reputation.GetNumFactions) or 0
     for i = 1, n do
         local data = ns.Call(C_Reputation.GetFactionDataByIndex, i)
@@ -145,7 +169,8 @@ function read()
         changed = changed or not was[id]
         was[id] = nil
         Hub.Set(name, "label", f.name)
-        Hub.Set(name, "text", textOf(f))
+        f.text = f.text or textOf(f)
+        Hub.Set(name, "text", f.text)
     end
     if changed or next(was) then
         Hub.Changed()

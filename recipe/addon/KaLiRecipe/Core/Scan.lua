@@ -7,6 +7,7 @@ local Scan = {}
 ns.Scan = Scan
 
 local Game = ns.Game
+local EMPTY = {}
 
 -- Every handler waits for the model: events that fire while the game loads, before PLAYER_LOGIN makes it
 -- (SKILL_LINES_CHANGED, BAG_UPDATE_DELAYED), or after the saved data was refused, change nothing. Scan.AtLogin reads
@@ -19,12 +20,19 @@ local function on(event, fn)
     end)
 end
 
+-- (each function's wrapper made once: the events come again and again)
+local wrappers = {}
 local function later(key, fn)
-    ns.Later(key, function()
-        if ns.book then
-            fn()
+    local wrapper = wrappers[fn]
+    if not wrapper then
+        wrapper = function()
+            if ns.book then
+                fn()
+            end
         end
-    end)
+        wrappers[fn] = wrapper
+    end
+    ns.Later(key, wrapper)
 end
 
 -- How each trainer recipe was recognised this session, for the API check: by the tooltip's spell, by the item it
@@ -67,8 +75,9 @@ end
 
 -- What the vendor asks for slot i (Ikar, 2026-11-10: "store the cost"): the money, in copper, and each token or item
 -- of an extended cost, { n, item or currency, tex }, as the merchant window reads them.
-function Scan.MerchantPrice(i)
-    local info = ns.Call(C_MerchantFrame and C_MerchantFrame.GetItemInfo, i)
+-- info: the game's answer for the slot, read once by the caller (it makes a table at each call), or nil.
+function Scan.MerchantPrice(i, info)
+    info = info or ns.Call(C_MerchantFrame and C_MerchantFrame.GetItemInfo, i)
     if type(info) ~= "table" then
         return nil, nil
     end
@@ -90,8 +99,8 @@ end
 -- How many the vendor has left of slot i, as the game gives it (numAvailable): -1 when there's no limit, else the
 -- count, 0 once sold out. Ikar, 2026-11-13: "we should store the full information when visiting"; the notebook keeps
 -- the highest seen at each vendor (Model's Note).
-function Scan.MerchantStock(i)
-    local info = ns.Call(C_MerchantFrame and C_MerchantFrame.GetItemInfo, i)
+function Scan.MerchantStock(i, info)
+    info = info or ns.Call(C_MerchantFrame and C_MerchantFrame.GetItemInfo, i)
     local n = type(info) == "table" and info.numAvailable
     if ns.Finite(n) and n >= -1 then
         return math.floor(n)
@@ -108,9 +117,10 @@ local function scanMerchant()
         local item = GetMerchantItemID(i)
         local spell = item and ns.RECIPE_ITEMS[item]
         if spell then
-            local cost, costs = Scan.MerchantPrice(i)
+            local info = ns.Call(C_MerchantFrame and C_MerchantFrame.GetItemInfo, i)
+            local cost, costs = Scan.MerchantPrice(i, info)
             any = note(merchant.visit, spell, { k = "vendor", npc = merchant.npc, map = merchant.map, x = merchant.x, y = merchant.y,
-                item = item, cost = cost, costs = costs, stock = Scan.MerchantStock(i) }) or any
+                item = item, cost = cost, costs = costs, stock = Scan.MerchantStock(i, info) }) or any
         elseif item then
             local _, _, _, _, _, classID = ns.Call(C_Item.GetItemInfoInstant, item)
             if classID == 9 then
@@ -454,10 +464,14 @@ on("QUEST_FINISHED", closeOffer)
 local logRead = {} -- questID -> true: every reward read
 local accepted = {} -- questID -> true: accepted this session
 
+-- Each row is known by its quest's ID (GetQuestIDForLogIndex, none for a header); only a quest not read whole yet
+-- is read as GetInfo gives it, for its title: GetInfo makes a table of 27 fields at each call, and the log read
+-- whole at each of its events made 42 KB of them for 25 quests (the profile of 2026-11-27).
 local function readLog()
     local any = false
     for i = 1, ns.Call(C_QuestLog.GetNumQuestLogEntries) or 0 do
-        local info = ns.Call(C_QuestLog.GetInfo, i)
+        local id = ns.Call(C_QuestLog.GetQuestIDForLogIndex, i)
+        local info = id and id ~= 0 and not logRead[id] and ns.DB.IsID(id) and ns.Call(C_QuestLog.GetInfo, i)
         local q = type(info) == "table" and not info.isHeader and info.questID
         if ns.DB.IsID(q) and not logRead[q] then
             ns.DB.SetName(ns.db, "quest", q, info.title)
@@ -496,11 +510,16 @@ local function readBags()
     if bankOpen then
         any = Game.ReadBags(db, true) or any
     end
-    -- A recipe that arrived in the bags without being seen anywhere: mail, a trade, a crafted scroll.
-    local map, x, y = Game.Spot()
-    for item in pairs(counts or {}) do
+    -- A recipe that arrived in the bags without being seen anywhere: mail, a trade, a crafted scroll. Where the player
+    -- is, read for one alone (the game's position is a table).
+    local map, x, y, placed
+    for item in pairs(counts or EMPTY) do
         local spell = ns.RECIPE_ITEMS[item]
         if spell and not ns.book:Seen(spell) then
+            if not placed then
+                map, x, y = Game.Spot()
+                placed = true
+            end
             any = note(nil, spell, { k = "bags", map = map, x = x, y = y, item = item }) or any
         end
     end

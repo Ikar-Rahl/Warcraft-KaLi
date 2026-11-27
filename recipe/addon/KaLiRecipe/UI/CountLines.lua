@@ -13,14 +13,25 @@ local function white(text)
     return (text:gsub("^(%d+)", "|cffffffff%1|r"))
 end
 
--- The line's text and its two numbers, for a profession; for one this character lacks, only « vues ».
+-- The line's text and its two numbers, for a profession; for one this character lacks, only « vues ». Each text made
+-- once and kept, by its numbers (the lines are drawn again at each update of the professions window's list).
+local texts = { [true] = {}, [false] = {} }
 function CountLines.Text(m, skill)
     local learn, seen = m:Counts(m.me, skill)
-    local seenText = white(ns.Plural(seen, L.SEEN_ONE, L.SEEN_MANY))
-    if not m:HasProf(m.me, skill) then
-        return L.CARNET_PREFIX .. seenText, learn, seen
+    local has = m:HasProf(m.me, skill)
+    local byLearn = texts[has][learn]
+    if not byLearn then
+        byLearn = {}
+        texts[has][learn] = byLearn
     end
-    return L.CARNET_PREFIX .. white(string.format(L.TO_LEARN, learn)) .. " · " .. seenText, learn, seen
+    local text = byLearn[seen]
+    if not text then
+        local seenText = white(ns.Plural(seen, L.SEEN_ONE, L.SEEN_MANY))
+        text = has and L.CARNET_PREFIX .. white(string.format(L.TO_LEARN, learn)) .. " · " .. seenText
+            or L.CARNET_PREFIX .. seenText
+        byLearn[seen] = text
+    end
+    return text, learn, seen
 end
 
 local function tooltip(self)
@@ -203,10 +214,11 @@ function CountLines.Start()
             watchBook(ProfessionsBookFrame)
         end
     end)
+    local function later()
+        ns.Later("countLines", CountLines.Refresh)
+    end
     for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "SKILL_LINES_CHANGED" }) do
-        ns.On(event, function()
-            ns.Later("countLines", CountLines.Refresh)
-        end)
+        ns.On(event, later)
     end
     ns.On("TRADE_SKILL_CLOSE", function()
         ns.Later("countLines", CountLines.Refresh)

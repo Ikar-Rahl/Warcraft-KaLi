@@ -31,8 +31,10 @@ expect(effects and gives:find(ns.G("MELEE", "Melee"), 1, true) and gives:find(ns
 -- one school's penetration, named with its school
 F.spellNames[25766] = "Pénétration du feu"
 F.auras.HELPFUL[1] = { name = "Pénétration du feu", spellId = 25766, points = { -30 }, auraInstanceID = 52 }
+F.Fire("UNIT_AURA", "player")
 local spells = card("SPELLPENETRATION")
 F.auras.HELPFUL[1] = nil
+F.Fire("UNIT_AURA", "player")
 expect(spells:find("Pénétration du feu (" .. ns.G("DAMAGE_SCHOOL3", "Fire") .. ")", 1, true),
     "a source of one school alone isn't named with its school: " .. flat(spells))
 
@@ -49,6 +51,8 @@ for _, id in ipairs({ 1001, 1003, 1007 }) do
     F.items[id] = { class = 4, subclass = 4, set = 999 }
 end
 F.setNames[999] = "Armure d'essai"
+-- (pieces of a set worn in their place, as the game says it)
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 defense = card("DEFENSE")
 expect(defense:find(string.format(ns.G("ITEM_SET_NAME", "%s (%d/%d)"), "Armure d'essai", 3, 4) .. "\n+3", 1, true),
     "a set's next pieces aren't said for a value nothing changes: " .. flat(defense))

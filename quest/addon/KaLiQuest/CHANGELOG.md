@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2 (not released yet)
+
+- Lighter: the addon's events and its guarded calls no longer make anything each time (KaLi's shared core).
+- Lighter: the tracker draws itself again at each of the game's quest, money and zone events, and that no longer makes anything when nothing changed (it made some 200 KB each time for a full log); what the game says of a quest is read once, as its own tracker does.
+
 ## 0.9.1 (2026-11-24)
 
 - **No GitHub account?** The bug report's window gives KaLi's mail address under the GitHub link; a click selects it, to copy. A mail with the report becomes an issue, published without your address: you get its link, and the answers come back by mail, in your language. Once the report is copied, the window says to paste it into the issue or into your mail.

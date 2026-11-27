@@ -63,9 +63,10 @@ local function overlay(button, inline)
     return o
 end
 
+local PARTS = { "check", "badge", "craft", "discMine", "mine", "alt" }
 local function hideAll(o)
-    for _, part in ipairs({ o.check, o.badge, o.craft, o.discMine, o.mine, o.alt }) do
-        part:Hide()
+    for _, part in ipairs(PARTS) do
+        o[part]:Hide()
     end
 end
 
@@ -98,6 +99,9 @@ local function crafter(m, item, withSeen)
 end
 
 -- ctx: { owned = false in the character's own bags, where "you hold it" says nothing }. Returns whether anything shows.
+-- Every slot of the open bags at each of their updates comes through here: nothing is made for one (the marks shown
+-- listed in one table, kept).
+local NO_CONTEXT, shownParts = {}, {}
 function Markers.Apply(o, item, ctx)
     hideAll(o)
     local m = ns.book
@@ -105,8 +109,8 @@ function Markers.Apply(o, item, ctx)
         return false
     end
     local opt = ns.db.options
-    ctx = ctx or {}
-    local shown = {}
+    ctx = ctx or NO_CONTEXT
+    local shown = wipe(shownParts)
     local spell = ns.RECIPE_ITEMS[item]
     if spell then
         local state = m:State(spell)
@@ -145,6 +149,17 @@ end
 
 -- ---------- Vendors ----------
 
+-- The vendor's slots' buttons by their names, the names made once each.
+local merchantButtons = {}
+local function merchantButton(i)
+    local name = merchantButtons[i]
+    if not name then
+        name = "MerchantItem" .. i .. "ItemButton"
+        merchantButtons[i] = name
+    end
+    return _G[name]
+end
+
 local function updateMerchant()
     if not (MerchantFrame and MerchantFrame:IsShown()) or MerchantFrame.selectedTab == 2 then
         return
@@ -152,7 +167,7 @@ local function updateMerchant()
     local perPage = MERCHANT_ITEMS_PER_PAGE or 10
     local page = MerchantFrame.page or 1
     for i = 1, perPage do
-        local button = _G["MerchantItem" .. i .. "ItemButton"]
+        local button = merchantButton(i)
         if button then
             local item = GetMerchantItemID((page - 1) * perPage + i)
             Markers.Apply(overlay(button), button:IsShown() and item or nil)
@@ -162,7 +177,7 @@ end
 
 local function hideMerchant()
     for i = 1, MERCHANT_ITEMS_PER_PAGE or 10 do
-        local button = _G["MerchantItem" .. i .. "ItemButton"]
+        local button = merchantButton(i)
         if button and overlays[button] then
             hideAll(overlays[button])
         end
@@ -172,6 +187,7 @@ end
 -- ---------- Bags ----------
 
 local containerFrames = {}
+local OWN_BAGS = { owned = false }
 
 local function updateContainer(frame)
     if not (frame and frame:IsShown() and frame.EnumerateValidItems) then
@@ -180,7 +196,7 @@ local function updateContainer(frame)
     for _, button in frame:EnumerateValidItems() do
         local bag, slot = button:GetBagID(), button:GetID()
         local item = bag and slot and ns.Call(C_Container.GetContainerItemID, bag, slot)
-        Markers.Apply(overlay(button), item, { owned = false })
+        Markers.Apply(overlay(button), item, OWN_BAGS)
     end
 end
 
@@ -218,7 +234,7 @@ local function baganator()
         if not item then
             return nil
         end
-        local any = Markers.Apply(f.o, item, { owned = false })
+        local any = Markers.Apply(f.o, item, OWN_BAGS)
         -- One widget per corner: the state or the crafted mark top left, another character's copy bottom right.
         if f.which == "state" then
             f.o.alt:Hide()

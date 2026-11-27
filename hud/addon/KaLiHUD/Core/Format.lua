@@ -7,15 +7,42 @@ ns.Format = Format
 
 local floor, abs = math.floor, math.abs
 
+-- What was written, kept by what it was written from, in the player's language (ns.LOCALE, as the tests change it):
+-- a number written again makes nothing, Lua keeping one string of each text, where its pieces had been made anew each
+-- time (the digits, the groups, the decimal's), some forty at each of the character sheet's events (the profile of
+-- 2026-11-27). MEMO texts at most each, then begun again.
+local MEMO = 512
+local function memoOf(m)
+    if m.locale ~= ns.LOCALE or m.count >= MEMO then
+        m.locale, m.count, m.texts = ns.LOCALE, 0, {}
+    end
+    return m.texts
+end
+-- (a figure kept where it is one: none for nan, which Lua can't key)
+local function keep(m, texts, n, text)
+    if n >= -1e15 and n <= 1e15 then
+        texts[n] = text
+        m.count = m.count + 1
+    end
+    return text
+end
+
 -- 1234567 -> "1 234 567" in French, "1,234,567" in English; grouped from the language's THOUSANDS_FROM figures
--- (Castilian's five, as the RAE writes them: 1500, 12 500).
+-- (Castilian's five, as the RAE writes them: 1500, 12 500). Its groups in one list of its own, emptied at each (a
+-- table made for each number written, the profile of 2026-11-27: every text of the bar's).
+local parts, numbers = {}, {}
 function Format.Number(n)
     n = floor(n + 0.5)
+    local texts = memoOf(numbers)
+    local text = texts[n]
+    if text then
+        return text
+    end
     local s = tostring(abs(n))
     if #s < (tonumber(ns.L.THOUSANDS_FROM) or 4) then
-        return (n < 0 and "-" or "") .. s
+        return keep(numbers, texts, n, (n < 0 and "-" or "") .. s)
     end
-    local parts = {}
+    wipe(parts)
     local first = #s % 3
     if first > 0 then
         parts[1] = s:sub(1, first)
@@ -23,13 +50,24 @@ function Format.Number(n)
     for i = first + 1, #s, 3 do
         parts[#parts + 1] = s:sub(i, i + 2)
     end
-    return (n < 0 and "-" or "") .. table.concat(parts, ns.L.THOUSANDS)
+    return keep(numbers, texts, n, (n < 0 and "-" or "") .. table.concat(parts, ns.L.THOUSANDS))
 end
 
--- 40.25 -> "40,3" in French.
+-- 40.25 -> "40,3" in French. (By its places, their pattern made once.)
+local decimals = {}
 function Format.Decimal(v, places)
-    local s = string.format("%." .. (places or 1) .. "f", v)
-    return (s:gsub("%.", ns.L.DECIMAL))
+    places = places or 1
+    local m = decimals[places]
+    if not m then
+        m = { pattern = "%." .. places .. "f" }
+        decimals[places] = m
+    end
+    local texts = memoOf(m)
+    local text = texts[v]
+    if text then
+        return text
+    end
+    return keep(m, texts, v, (string.format(m.pattern, v):gsub("%.", ns.L.DECIMAL)))
 end
 
 -- 12400 -> "12,4k"; 2500000 -> "2,5M"; below 1000 as it is.
@@ -44,13 +82,33 @@ function Format.Short(n)
 end
 
 -- 0.423 -> "42 %" in French.
+local percents = {}
 function Format.Percent(fraction)
-    return string.format(ns.L.PERCENT, floor(fraction * 100 + 0.5))
+    local n = floor(fraction * 100 + 0.5)
+    local texts = memoOf(percents)
+    return texts[n] or keep(percents, texts, n, string.format(ns.L.PERCENT, n))
 end
 
--- A percentage given as one, with decimals: 12.46 -> "12,5 %" in French (the character sheet's one place).
+-- A percentage given as one, with decimals: 12.46 -> "12,5 %" in French (the character sheet's one place). (By its
+-- places, the language's pattern kept with them.)
+local shares = {}
 function Format.PercentOf(value, places)
-    return (ns.L.PERCENT:gsub("%%d", "%%s")):format(Format.Decimal(value, places or 1))
+    places = places or 1
+    local m = shares[places]
+    if not m then
+        m = {}
+        shares[places] = m
+    end
+    local texts = memoOf(m)
+    local text = texts[value]
+    if text then
+        return text
+    end
+    if m.patternOf ~= ns.L.PERCENT then
+        m.patternOf = ns.L.PERCENT
+        m.pattern = (ns.L.PERCENT:gsub("%%d", "%%s"))
+    end
+    return keep(m, texts, value, m.pattern:format(Format.Decimal(value, places)))
 end
 
 -- Seconds as "2 h 05", "12 min", "45 s"; nil or a negative or endless time as "?".

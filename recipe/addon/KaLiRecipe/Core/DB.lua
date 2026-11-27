@@ -723,5 +723,11 @@ function DB.SetName(db, kind, id, name)
     db.names[ns.LOCALE] = db.names[ns.LOCALE] or {}
     local byLocale = db.names[ns.LOCALE]
     byLocale[kind] = byLocale[kind] or {}
-    byLocale[kind][id] = name
+    -- A name that changes changes what the model keeps (the tooltips' lines among it).
+    if byLocale[kind][id] ~= name then
+        byLocale[kind][id] = name
+        if ns.book and ns.db == db then
+            ns.book:Invalidate()
+        end
+    end
 end

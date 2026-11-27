@@ -35,6 +35,7 @@ ns.NEEDS = {
         ["C_MerchantFrame.GetItemInfo"] = "",
         ["C_QuestLog.GetInfo"] = "",
         ["C_QuestLog.GetNumQuestLogEntries"] = "",
+        ["C_QuestLog.GetQuestIDForLogIndex"] = "",
         ["C_QuestLog.GetTitleForQuestID"] = "",
         ["C_Sound.PlaySoundWithOptions"] = "",
         ["C_Spell.GetSpellLink"] = "",
@@ -158,6 +159,7 @@ ns.NEEDS = {
         ["issecretvalue"] = "",
         ["time"] = "",
         ["tinsert"] = "",
+        ["wipe"] = "",
     },
     events = {
         "ADDON_ACTION_BLOCKED",

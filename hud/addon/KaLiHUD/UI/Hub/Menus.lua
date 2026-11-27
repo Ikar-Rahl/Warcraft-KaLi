@@ -522,20 +522,24 @@ function shownEntries(root)
     end
 end
 
--- An element's box in the bar's menu: shown, or taken off the HUD.
+-- An element's box in the bar's menu: shown, or taken off the HUD. Its two functions every box's, its element its data
+-- (the game's menu passes it to both: Blizzard_Menu's Menu.lua), none made at each opening (the profile of
+-- 2026-11-27: four a box, sixty boxes).
+function Menus.IsShown(name)
+    local cur = Hub.Entry(name)
+    return cur ~= nil and cur.side ~= "hidden"
+end
+Menus.ToggleShown = ns.Guarded(function(name)
+    local cur = Hub.Entry(name)
+    local show = cur ~= nil and cur.side == "hidden"
+    ns.History.Do(show and "show" or "hide", name, Hub.SetShown, name, show)
+    -- shown again where it was, often in a shut folder: lit there, so it's seen to have come
+    if show then
+        ns.InfoBar.Flash(name)
+    end
+end)
 function shownBox(sub, item)
-        Menus.Hold(sub:CreateCheckbox(item.label, function()
-            local cur = Hub.Entry(item.name)
-            return cur ~= nil and cur.side ~= "hidden"
-        end, ns.Guarded(function()
-            local cur = Hub.Entry(item.name)
-            local show = cur ~= nil and cur.side == "hidden"
-            ns.History.Do(show and "show" or "hide", item.name, Hub.SetShown, item.name, show)
-            -- shown again where it was, often in a shut folder: lit there, so it's seen to have come
-            if show then
-                ns.InfoBar.Flash(item.name)
-            end
-        end)))
+    Menus.Hold(sub:CreateCheckbox(item.label, Menus.IsShown, Menus.ToggleShown, item.name))
 end
 -- the menu's own making, as what its entries do
 Menus.Bar = ns.Guarded(Menus.Bar)

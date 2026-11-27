@@ -41,7 +41,9 @@ end
 local function line(key)
     return plain(ns.HubButtons.Get("KaLiHUD_Attr_" .. key) and F.Shows(ns.HubButtons.Get("KaLiHUD_Attr_" .. key)) or "")
 end
+-- (the gear's stats and the auras changed, as the game says it)
 local function refresh()
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
     F.Fire("UNIT_AURA", "player")
     F.RunTimers()
 end
@@ -94,10 +96,18 @@ F.auras.HELPFUL[4] = { name = "Avantages du camp", spellId = 1229741, auraInstan
         .. "toutes les 5\194\160s." }
 refresh()
 t, lines = hover("REGEN")
+-- its text changed alone, no aura's event (the camp grown): read again at the next of the sheet's events, a camp's
+-- gains never kept (Tried.GainsNow)
+F.auras.HELPFUL[4].says = F.auras.HELPFUL[4].says:gsub(" 29 ", " 40 ")
+F.Fire("UNIT_STATS", "player")
+F.RunTimers()
+local grownText, grown = hover("REGEN")
 F.auras.HELPFUL[4] = nil
 refresh()
 expect(row(lines, string.format(L.STAT_CAMP_PART, "Puits de mana"), "+29", "+29") and row(lines, L.STAT_TOTAL, "91", "75"),
     "the camp's mana well isn't on top of the mana's regeneration: " .. t)
+expect(row(grown, string.format(L.STAT_CAMP_PART, "Puits de mana"), "+40", "+40"),
+    "the camp's mana well grown, its text alone, isn't followed: " .. grownText)
 
 -- a potion tried on the card kept open (12190, its buff 15822: 300 every 3 s, 500 in 5): its row in each state, the
 -- totals as they would be, the head with them

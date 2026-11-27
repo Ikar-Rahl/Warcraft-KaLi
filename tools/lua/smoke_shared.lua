@@ -187,6 +187,66 @@ end)
 expect(runs == 0, "work asked for later runs at once")
 F.RunTimers()
 expect(runs == 1, "work asked twice in a frame runs " .. runs .. " times")
+-- What is asked while a frame's work runs waits for the next frame, as each asking's own timer had it (one timer a
+-- frame for them all since the profile of 2026-11-27).
+do
+    local order = {}
+    ns.Later("kaliSmokeA", function()
+        order[#order + 1] = "a"
+        ns.Later("kaliSmokeC", function()
+            order[#order + 1] = "c"
+        end)
+    end)
+    ns.Later("kaliSmokeB", function()
+        order[#order + 1] = "b"
+    end)
+    F.RunFrame()
+    local first = table.concat(order, " ")
+    F.RunFrame()
+    expect(first == "a b" and table.concat(order, " ") == "a b c",
+        "work asked while a frame's runs doesn't wait for the next frame, or runs out of its order: " .. first .. " / "
+        .. table.concat(order, " "))
+end
+-- A handler taking itself off while its event is sent: the next one still hears it, and it hears nothing after (the
+-- list walked in place since the profile of 2026-11-27, no copy of it at every event).
+do
+    local order = {}
+    local first
+    first = function()
+        order[#order + 1] = "first"
+        ns.Off("KALI_SMOKE_OFF", first)
+    end
+    local function after()
+        order[#order + 1] = "after"
+    end
+    ns.On("KALI_SMOKE_OFF", first)
+    ns.On("KALI_SMOKE_OFF", after)
+    F.Fire("KALI_SMOKE_OFF")
+    F.Fire("KALI_SMOKE_OFF")
+    ns.Off("KALI_SMOKE_OFF", after)
+    expect(table.concat(order, " ") == "first after after",
+        "a handler taken off while its event is sent skips the next one, or still hears it: " .. table.concat(order, " "))
+end
+-- A guarded call: its function given just what it was given, as many as it was, its results back; one inside it
+-- given its own (nothing made at each call since the profile of 2026-11-27: the arguments wait in place).
+do
+    local function count(...)
+        return select("#", ...), ...
+    end
+    local ok, n, a, b = ns.SafeCall(count, "x", nil)
+    local okNone, none = ns.SafeCall(count)
+    local nested
+    local okOuter, outer = ns.SafeCall(function(v)
+        nested = select(2, ns.SafeCall(function(w)
+            return w
+        end, "inner"))
+        return v
+    end, "outer")
+    local okMany, many = ns.SafeCall(count, 1, 2, 3, 4, 5, 6, 7, 8)
+    expect(ok and n == 2 and a == "x" and b == nil and okNone and none == 0 and okOuter and outer == "outer"
+        and nested == "inner" and okMany and many == 8,
+        "a guarded call isn't given just what it was given, or one inside it takes its arguments")
+end
 -- Combat: the click says why, with the game's error line; out of a fight nothing is refused.
 local errorsBefore = #F.uiErrors
 F.combat = true

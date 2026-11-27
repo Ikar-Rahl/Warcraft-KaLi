@@ -47,6 +47,9 @@ local function textColour(fs, c)
     fs:SetTextColor(c[1], c[2], c[3])
 end
 
+-- (the colours a drawing writes, made once: a table each, at each row and heading, had been made at each drawing)
+local BLACK, LIGHT, BROWN = { 0, 0, 0 }, { 0.9, 0.9, 0.9 }, { 0.3, 0.22, 0.12 }
+
 local function makeSection(parent)
     local b = W.Frame("Button", parent)
     b:SetHeight(SECTION)
@@ -193,7 +196,7 @@ local function fillRow(b, spell, known, width)
     b.name:SetText(m:Name(spell))
     textColour(b.name, ink and W.INK or (known and m:Knows(m.me, spell) and W.GRAY or W.WHITE))
     b.sub:SetText(subline(m, spell, known))
-    textColour(b.sub, ink and { 0.3, 0.22, 0.12 } or W.GRAY)
+    textColour(b.sub, ink and BROWN or W.GRAY)
     -- Who holds it: this character's bag, another character's friend icon; the detail says where (Ikar, 2026-11-10:
     -- no words under them).
     local pos = m:Possession(spell, m.me)
@@ -644,7 +647,12 @@ local function drawList(m, skill, width)
     frame.rows:ReleaseAll()
     local split = m:Split(m.me, skill)
     local key = m.me
+    -- (nothing searched or filtered: the model's lists themselves, which every recipe of passes)
+    local sifted = view.search ~= "" or ns.Model.Filtered(view.filter)
     local function keep(list)
+        if not sifted then
+            return list
+        end
         local out = {}
         for _, spell in ipairs(list) do
             if m:Passes(spell, key, view.search, view.filter) then
@@ -666,8 +674,8 @@ local function drawList(m, skill, width)
         s.text:SetText(string.format("%s (%d)", label, #list))
         s.sign:SetText(open[id] and "–" or "+")
         if book() then
-            textColour(s.text, { 0, 0, 0 })
-            textColour(s.sign, { 0, 0, 0 })
+            textColour(s.text, BLACK)
+            textColour(s.sign, BLACK)
         else
             textColour(s.text, W.GOLD)
             textColour(s.sign, W.GOLD)
@@ -684,7 +692,7 @@ local function drawList(m, skill, width)
             c:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -y)
             c.text:SetText((closed[ck] and "+ " or "") .. g.name)
             c.count:SetText(tostring(#g.spells))
-            textColour(c.text, book() and W.INK or { 0.9, 0.9, 0.9 })
+            textColour(c.text, book() and W.INK or LIGHT)
             y = y + CATEGORY
             if not closed[ck] then
                 for _, spell in ipairs(g.spells) do
@@ -793,7 +801,7 @@ function Notebook.Refresh()
         end
     end
     frame.foot:SetText(ns.Plural(m:Total(), L.FOOTER_ONE, L.FOOTER_MANY))
-    textColour(frame.foot, book() and { 0.3, 0.22, 0.12 } or W.GRAY)
+    textColour(frame.foot, book() and BROWN or W.GRAY)
 end
 
 -- ---------- What others call ----------
@@ -922,7 +930,10 @@ end
 
 function Notebook.Start()
     ns.OnChange(Notebook.Refresh)
-    ns.On("GET_ITEM_INFO_RECEIVED", function()
-        ns.Later("notebookItems", Notebook.Refresh)
+    -- (an item the data names alone: the game sends one for every item any addon asks it about)
+    ns.On("GET_ITEM_INFO_RECEIVED", function(_, item)
+        if ns.book and ns.book:HasItem(item) then
+            ns.Later("notebookItems", Notebook.Refresh)
+        end
     end)
 end

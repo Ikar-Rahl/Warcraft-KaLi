@@ -6,7 +6,9 @@ local SelfCheck = ns.SelfCheck
 
 -- What the addon assumes of the quest log, tried on the player's own: each header's headerSortKey holds an area or
 -- a QuestSort ID that names it, the class header its class's, and the key places it as its name does where both can
--- tell. Returns how many headers it looked at and what didn't hold. See Categories.
+-- tell; and its title, as GetTitleForLogIndex gives it, is GetInfo's, by which QuestLog knows a header once its key was
+-- read. Returns how many headers it looked at and what didn't hold. See Categories. Only a header's row is read whole:
+-- a quest's ID tells the others (GetInfo makes a table at each call).
 function SelfCheck.Headers()
     local looked, wrong = 0, {}
     local names = ns.SORT_NAMES[ns.LOCALE]
@@ -14,13 +16,16 @@ function SelfCheck.Headers()
     local ownName = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classFile]
     local classSort = ns.Categories.CLASS_SORT[classFile]
     for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-        local info = C_QuestLog.GetInfo(i)
+        local quest = C_QuestLog.GetQuestIDForLogIndex(i)
+        local info = (not quest or quest == 0) and C_QuestLog.GetInfo(i)
         if info and info.isHeader then
             looked = looked + 1
             local title, key = info.title, info.headerSortKey
             local what, id = ns.Categories.DecodeKey(key)
             local problem
-            if not what then
+            if C_QuestLog.GetTitleForLogIndex(i) ~= title then
+                problem = string.format("GetTitleForLogIndex(%d) says %s", i, tostring(C_QuestLog.GetTitleForLogIndex(i)))
+            elseif not what then
                 problem = string.format("key %s is neither an area nor a QuestSort", tostring(key))
             elseif what == "area" then
                 local name = ns.Call(C_Map.GetAreaInfo, id)
@@ -51,21 +56,32 @@ function SelfCheck.Headers()
 end
 
 -- Every quest shows in the log's rows, even under a header collapsed in the game's own log, as QuestLog reads only
--- those rows. Hidden quests count as rows too, so whether the game counts them makes no false alarm.
+-- those rows. Hidden quests count as rows too, so whether the game counts them makes no false alarm. QuestLog tells a
+-- quest's row by its ID alone (GetQuestIDForLogIndex), and the ID's own index is that row's; a row with no ID is a
+-- header, read whole.
 function SelfCheck.Listing()
     local entries, quests = C_QuestLog.GetNumQuestLogEntries()
-    local rows, collapsed = 0, 0
+    local rows, collapsed, wrong = 0, 0, {}
     for i = 1, entries do
-        local info = C_QuestLog.GetInfo(i)
-        if info and info.isHeader then
-            collapsed = collapsed + (info.isCollapsed and 1 or 0)
-        elseif info then
+        local id = C_QuestLog.GetQuestIDForLogIndex(i)
+        if id and id ~= 0 then
             rows = rows + 1
+            if C_QuestLog.GetLogIndexForQuestID(id) ~= i and #wrong < 10 then
+                wrong[#wrong + 1] = string.format("quest %d at row %d, its index %s", id, i,
+                    tostring(C_QuestLog.GetLogIndexForQuestID(id)))
+            end
+        else
+            local info = C_QuestLog.GetInfo(i)
+            if info and info.isHeader then
+                collapsed = collapsed + (info.isCollapsed and 1 or 0)
+            elseif info and #wrong < 10 then
+                wrong[#wrong + 1] = string.format("row %d isn't a header and has no quest ID (GetInfo's: %s)", i,
+                    tostring(info.questID))
+            end
         end
     end
-    local wrong = {}
     if rows < quests then
-        wrong[1] = string.format("%d quests listed of %d", rows, quests)
+        table.insert(wrong, 1, string.format("%d quests listed of %d", rows, quests))
     end
     return quests, wrong, collapsed .. " headers collapsed in the game's log"
 end
@@ -73,27 +89,33 @@ end
 -- The game's own numbers the addon reads, against the game's enums and constants for them. The quest tags' constants
 -- are where Blizzard's own Forever code reads them, Constants.QuestConsts (Camelot's QuestUtilsOverrides.lua): the
 -- API docs name their group QuestInfoLuaConsts, which this client doesn't have (Ikar's API check, build 70862).
+-- (the list made once: the check runs again at each zone change, Store's)
+local numbers
 function SelfCheck.Numbers()
     local F = ns.Filter
-    local list = {
-        { "Constants.QuestConsts.QUEST_INFO_ELITE_ID", F.TAG.elite },
-        { "Constants.QuestConsts.QUEST_INFO_PVP_ID", F.TAG.pvp },
-        { "Constants.QuestConsts.QUEST_INFO_RAID_ID", F.TAG.raid },
-        { "Constants.QuestConsts.QUEST_INFO_DUNGEON_ID", F.TAG.dungeon },
-        { "Enum.QuestTag.Legendary", F.TAG.legendary },
-        { "Enum.QuestTag.Raid10", F.TAG.raid10 },
-        { "Enum.QuestTag.Raid25", F.TAG.raid25 },
-        { "Enum.QuestClassification.Questline", F.QUESTLINE },
-        { "Constants.QuestWatchConsts.MAX_QUEST_WATCHES", ns.Model.WATCH_LIMIT },
-    }
-    for name, value in pairs(F.FREQUENCY) do
-        list[#list + 1] = { "Enum.QuestFrequency." .. name, value }
-    end
-    for i, name in ipairs(F.DIFFICULTY) do
-        list[#list + 1] = { "Enum.RelativeContentDifficulty." .. name, i - 1 }
-    end
-    for i, name in ipairs(F.CLASSIFICATION) do
-        list[#list + 1] = { "Enum.QuestClassification." .. name, i - 1 }
+    local list = numbers
+    if not list then
+        list = {
+            { "Constants.QuestConsts.QUEST_INFO_ELITE_ID", F.TAG.elite },
+            { "Constants.QuestConsts.QUEST_INFO_PVP_ID", F.TAG.pvp },
+            { "Constants.QuestConsts.QUEST_INFO_RAID_ID", F.TAG.raid },
+            { "Constants.QuestConsts.QUEST_INFO_DUNGEON_ID", F.TAG.dungeon },
+            { "Enum.QuestTag.Legendary", F.TAG.legendary },
+            { "Enum.QuestTag.Raid10", F.TAG.raid10 },
+            { "Enum.QuestTag.Raid25", F.TAG.raid25 },
+            { "Enum.QuestClassification.Questline", F.QUESTLINE },
+            { "Constants.QuestWatchConsts.MAX_QUEST_WATCHES", ns.Model.WATCH_LIMIT },
+        }
+        for name, value in pairs(F.FREQUENCY) do
+            list[#list + 1] = { "Enum.QuestFrequency." .. name, value }
+        end
+        for i, name in ipairs(F.DIFFICULTY) do
+            list[#list + 1] = { "Enum.RelativeContentDifficulty." .. name, i - 1 }
+        end
+        for i, name in ipairs(F.CLASSIFICATION) do
+            list[#list + 1] = { "Enum.QuestClassification." .. name, i - 1 }
+        end
+        numbers = list
     end
     local wrong = {}
     for _, pair in ipairs(list) do

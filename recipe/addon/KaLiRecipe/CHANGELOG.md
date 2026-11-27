@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 (not released yet)
+
+- Lighter: the addon's events and its guarded calls no longer make anything each time (KaLi's shared core).
+- Lighter: a hovered item's tooltip, which the game sets again five times a second, the quest log's updates, the professions window's list and a loot no longer make anything again and again; the notebook's index weighs some 400 KB less.
+- Lighter: the notebook, open while the game sends item names, no longer works every recipe out again for each name (some 20 MB for thirty names), nor at each change; each of its drawings makes less. An item's name sent for another addon changes nothing.
+
 ## 0.9.1 (2026-11-24)
 
 - **No GitHub account?** The bug report's window gives KaLi's mail address under the GitHub link; a click selects it, to copy. A mail with the report becomes an issue, published without your address: you get its link, and the answers come back by mail, in your language. Once the report is copied, the window says to paste it into the issue or into your mail.

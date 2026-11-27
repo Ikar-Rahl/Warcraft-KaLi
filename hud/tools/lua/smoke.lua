@@ -2270,6 +2270,25 @@ if item then
     F.RunTimers()
 end
 expect(ns.db.items.KaLiHUD_Bags.side == "left" and Buttons.Get("KaLiHUD_Bags"):IsShown(), "an item ticked again isn't back on its side")
+-- its boxes ticked as their elements show (Menus.IsShown, the element its box's data since 2026-11-27)
+do
+    F.RunScript(InfoBar.frame, "OnMouseUp", "RightButton")
+    local bags = F.MenuItem(L.ITEM_BAGS, F.MenuItem(L.CAT_character))
+    local shown = bags and bags.isSelected()
+    if bags then
+        run(bags.choose)
+        F.RunTimers()
+    end
+    F.RunScript(InfoBar.frame, "OnMouseUp", "RightButton")
+    bags = F.MenuItem(L.ITEM_BAGS, F.MenuItem(L.CAT_character))
+    local hidden = bags and not bags.isSelected()
+    if bags then
+        run(bags.choose)
+        F.RunTimers()
+    end
+    expect(shown and hidden and Buttons.Get("KaLiHUD_Bags"):IsShown(),
+        "a box in the bar's menu isn't ticked as its element shows, or untick and tick don't take it off and back")
+end
 local function barRow()
     local row = {}
     for _, side in ipairs({ "left", "centre", "right" }) do
@@ -3011,6 +3030,9 @@ do
         F.itemLines[16] = { "Équiper\194\160: pêche augmentée de 5." }
         F.weaponEnchants[0] = { { hasEnchant = true, enchantType = 2, enchantID = 263 } }
         F.enchants[10], F.enchantLines[10] = 846, "Pêche +2"
+        -- (a rod worn, a lure on it, the gloves enchanted: as the game says it)
+        F.Fire("PLAYER_EQUIPMENT_CHANGED")
+        F.Fire("WEAPON_ENCHANT_CHANGED")
         F.Fire("SKILL_LINES_CHANGED")
         F.RunTimers()
         F.RunScript(Buttons.Get("KaLiHUD_Skill_356"), "OnEnter")
@@ -3033,15 +3055,19 @@ do
         local firstAura = F.auras.HELPFUL[1]
         ns.EFFECTS[999002] = "1,1;30:356:0:0:"
         F.auras.HELPFUL[1] = { name = "Appât inconnu", spellId = 999002 }
+        F.Fire("UNIT_AURA", "player")
         F.RunScript(Buttons.Get("KaLiHUD_Skill_356"), "OnEnter")
         all = table.concat(F.tooltip.lines, " | ")
         local marked = sourced("Appât inconnu", ns.Stats.UNKNOWN)
         F.RunScript(Buttons.Get("KaLiHUD_Skill_356"), "OnLeave")
         F.auras.HELPFUL[1], ns.EFFECTS[999002] = firstAura, nil
+        F.Fire("UNIT_AURA", "player")
         expect(marked and all:find(ns.Stats.UNKNOWN .. " " .. string.format(L.STAT_WHY_CASTER, "Appât inconnu"), 1,
             true), "a skill's source of unknown amount hasn't the mark, or its tooltip doesn't say what it asks: " .. all)
         fishing.modifier = nil
         F.itemLines[16], F.weaponEnchants[0], F.enchants[10], F.enchantLines[10] = nil, nil, nil, nil
+        F.Fire("PLAYER_EQUIPMENT_CHANGED")
+        F.Fire("WEAPON_ENCHANT_CHANGED")
         F.Fire("SKILL_LINES_CHANGED")
         F.RunTimers()
     end)
@@ -3136,7 +3162,17 @@ do
     local GOOD, Number = ns.Infos.GOOD, ns.Format.Number
     -- the attributes' card, as a hover on the element draws it (Ikar 2026-11-19: "Go with card 1"): its head, then its
     -- columns' texts in the order drawn, its foot's hints left out
+    -- (the checks below change the character under each card, its gear, auras, talents, spells and weapons' oils: the
+    -- events the game sends of it, sent before each card is read)
+    local function changed()
+        for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "CHARACTER_POINTS_CHANGED", "SPELLS_CHANGED",
+            "WEAPON_ENCHANT_CHANGED" }) do
+            F.Fire(event)
+        end
+        F.Fire("UNIT_AURA", "player")
+    end
     local function tip(name)
+        changed()
         run(Hub.Object(name).OnEnter, Buttons.Get(name) or UIParent)
         return table.concat((ns.StatCard.Lines()), "\n")
     end
@@ -4664,12 +4700,15 @@ do
                 lines = ns.StatCard.PinnedLines()
                 return table.concat((ns.StatCard.PinnedLines(true)), "\n")
             end
-            -- (one card kept open at a time here: what each tries)
+            -- (one card kept open at a time here: what each tries; the character changed under them, as the game says
+            -- it, `changed`)
             local function pin(name)
+                changed()
                 ns.StatCard.Unpin()
                 run(Hub.Object(name).OnClick, Buttons.Get(name) or UIParent, "LeftButton")
             end
             local function hover(kind, data)
+                changed()
                 F.Hover(kind, data)
                 F.RunTimers()
                 return kept()
@@ -4864,6 +4903,24 @@ do
     local infos = Folders.ByRole("infos")
     expect(names(infos) == "Junk Currencies | ZonePvP ZoneLevel | Today Alarm Stopwatch", "the infos' folder: " .. names(infos))
     expect(Buttons.Get("KaLiHUD_Junk").Text:GetText() == GetMoneyString(195, true), "junk's worth: " .. tostring(text("KaLiHUD_Junk")))
+    -- the same where the game doesn't know an item's quality yet, or the client has no call for a slot's item id:
+    -- those slots read whole
+    do
+        local qualityOf, idOf = C_Item.GetItemQualityByID, C_Container.GetContainerItemID
+        local function worth()
+            F.Fire("BAG_UPDATE_DELAYED")
+            F.RunTimers()
+            return Buttons.Get("KaLiHUD_Junk").Text:GetText()
+        end
+        C_Item.GetItemQualityByID = function() end
+        local unknown = worth()
+        C_Item.GetItemQualityByID, C_Container.GetContainerItemID = qualityOf, nil
+        local without = worth()
+        C_Container.GetContainerItemID = idOf
+        worth()
+        expect(unknown == GetMoneyString(195, true) and without == unknown, "junk's worth, the items' quality unknown: "
+            .. tostring(unknown) .. ", no call for a slot's item id: " .. tostring(without))
+    end
     expect(text("KaLiHUD_Currencies"):find(ns.Format.Number(1250), 1, true), "currencies: " .. tostring(text("KaLiHUD_Currencies")))
     local pvp = Hub.Object("KaLiHUD_ZonePvP")
     expect(pvp.iconGrey and pvp.iconR == 0.1 and pvp.iconG == 1 and Buttons.Get("KaLiHUD_ZonePvP").Icon.desaturated ~= false,
@@ -5184,6 +5241,21 @@ do
             and text(DAWN) == "Aube d'argent Neutre " .. ns.Format.Percent(0.25)
             and F.Shows(Buttons.Get(DARNASSUS)):find("|cff00991a", 1, true),
             "a reputation doesn't say its standing in its colour and how far into it: " .. tostring(text(DARNASSUS)))
+        -- some gained with a faction: its line follows (written again where what it says changed, 2026-11-27)
+        for _, f in ipairs(F.factions) do
+            if f.factionID == 529 then
+                f.currentStanding = 1500
+                F.Fire("UPDATE_FACTION")
+                F.RunTimers()
+                local gained = text(DAWN)
+                f.currentStanding = 750
+                F.Fire("UPDATE_FACTION")
+                F.RunTimers()
+                expect(gained == "Aube d'argent Neutre " .. ns.Format.Percent(0.5)
+                    and text(DAWN) == "Aube d'argent Neutre " .. ns.Format.Percent(0.25),
+                    "a reputation's line doesn't follow what's gained with it: " .. tostring(gained))
+            end
+        end
         F.RunScript(Buttons.Get(DARNASSUS), "OnEnter")
         local lines = table.concat(F.tooltip.lines, "|")
         F.RunScript(Buttons.Get(DARNASSUS), "OnLeave")

@@ -30,9 +30,28 @@ function Infos.Hint(tooltip, text)
     tooltip:AddLine(text or "", GREY[1], GREY[2], GREY[3], true)
 end
 
--- A text in a colour "aarrggbb".
+-- A text in a colour "aarrggbb". Kept by colour and text, a few hundred each at most, then begun again: a text
+-- coloured again makes nothing, Lua keeping one string of each, where the coloured piece had been made anew at each of
+-- the character sheet's events (the profile of 2026-11-27).
+local colored = {}
 function Infos.Color(text, color)
-    return "|c" .. color .. tostring(text) .. "|r"
+    local kind = type(text)
+    if kind ~= "string" and not (kind == "number" and text >= -1e15 and text <= 1e15) or type(color) ~= "string" then
+        return "|c" .. color .. tostring(text) .. "|r"
+    end
+    local of = colored[color]
+    if not of or of.count >= 512 then
+        of = { count = 0, texts = {} }
+        colored[color] = of
+    end
+    local texts = of.texts
+    local coloured = texts[text]
+    if not coloured then
+        coloured = "|c" .. color .. tostring(text) .. "|r"
+        texts[text] = coloured
+        of.count = of.count + 1
+    end
+    return coloured
 end
 
 -- Opens one of the game's windows on a left click, not in a fight (the game's error line says why).

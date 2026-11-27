@@ -106,6 +106,15 @@ end
 -- still lets other addons add their own. Before the first group exists, one line says how to make one. A moved
 -- quest's line names its group. Holding Shift or Ctrl shows what a click would then do in one plain word, in its own
 -- small box (Shared.showHint).
+-- The game's tooltip, the row's: left of its box.
+local function own(row)
+    local gap = (row.gutter or 0) * row:GetEffectiveScale() / GameTooltip:GetEffectiveScale()
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint("TOPRIGHT", row, "TOPLEFT", -gap, 0)
+    GameTooltip:SetOwner(row, "ANCHOR_PRESERVE")
+    return true
+end
+
 local function rowTooltip(row)
     local line = row.line
     local q = line and line.quest
@@ -113,24 +122,17 @@ local function rowTooltip(row)
         return
     end
     local shown = false
-    local function own()
-        local gap = (row.gutter or 0) * row:GetEffectiveScale() / GameTooltip:GetEffectiveScale()
-        GameTooltip:ClearAllPoints()
-        GameTooltip:SetPoint("TOPRIGHT", row, "TOPLEFT", -gap, 0)
-        GameTooltip:SetOwner(row, "ANCHOR_PRESERVE")
-        shown = true
-    end
     if line.kind == "moved" then
         local g = ns.model:GroupOf(q.id)
         if not g then
             return
         end
-        own()
+        shown = own(row)
         GameTooltip:SetText(string.format(L.IN_GROUP, g.name), 1, 1, 1)
     else
         -- A tooltip's first line takes the header font, so the line goes under the quest's title.
         if #ns.db.groups == 0 then
-            own()
+            shown = own(row)
             GameTooltip:SetText(q.title, 1, 1, 1)
             GameTooltip:AddLine(L.FIRST_GROUP_HINT, 0.1, 1, 0.1)
         end
@@ -482,15 +484,18 @@ local function fireAddBlock(row)
 end
 
 -- Room taken at the right of the title by buttons other addons put on the row. Frames of this addon's own carry
--- kaliQuestOwn.
-local function foreignRoom(row)
-    local room = 0
-    for _, child in ipairs({ row:GetChildren() }) do
-        if child:IsShown() and not child.kaliQuestOwn then
-            room = math.max(room, (child:GetWidth() or 0) + 2)
-        end
+-- kaliQuestOwn. The children are read as the game gives them, one after another: no table for them.
+local function widest(room, child, ...)
+    if not child then
+        return room
     end
-    return room
+    if child:IsShown() and not child.kaliQuestOwn then
+        room = math.max(room, (child:GetWidth() or 0) + 2)
+    end
+    return widest(room, ...)
+end
+local function foreignRoom(row)
+    return widest(0, row:GetChildren())
 end
 
 -- The next step, for the focused quest, as Blizzard's shows it. May be empty on Forever.
@@ -499,40 +504,63 @@ local function waypointText(q)
     return text ~= "" and text or nil
 end
 
--- The lines under a quest's title, as Blizzard's tracker writes them. Each objective keeps its index, so its
--- animation finds it. A completed quest keeps its objectives, checked, while they check off or until combat ends,
--- and a sequenced quest shows only the steps it has reached.
-local function objectivesOf(q, superTracked)
-    local out = {}
+-- The lines last drawn for each quest, kept and written again in place at each layout (the profile of 2026-11-27: a
+-- table for each line and one for each quest, at each layout): for a row that keeps its place while it leaves, the
+-- lines it had (Rows.LinesOf hands them over).
+local drawnLines = {} -- questID -> the lines last drawn
+local NO_LINES = {} -- a leaving quest's, drawn with none
+
+-- Line n of the list: its table, kept from the last layout, its fields all written again.
+local function lineAt(out, n, text, style, dash, index, check, progress, percent)
+    local o = out[n]
+    if not o then
+        o = {}
+        out[n] = o
+    end
+    o.text, o.style, o.dash, o.index, o.check, o.progress, o.percent = text, style, dash, index, check, progress, percent
+    return n
+end
+
+local function waypoint(out, n, q, optional)
+    local text = waypointText(q)
+    if text then
+        n = lineAt(out, n + 1, optional and ns.G("WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL", "%s"):format(text) or text, "normal",
+            true)
+    end
+    return n, text
+end
+
+-- The lines under a quest's title, as Blizzard's tracker writes them, in out (emptied past them). Each objective keeps
+-- its index, so its animation finds it. A completed quest keeps its objectives, checked, while they check off or until
+-- combat ends, and a sequenced quest shows only the steps it has reached.
+local function objectivesOf(q, superTracked, out)
+    local n = 0
     local holding = ns.Motion.HoldsLines(q)
     local focused = superTracked == q.id
-    local function waypoint(optional)
-        local text = waypointText(q)
-        if text then
-            out[#out + 1] = { text = optional and ns.G("WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL", "%s"):format(text) or text, style = "normal", dash = true }
-        end
-        return text
-    end
     if q.complete and not holding then
         if q.isAutoComplete then
-            out[1] = { text = ns.G("QUEST_WATCH_QUEST_COMPLETE", "Quête terminée"), style = "normal", dash = true }
-            out[2] = { text = ns.G("QUEST_WATCH_CLICK_TO_COMPLETE", "(cliquer pour terminer)"), style = "normal", dash = true }
+            n = lineAt(out, 1, ns.G("QUEST_WATCH_QUEST_COMPLETE", "Quête terminée"), "normal", true)
+            n = lineAt(out, 2, ns.G("QUEST_WATCH_CLICK_TO_COMPLETE", "(cliquer pour terminer)"), "normal", true)
         else
             local text = q.logIndex and GetQuestLogCompletionText(q.logIndex)
             if text and text ~= "" then
                 if focused then
-                    waypoint(true)
+                    n = waypoint(out, n, q, true)
                 end
-                out[#out + 1] = { text = text, style = "normal" }
-            elseif not waypoint(false) then
-                out[1] = { text = ns.G("QUEST_WATCH_QUEST_READY", "À rendre"), style = "complete" }
+                n = lineAt(out, n + 1, text, "normal")
+            else
+                local shown
+                n, shown = waypoint(out, n, q, false)
+                if not shown then
+                    n = lineAt(out, 1, ns.G("QUEST_WATCH_QUEST_READY", "À rendre"), "complete")
+                end
             end
         end
     elseif q.failed then
-        out[1] = { text = ns.G("FAILED", "Echec"), style = "failed" }
+        n = lineAt(out, 1, ns.G("FAILED", "Echec"), "failed")
     else
         if focused and not holding then
-            waypoint(true)
+            n = waypoint(out, n, q, true)
         end
         local sequenced = IsQuestSequenced and IsQuestSequenced(q.id)
         for i = 1, q.logIndex and GetNumQuestLeaderBoards(q.logIndex) or 0 do
@@ -541,30 +569,66 @@ local function objectivesOf(q, superTracked)
             if text and text ~= "" and (holding or not finished or ns.Motion.ShowsFinishedStep(q, i, sequenced)) then
                 local progress = objectiveType == "progressbar" and not finished
                 -- The percent is kept with the line, so a row fading out of the log still shows it.
-                out[#out + 1] = { index = i, text = text, style = finished and "complete" or "normal", dash = not finished, check = finished,
-                    progress = progress, percent = progress and GetQuestProgressBarPercent and GetQuestProgressBarPercent(q.id) or 0 }
+                n = lineAt(out, n + 1, text, finished and "complete" or "normal", not finished, i, finished, progress,
+                    progress and GetQuestProgressBarPercent and GetQuestProgressBarPercent(q.id) or 0)
             end
         end
         local required = not holding and C_QuestLog.GetRequiredMoney and C_QuestLog.GetRequiredMoney(q.id) or 0
         local money = GetMoney()
         if required > money and GetMoneyString then
-            out[#out + 1] = { text = GetMoneyString(money) .. " / " .. GetMoneyString(required), style = "normal", dash = true }
+            n = lineAt(out, n + 1, GetMoneyString(money) .. " / " .. GetMoneyString(required), "normal", true)
         end
+    end
+    for i = n + 1, #out do
+        out[i] = nil
     end
     return out
 end
 
+-- The quest's level's colour, as three values (a table of the game's own, read).
 local function levelColour(q)
+    local c = COLOR.title
     if GetCVarBool and not GetCVarBool("showQuestDifficultyColor") then
-        return COLOR.title
+        return c[1], c[2], c[3]
     end
     if C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer and GetDifficultyColor then
-        local c = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(q.id))
-        if c and c.r then
-            return { c.r, c.g, c.b }
+        local d = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(q.id))
+        if d and d.r then
+            return d.r, d.g, d.b
         end
     end
-    return COLOR.title
+    return c[1], c[2], c[3]
+end
+
+-- Texts written again at each layout, made once each and kept (a text equal to one kept costs nothing): a level and
+-- its elite mark, the party's count, the area's arrow at a size, a progress bar's percent. Their numbers come from
+-- the game; one out of every range is written without being kept.
+local levels, elites, parties, arrows, percents = {}, {}, {}, {}, {}
+local function kept(memo, n, make)
+    if type(n) ~= "number" or n < -1000 or n > 1000 then
+        return make(n)
+    end
+    local text = memo[n]
+    if not text then
+        text = make(n)
+        memo[n] = text
+    end
+    return text
+end
+local function levelText(n)
+    return n .. ""
+end
+local function eliteText(n)
+    return n .. "+"
+end
+local function partyText(n)
+    return string.format("|cffb8a878[%d]|r ", n + 1)
+end
+local function arrowText(size)
+    return string.format(Shared.AREA_ARROW, size, size) .. " "
+end
+local function percentText(n)
+    return string.format("%d%%", n)
 end
 
 -- Party members on the quest, counting the player, as the native log's [2].
@@ -573,13 +637,15 @@ local function partyPrefix(q)
         return ""
     end
     local n = QuestUtils_GetNumPartyMembersOnQuest(q.id) or 0
-    return n > 0 and string.format("|cffb8a878[%d]|r ", n + 1) or ""
+    return n > 0 and kept(parties, n, partyText) or ""
 end
 
-local drawnLines = {} -- questID -> the lines last drawn, for a row that keeps its place while it leaves
-
+-- The lines last drawn for a quest, handed to its row leaving the log, which keeps them as they were: a quest drawn
+-- again meanwhile gets lines of its own.
 function Rows.LinesOf(id)
-    return drawnLines[id]
+    local lines = drawnLines[id]
+    drawnLines[id] = nil
+    return lines
 end
 
 function Rows.ForgetLines(quests)
@@ -619,69 +685,97 @@ local MARKERS = {
 }
 local SHOWN_MARKERS = 3
 
--- A marker switched off in the options doesn't show.
-local function markersOf(q, inGroup)
-    local out = {}
-    local on = ns.db.options.markers
-    local function add(kind, atlas, label, number, short)
-        if on[kind] ~= false then
-            out[#out + 1] = { atlas = atlas, label = label, number = number, short = short }
+-- A marker switched off in the options doesn't show. Each row keeps its markers, an atlas, a label, a number and a
+-- short label each, written again at each layout; markersOf says whether any of them changed (the profile of
+-- 2026-11-27: a table for each marker, one for the row and a function, at each layout).
+local function mark(row, n, kind, atlas, label, number, short)
+    if ns.db.options.markers[kind] == false then
+        return n
+    end
+    n = n + 1
+    local m = row.marks
+    if m.atlas[n] ~= atlas or m.label[n] ~= label or m.number[n] ~= number or m.short[n] ~= short then
+        m.atlas[n], m.label[n], m.number[n], m.short[n] = atlas, label, number, short
+        m.changed = true
+    end
+    return n
+end
+
+local function markersOf(row, q, inGroup)
+    local m = row.marks
+    if not m then
+        m = { n = 0, atlas = {}, label = {}, number = {}, short = {} }
+        row.marks = m
+    end
+    m.changed = false
+    local n = 0
+    if q then
+        local world = ns.Tracking.World
+        if inGroup and world:HasQuest(q.id) and not world:IsWatched(q.id) then
+            n = mark(row, n, "offlist", "waypoint-mappin-minimap-untracked", L.PAST_LIMIT, nil, L.PAST_LIMIT_SHORT)
+        end
+        local timeAllowed = C_QuestLog.GetTimeAllowed and C_QuestLog.GetTimeAllowed(q.id)
+        if timeAllowed and timeAllowed > 0 then
+            n = mark(row, n, "timed", "questlog-questtypeicon-clockyellow", L.FILTER_V_TIMED)
+        end
+        -- (its number says it, in either style)
+        local size = q.suggestedGroup or 0
+        if size > 1 then
+            n = mark(row, n, "size", "questlog-questtypeicon-group", nil, size)
+        end
+        -- (read with the quest, once: QuestLog)
+        local tagID = q.tagID
+        for _, k in ipairs(MARKERS) do
+            if tagID and k.tags[tagID] and (inGroup or q.category ~= k.home) then
+                n = mark(row, n, k.kind, k.atlas, ns.G(k.name, k.fallback))
+            end
+        end
+        local frequency = q.frequency or FREQUENCY.Default
+        if q.repeatable and frequency == FREQUENCY.Default then
+            n = mark(row, n, "repeatable", "questrepeatableturnin", L.FILTER_V_REPEATABLE)
+        elseif frequency == FREQUENCY.Daily or frequency == FREQUENCY.ResetByScheduler then
+            n = mark(row, n, "daily", "questlog-questtypeicon-daily",
+                frequency == FREQUENCY.ResetByScheduler and L.FILTER_V_SCHEDULED or L.FILTER_V_DAILY)
+        elseif frequency == FREQUENCY.Weekly then
+            n = mark(row, n, "weekly", "questlog-questtypeicon-weekly", L.FILTER_V_WEEKLY)
+        end
+        if tagID == ns.Filter.TAG.legendary then
+            n = mark(row, n, "legendary", "questlog-questtypeicon-legendary", L.FILTER_V_LEGENDARY)
+        end
+        -- In Suivi a class quest's place no longer says so.
+        if inGroup and (q.headerKind == "ownclass" or q.headerKind == "class") then
+            n = mark(row, n, "class", "questlog-questtypeicon-class", ns.G("CLASS", "Classe"))
         end
     end
-    local world = ns.Tracking.World
-    if inGroup and world:HasQuest(q.id) and not world:IsWatched(q.id) then
-        add("offlist", "waypoint-mappin-minimap-untracked", L.PAST_LIMIT, nil, L.PAST_LIMIT_SHORT)
+    if n ~= m.n then
+        m.n, m.changed = n, true
     end
-    local timeAllowed = C_QuestLog.GetTimeAllowed and C_QuestLog.GetTimeAllowed(q.id)
-    if timeAllowed and timeAllowed > 0 then
-        add("timed", "questlog-questtypeicon-clockyellow", L.FILTER_V_TIMED)
-    end
-    local size = q.suggestedGroup or 0
-    if size > 1 then
-        add("size", "questlog-questtypeicon-group", string.format(L.FILTER_V_SIZE, size), size)
-    end
-    local tag = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(q.id)
-    local tagID = type(tag) == "table" and tag.tagID
-    for _, m in ipairs(MARKERS) do
-        if tagID and m.tags[tagID] and (inGroup or q.category ~= m.home) then
-            add(m.kind, m.atlas, ns.G(m.name, m.fallback))
-        end
-    end
-    local frequency = q.frequency or FREQUENCY.Default
-    if q.repeatable and frequency == FREQUENCY.Default then
-        add("repeatable", "questrepeatableturnin", L.FILTER_V_REPEATABLE)
-    elseif frequency == FREQUENCY.Daily or frequency == FREQUENCY.ResetByScheduler then
-        add("daily", "questlog-questtypeicon-daily", frequency == FREQUENCY.ResetByScheduler and L.FILTER_V_SCHEDULED or L.FILTER_V_DAILY)
-    elseif frequency == FREQUENCY.Weekly then
-        add("weekly", "questlog-questtypeicon-weekly", L.FILTER_V_WEEKLY)
-    end
-    if tagID == ns.Filter.TAG.legendary then
-        add("legendary", "questlog-questtypeicon-legendary", L.FILTER_V_LEGENDARY)
-    end
-    -- In Suivi a class quest's place no longer says so.
-    if inGroup and (q.headerKind == "ownclass" or q.headerKind == "class") then
-        add("class", "questlog-questtypeicon-class", ns.G("CLASS", "Classe"))
-    end
-    return out
+    return m.changed
 end
 
 -- Inline in the title, held to its last word by no-break spaces, so a marker never wraps onto a line alone. As the
--- option says: icons, a group size following its icon as a number; text in brackets, as the bench's; or none.
-local function markerText(markers)
-    local style = ns.db.options.markerStyle
-    local parts = {}
-    if style == "none" then
-        return ""
+-- option says: icons, a group size following its icon as a number; text in brackets, as the bench's; or none. The
+-- row keeps the text it made, written again only when its markers, the style or the size change.
+local function markerText(row, changed)
+    local m = row.marks
+    local style, size = ns.db.options.markerStyle, layout.markerSize
+    if not changed and m.text and m.style == style and m.size == size then
+        return m.text
     end
-    for i = 1, math.min(#markers, SHOWN_MARKERS) do
-        local m = markers[i]
-        if style == "text" then
-            parts[i] = string.format("\194\160|cffb0b0b0(%s)|r", m.number or m.short or m.label)
-        else
-            parts[i] = string.format("\194\160|A:%s:%d:%d|a", m.atlas, layout.markerSize, layout.markerSize) .. (m.number or "")
+    local text = ""
+    if style ~= "none" then
+        local parts = {}
+        for i = 1, math.min(m.n, SHOWN_MARKERS) do
+            if style == "text" then
+                parts[i] = string.format("\194\160|cffb0b0b0(%s)|r", m.number[i] or m.short[i] or m.label[i])
+            else
+                parts[i] = string.format("\194\160|A:%s:%d:%d|a", m.atlas[i], size, size) .. (m.number[i] or "")
+            end
         end
+        text = table.concat(parts)
     end
-    return table.concat(parts)
+    m.text, m.style, m.size = text, style, size
+    return text
 end
 
 -- The bare title, as other addons marked it in the hidden copy.
@@ -833,20 +927,27 @@ function Rows.DrawRow(row, line, ctx, superTracked)
         row.levelSize = ctx.levelSize
     end
     local elite = C_QuestLog.IsEliteQuest and C_QuestLog.IsEliteQuest(q.id)
-    row.Level:SetText((q.difficultyLevel or q.level or 0) .. (elite and "+" or ""))
-    paint(row.Level, levelColour(q))
+    local level = q.difficultyLevel or q.level or 0
+    row.Level:SetText(elite and kept(elites, level, eliteText) or kept(levels, level, levelText))
+    row.Level:SetTextColor(levelColour(q))
 
     row.Title:SetWidth(textWidth)
-    row.markers = leaving and {} or markersOf(q, line.group ~= nil)
+    local marksChanged = markersOf(row, not leaving and q, line.group ~= nil)
     row.area = not leaving and ns.Area.Is(q.id) ~= nil
-    local areaMark = row.area and string.format(Shared.AREA_ARROW, ctx.size, ctx.size) .. " " or ""
-    row.Title:SetText(areaMark .. partyPrefix(q) .. titleOf(row, q, textWidth) .. markerText(row.markers))
+    local areaMark = row.area and kept(arrows, ctx.size, arrowText) or ""
+    -- (kept by the row: the same title written again is the one it has)
+    row.titleText = areaMark .. partyPrefix(q) .. titleOf(row, q, textWidth) .. markerText(row, marksChanged)
+    row.Title:SetText(row.titleText)
     row.HeadGlow:SetWidth(ctx.rowWidth)
     local height = row.Title:GetStringHeight()
     row.TitleHolder:SetSize(textWidth, height)
     drawPOI(row, q, ctx, superTracked)
 
-    local objectives = leaving and (q.leaving.lines or {}) or objectivesOf(q, superTracked)
+    local objectives = leaving and (q.leaving.lines or NO_LINES)
+    if not objectives then
+        objectives = drawnLines[q.id]
+        objectives = objectivesOf(q, superTracked, objectives ~= NO_LINES and objectives or {})
+    end
     drawnLines[q.id] = objectives
     local watched = ns.Tracking.World:IsWatched(q.id)
     local fade = not leaving and ns.Motion.StartFade(q.id)
@@ -866,7 +967,7 @@ function Rows.DrawRow(row, line, ctx, superTracked)
             bar:ClearAllPoints()
             bar:SetPoint("TOPLEFT", row, "TOPLEFT", dashWidth + 3, -(height + 5))
             bar:SetValue(percent)
-            bar.Label:SetText(string.format("%d%%", percent))
+            bar.Label:SetText(kept(percents, math.floor(percent), percentText))
             bar:Show()
             barShown = true
             height = height + 25
@@ -944,7 +1045,7 @@ function Rows.DrawEntry(row, line, ctx)
             height = height + LINE_GAP + t:GetHeight()
         end
     end
-    for i = timers + 1, #(row.timers or {}) do
+    for i = timers + 1, #(row.timers or NO_LINES) do
         row.timers[i]:Hide()
     end
     hideLinesFrom(row, #e.lines + 1)
@@ -964,6 +1065,8 @@ function Rows.DrawEntry(row, line, ctx)
 end
 
 -- What every row of a layout shares: the text size, map buttons, and the columns left of the title.
+-- (one table, written again at each layout)
+local context = {}
 function Rows.Context()
     local size = ns.Fonts.Size()
     -- The level sits in a column left of the title, so a wrapped title keeps its left edge. Map buttons, when the
@@ -971,17 +1074,17 @@ function Rows.Context()
     local badge = math.ceil(size * 1.75)
     local poi = GetCVarBool and GetCVarBool("questPOI") and true or false
     local indent = math.max(layout.questIndent, badge + (poi and 26 or 5))
-    return {
-        size = size,
-        poi = poi,
-        gutter = badge + (poi and POI_ROOM or 0),
-        indent = indent,
-        rowWidth = layout.width - indent,
-        badgeWidth = badge,
-        badgeHeight = math.floor(size * 1.3 + 0.5),
-        badgeY = -math.floor(size * 0.51 + 0.5),
-        levelSize = math.floor(size * 0.75 + 0.5),
-    }
+    local c = context
+    c.size = size
+    c.poi = poi
+    c.gutter = badge + (poi and POI_ROOM or 0)
+    c.indent = indent
+    c.rowWidth = layout.width - indent
+    c.badgeWidth = badge
+    c.badgeHeight = math.floor(size * 1.3 + 0.5)
+    c.badgeY = -math.floor(size * 0.51 + 0.5)
+    c.levelSize = math.floor(size * 0.75 + 0.5)
+    return c
 end
 
 -- Picking ----------------------------------------------------------------------------------------------------
@@ -1014,9 +1117,10 @@ function Rows.Picked()
 end
 
 -- After each layout: only rows drawn stay picked, so a closed group, a search or a quest leaving lets them go.
+local keptDrawn = {}
 function Rows.KeepPicked(rows)
     wipe(pickOrder)
-    local drawn = {}
+    local drawn = wipe(keptDrawn)
     for _, r in ipairs(rows) do
         local q = r.frame.line and r.frame.line.quest
         if q and not q.leaving then

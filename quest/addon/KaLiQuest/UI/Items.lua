@@ -240,8 +240,9 @@ local function notePlace()
     watcher:SetShown(next(byQuest) ~= nil)
 end
 
--- The quest's item, if its row shows one, as Blizzard's: QuestShowsItemByIndex, else an item not done with.
-function Items.Of(q)
+-- The quest's item, if its row shows one, as Blizzard's: QuestShowsItemByIndex, else an item not done with. In into
+-- when given (each row's own, written again at each layout), else a table of its own.
+function Items.Of(q, into)
     if not q.logIndex or not GetQuestLogSpecialItemInfo then
         return nil
     end
@@ -258,13 +259,16 @@ function Items.Of(q)
     if not shows then
         return nil
     end
-    return { id = q.id, link = link, icon = icon, charges = charges, logIndex = q.logIndex }
+    local item = into or {}
+    item.id, item.link, item.icon, item.charges, item.logIndex = q.id, link, icon, charges, q.logIndex
+    return item
 end
 
 -- During a row's layout: its slot at the right edge, offset right from the row's right. True if it has an item.
 -- The slot stays shown, clear: a region the game never showed has no position for the button to take.
 function Items.Slot(row, q, right)
-    local item = Items.Of(q)
+    row.itemInfo = row.itemInfo or {}
+    local item = Items.Of(q, row.itemInfo)
     row.item = item
     local slot = row.ItemSlot
     if not item then
@@ -279,11 +283,14 @@ function Items.Slot(row, q, right)
     return true
 end
 
--- Rows whose slot is wholly inside the list's visible part, by quest, and whether a slot had no position yet.
+-- Rows whose slot is wholly inside the list's visible part, by quest, and whether a slot had no position yet: in one
+-- table, kept from one look to the next, each quest's entry kept (the profile of 2026-11-27: a table for them and one
+-- for each, after each layout and each scroll).
+local wanting, entries = {}, {}
 local function wantedSlots()
     local s = Shared
     local frames = s.frames
-    local wanted, unplaced = {}, false
+    local wanted, unplaced = wipe(wanting), false
     if not (frames and ns.Tracker.IsActive() and frames.root:IsVisible()) or s.EditMode() then
         return wanted, unplaced
     end
@@ -299,8 +306,16 @@ local function wantedSlots()
             if not (left and top and bottom) then
                 unplaced = true
             elseif top <= viewTop + 1 and bottom >= viewBottom - 1 then
-                wanted[row.item.id] = { row = row, item = row.item, left = left, top = top, scale = slot:GetEffectiveScale() }
+                local w = entries[row.item.id] or {}
+                entries[row.item.id] = w
+                w.row, w.item, w.left, w.top, w.scale, w.covered = row, row.item, left, top, slot:GetEffectiveScale(), nil
+                wanted[row.item.id] = w
             end
+        end
+    end
+    for id in pairs(entries) do
+        if not wanted[id] then
+            entries[id] = nil
         end
     end
     return wanted, unplaced
@@ -324,6 +339,10 @@ end
 -- Out of combat, buttons follow their slots, appear and go. In combat they stay, and only their alpha and the
 -- rows' grey icons follow.
 local retried = false
+local function retry()
+    ns.SafeCall(Items.Sync)
+    retried = false
+end
 function Items.Sync()
     if not built then
         return
@@ -333,10 +352,7 @@ function Items.Sync()
     -- so a slot that never gets one doesn't retry each frame. The flag clears even if that try fails.
     if unplaced and not retried then
         retried = true
-        ns.Later("items", function()
-            ns.SafeCall(Items.Sync)
-            retried = false
-        end)
+        ns.Later("items", retry)
     end
     local alpha = trackerAlpha()
     if not InCombatLockdown() then

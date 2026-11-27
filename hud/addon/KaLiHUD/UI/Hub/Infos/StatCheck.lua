@@ -227,6 +227,7 @@ function StatCheck.SaveAll()
     end
     -- (its number: the last /kh stats' cards stay whole, prune)
     kept.asks = (tonumber(kept.asks) or 0) + 1
+    ns.Stats.ReadAnew()
     local state = ns.Stats.ReadState()
     local cards, gaps = 0, 0
     for _, s in ipairs(ns.Stats.LIST) do

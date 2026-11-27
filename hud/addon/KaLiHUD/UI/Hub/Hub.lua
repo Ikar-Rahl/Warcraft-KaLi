@@ -365,6 +365,32 @@ function Hub.InFolder(id, exclude)
     return list
 end
 
+-- Ours whose home is the folder of `role` (obj.home), available, in the list's order (inOrder's: their saved order or
+-- their own, then their name): Hub.Entries' without building it. UI/Hub/Seeds.lua's sync asks it after each folder it
+-- makes: the list had been built again each time, seventeen times at a first login (Ikar 2026-11-27, "Seems
+-- suspicious no ?"). A new list of names.
+local homedOrder = {}
+local function byHomedOrder(a, b)
+    if homedOrder[a] ~= homedOrder[b] then
+        return homedOrder[a] < homedOrder[b]
+    end
+    return a < b
+end
+function Hub.Homed(role)
+    local list = {}
+    wipe(homedOrder)
+    for _, name in ipairs(ownList) do
+        local d = own[name]
+        if available(d) and type(d.obj) == "table" and d.obj.home == role then
+            local s = ns.db.items[name]
+            list[#list + 1] = name
+            homedOrder[name] = s and s.order or d.order
+        end
+    end
+    table.sort(list, byHomedOrder)
+    return list
+end
+
 -- Everything that shows the elements drawn again, once, on the next frame.
 function Hub.Redraw()
     ns.InfoBar.Request()
@@ -426,9 +452,16 @@ end
 -- Writes where `name` stands, patch = { side, folder, order, angle, show, pos, last, slot } over what's saved; not
 -- drawn. slot: its place in a pocket, 0 for none (the first free).
 local function write(name, patch)
-    local cur = Hub.Entry(name)
     local saved = ns.db.items[name] or {}
-    saved.side = patch.side or saved.side or (cur and cur.side) or "right"
+    -- (its entry, read before anything of it is written, only where neither the patch nor its saved place says all:
+    -- its side, its folder, its order. A place written whole asks nothing of the list, built anew for nothing after
+    -- each change: the locked folders' seeding at a first login, Seeds.lua's place; Ikar 2026-11-27.)
+    local side, cur = patch.side or saved.side, nil
+    if not side or not (patch.order or saved.order) or side == "folder" and not (patch.folder or saved.folder)
+        or side == "hidden" and patch.last == "folder" and not saved.folder then
+        cur = Hub.Entry(name)
+    end
+    saved.side = side or (cur and cur.side) or "right"
     if patch.slot then
         saved.slot = patch.slot > 0 and patch.slot or nil
     end

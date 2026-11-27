@@ -279,6 +279,36 @@
    "part": "tests"
   }
  },
+ "layout: a line reused by its place, a menu's line becoming another's": {
+  "quest": {
+   "at": "a group's menu renames its own group after a redraw moved the groups:",
+   "part": "smoke"
+  }
+ },
+ "log: a quest that left the log kept, read no more": {
+  "quest": {
+   "at": "a quest back in the log read again, as the game gives it now:",
+   "part": "smoke"
+  }
+ },
+ "log: a quest whose data the game loaded not read again": {
+  "quest": {
+   "at": "a quest's data read again once the game says it loaded:",
+   "part": "smoke"
+  }
+ },
+ "objectives: a count's change in the text not seen": {
+  "quest": {
+   "at": "on a continent's map, as before the game knows the zone, progress glows but learns no place",
+   "part": "smoke"
+  }
+ },
+ "objectives: a progress bar's share not compared": {
+  "quest": {
+   "at": "a progress bar's share moving glows its row, the bar at 35 %:",
+   "part": "smoke"
+  }
+ },
  "options page: a box ticked tells no one": {
   "quest": {
    "at": "switching the tracker off there gives Blizzard's back",
@@ -362,6 +392,12 @@
  "scale: the timer keeps the host's own scale": {
   "quest": {
    "at": "and the \"Temps\" panel keeps the rows' size",
+   "part": "smoke"
+  }
+ },
+ "tracked: tracking changed, what's tracked not read again": {
+  "quest": {
+   "at": "a recipe waits until its items' names load, asking for them:",
    "part": "smoke"
   }
  },

@@ -447,8 +447,17 @@ F.factions = {
 C_Reputation.GetNumFactions = function()
     return #F.factions
 end
+-- (a new table at each call, the game's: what the addon keeps of one is its own)
 C_Reputation.GetFactionDataByIndex = function(index)
-    return F.factions[index]
+    local f = F.factions[index]
+    if type(f) ~= "table" then
+        return f
+    end
+    local copy = {}
+    for k, v in pairs(f) do
+        copy[k] = v
+    end
+    return copy
 end
 -- The watched faction: the one of that id, none for 0; GetWatchedFactionData follows.
 F.watched = {}
@@ -542,6 +551,10 @@ end
 -- Each slot's item link as the game writes one: its item string, "item:<id>:<enchantment>:..." (F.itemIDs and
 -- F.enchants by slot; 1000 and the slot, and none, by default), and its name, "[Objet <slot>]".
 F.itemIDs, F.enchants = {}, {}
+-- (and its id alone, the same item's: a number, no string)
+function GetInventoryItemID(_, slot)
+    return F.itemIDs[slot] or 1000 + slot
+end
 function GetInventoryItemLink(_, slot)
     return "|cffffffff|Hitem:" .. (F.itemIDs[slot] or 1000 + slot) .. ":" .. (F.enchants[slot] or "")
         .. "::::::::60:::::|h[Objet " .. slot .. "]|h|r"
@@ -1396,61 +1409,79 @@ end
 
 -- Menus as Blizzard_Menu builds them, recording what was built so tests can find an entry and choose it: an entry
 -- greyed (SetEnabled, a value or a function the menu polls) and its tooltip (SetTooltip) kept.
-local function menuDescription()
-    local d = { items = {} }
-    local function add(kind, text, a, b)
-        local item = menuDescription()
-        item.kind, item.text, item.choose, item.isSelected = kind, text, a, b
-        d.items[#d.items + 1] = item
-        return item
-    end
-    function d:SetTag(tag, data)
-        self.tag, self.data = tag, data
-    end
-    function d:CreateTitle(text)
-        return add("title", text)
-    end
-    function d:CreateButton(text, fn)
-        return add("button", text, fn)
-    end
-    function d:CreateRadio(text, isSelected, onSelect, data)
-        local item = add("radio", text, onSelect, isSelected)
-        item.data = data
-        return item
-    end
-    function d:CreateCheckbox(text, isSelected, onSelect)
-        return add("checkbox", text, onSelect, isSelected)
-    end
-    function d:CreateDivider()
-        return add("divider")
-    end
-    -- a frame of the addon's own (a slider): its initializers and resetters kept, F.MenuFrame runs them
-    function d:CreateTemplate(template)
-        local item = add("template", nil)
-        item.template, item.initializers, item.resetters = template, {}, {}
-        return item
-    end
-    function d:AddInitializer(fn)
-        self.initializers = self.initializers or {}
-        self.initializers[#self.initializers + 1] = fn
-    end
-    function d:AddResetter(fn)
-        self.resetters = self.resetters or {}
-        self.resetters[#self.resetters + 1] = fn
-    end
-    function d:SetEnabled(enabled)
-        self.enabled = enabled
-    end
-    function d:IsEnabled()
-        if type(self.enabled) == "function" then
-            return self.enabled(self) and true or false
+-- An entry's functions take its data first, as the game's menu calls them (Blizzard_Menu's Menu.lua:
+-- isSelected(GetData()), responder(GetData(), menuInputData, menu)): what a test calls, choose() and isSelected(),
+-- with it. Its methods shared, as the game's mixins are (MenuElementDescriptionMixin), none made for an entry: what
+-- the addon's menu makes is its own (the lean scenario's budget).
+local MenuMethods = {}
+local MenuMeta = {
+    __index = function(item, key)
+        if key == "choose" then
+            local fn = rawget(item, "onSelect")
+            return fn and function(...)
+                return fn(item.data, ...)
+            end
+        elseif key == "isSelected" then
+            local fn = rawget(item, "selected")
+            return fn and function()
+                return fn(item.data)
+            end
         end
-        return self.enabled ~= false
+        return MenuMethods[key]
+    end,
+}
+local function menuDescription()
+    return setmetatable({ items = {} }, MenuMeta)
+end
+function MenuMethods:Add(kind, text, a, b, data)
+    local item = menuDescription()
+    item.kind, item.text, item.data, item.onSelect, item.selected = kind, text, data, a, b
+    self.items[#self.items + 1] = item
+    return item
+end
+function MenuMethods:SetTag(tag, data)
+    self.tag, self.data = tag, data
+end
+function MenuMethods:CreateTitle(text)
+    return self:Add("title", text)
+end
+function MenuMethods:CreateButton(text, fn, data)
+    return self:Add("button", text, fn, nil, data)
+end
+function MenuMethods:CreateRadio(text, isSelected, onSelect, data)
+    return self:Add("radio", text, onSelect, isSelected, data)
+end
+function MenuMethods:CreateCheckbox(text, isSelected, onSelect, data)
+    return self:Add("checkbox", text, onSelect, isSelected, data)
+end
+function MenuMethods:CreateDivider()
+    return self:Add("divider")
+end
+-- a frame of the addon's own (a slider): its initializers and resetters kept, F.MenuFrame runs them
+function MenuMethods:CreateTemplate(template)
+    local item = self:Add("template", nil)
+    item.template, item.initializers, item.resetters = template, {}, {}
+    return item
+end
+function MenuMethods:AddInitializer(fn)
+    self.initializers = self.initializers or {}
+    self.initializers[#self.initializers + 1] = fn
+end
+function MenuMethods:AddResetter(fn)
+    self.resetters = self.resetters or {}
+    self.resetters[#self.resetters + 1] = fn
+end
+function MenuMethods:SetEnabled(enabled)
+    self.enabled = enabled
+end
+function MenuMethods:IsEnabled()
+    if type(self.enabled) == "function" then
+        return self.enabled(self) and true or false
     end
-    function d:SetTooltip(fn)
-        self.tooltip = fn
-    end
-    return d
+    return self.enabled ~= false
+end
+function MenuMethods:SetTooltip(fn)
+    self.tooltip = fn
 end
 F.MenuDescription = menuDescription
 MenuUtil.CreateContextMenu = function(owner, generator)
@@ -1719,8 +1750,10 @@ end
 -- the PvP gear rules off, no attack power taken from spell power.
 Enum.Damageclass = Enum.Damageclass or { Physical = 0, Holy = 1, Fire = 2, Nature = 3, Frost = 4, Shadow = 5, Arcane = 6 }
 F.resistances = { [2] = { 10, 10, 25, 15 } }
+-- (none: the same four zeros, nothing made at each call, the game's C making nothing of Lua's)
+local NO_RESISTANCE = { 0, 0, 0, 0 }
 function UnitResistance(_, class)
-    local r = F.resistances[class] or { 0, 0, 0, 0 }
+    local r = F.resistances[class] or NO_RESISTANCE
     return stat(r[1], r[2], r[3], r[4])
 end
 F.swimming = false
@@ -1741,11 +1774,13 @@ function GetOverrideAPBySpellPower()
 end
 -- What the sheet's own tooltips work their figures out with (PaperDollFrame.lua, PaperDollFrameStats.lua), and a few
 -- of their texts as the French client has them: effects with their figures, what a value is, notes in grey.
+-- (the health's regeneration as the game gives it, PlayerScriptDocumentation's: out of a fight and in one, never nil;
+-- the fake's own none, 0 both)
 function GetHealthRegenFromSpirit()
-    return stat(0)
+    return stat(0, 0)
 end
 function GetHealthRegen()
-    return stat(0)
+    return stat(0, 0)
 end
 function GetShieldBlock()
     return stat(0)
@@ -1899,12 +1934,43 @@ function GetInventoryItemTexture(_, slot)
     return slot == 0 and F.ammo and F.ammo.texture or nil
 end
 F.junk = { { bag = 0, slot = 1, itemID = 3300, count = 3, price = 25 }, { bag = 1, slot = 2, itemID = 3301, count = 1, price = 120 } }
-C_Container.GetContainerItemInfo = function(bag, slot)
+-- Other items in the bags, no junk: F.bagItems { bag, slot, itemID, count, quality } (none at first).
+F.bagItems = {}
+local function bagItemAt(bag, slot)
     for _, j in ipairs(F.junk) do
         if j.bag == bag and j.slot == slot then
-            return { itemID = j.itemID, stackCount = j.count, quality = 0, hasNoValue = false }
+            return j, 0
         end
     end
+    for _, b in ipairs(F.bagItems) do
+        if b.bag == bag and b.slot == slot then
+            return b, b.quality or 1
+        end
+    end
+end
+C_Container.GetContainerItemInfo = function(bag, slot)
+    local i, quality = bagItemAt(bag, slot)
+    return i and { itemID = i.itemID, stackCount = i.count, quality = quality, hasNoValue = false } or nil
+end
+-- A slot's item by its id alone, no table (ContainerDocumentation's GetContainerItemID); an item's quality by its id
+-- (ItemDocumentation's GetItemQualityByID): the junk's poor, the others' their own, F.items' theirs.
+C_Container.GetContainerItemID = function(bag, slot)
+    local i = bagItemAt(bag, slot)
+    return i and i.itemID
+end
+C_Item.GetItemQualityByID = function(id)
+    for _, j in ipairs(F.junk) do
+        if j.itemID == id then
+            return 0
+        end
+    end
+    for _, b in ipairs(F.bagItems) do
+        if b.itemID == id then
+            return b.quality or 1
+        end
+    end
+    local i = F.items[id]
+    return i and i.quality
 end
 C_Item.GetItemIconByID = function()
     return 134400
@@ -2061,11 +2127,32 @@ function GetInventoryItemQuality(_, slot)
     return F.itemQuality[slot]
 end
 -- The auras on the player by filter, each an AuraData as the game gives it (its name, its spell, its points); none at
--- first.
+-- first. A new table at each call, its points too, as the game's: what the addon keeps of one is its own, not the
+-- fake's, which a check changes under it.
 F.auras = { HELPFUL = {}, HARMFUL = {} }
 C_UnitAuras = C_UnitAuras or {}
+local function auraCopy(aura)
+    if type(aura) ~= "table" then
+        return aura
+    end
+    local copy = {}
+    for k, v in pairs(aura) do
+        copy[k] = type(v) == "table" and { unpack(v) } or v
+    end
+    return copy
+end
 C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
-    return (F.auras[filter or "HELPFUL"] or {})[i]
+    return auraCopy((F.auras[filter or "HELPFUL"] or {})[i])
+end
+-- One by its instance, a buff's or a debuff's (what UNIT_AURA's updateInfo names, updatedAuraInstanceIDs).
+C_UnitAuras.GetAuraDataByAuraInstanceID = function(_, id)
+    for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
+        for _, aura in ipairs(F.auras[filter] or {}) do
+            if aura.auraInstanceID == id then
+                return auraCopy(aura)
+            end
+        end
+    end
 end
 -- The ratings the character has, by the sheet's kind: none at first. The sheet's kinds of them (PaperDollFrame.lua's).
 F.ratings = {}
@@ -2169,6 +2256,10 @@ function F.Replay(state)
         end
     end
     field(F, "items", kinds)
+    set("GetInventoryItemID", function(_, slot)
+        local i = items[slot]
+        return i and tonumber(tostring(i.item):match("item:(%-?%d+)")) or nil
+    end)
     set("GetInventoryItemLink", function(_, slot)
         local i = items[slot]
         return i and ("|cffffffff|H" .. tostring(i.item) .. "|h[" .. tostring(i.name or ("Objet " .. slot)) .. "]|h|r")
@@ -2290,8 +2381,17 @@ C_FriendList = C_FriendList or {}
 C_FriendList.GetNumFriends = function()
     return #F.friends
 end
+-- (a new table at each call, the game's)
 C_FriendList.GetFriendInfoByIndex = function(i)
-    return F.friends[i]
+    local f = F.friends[i]
+    if type(f) ~= "table" then
+        return f
+    end
+    local copy = {}
+    for k, v in pairs(f) do
+        copy[k] = v
+    end
+    return copy
 end
 function BNGetNumFriends()
     return 5, F.bnetOnline

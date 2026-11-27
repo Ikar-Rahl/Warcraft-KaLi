@@ -195,11 +195,42 @@ local function attempt(fn, ...)
     return false
 end
 
+-- Whether the saved data differs from `before` (a snapshot), the volatile fields aside: told at the first difference,
+-- nothing made to say it (what diff makes, for an undo, is no answer to "did it change").
+local function differs(before)
+    for _, t in ipairs(TABLES) do
+        local was, now, skip = before[t], ns.db[t], VOLATILE[t]
+        for key, a in pairs(was) do
+            local b = now[key]
+            if type(a) == "table" and type(b) == "table" then
+                for f, x in pairs(a) do
+                    if not same(x, b[f]) then
+                        return true
+                    end
+                end
+                for f in pairs(b) do
+                    if a[f] == nil and not (skip and skip[f]) then
+                        return true
+                    end
+                end
+            elseif not same(a, b) then
+                return true
+            end
+        end
+        for key in pairs(now) do
+            if was[key] == nil then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 -- For what isn't an action of the player's, and is no step to undo: true and its first result once done, false with
--- all put back.
+-- all put back; third, whether it changed the saved data (Seeds.Sync: the hub drawn again only then).
 function History.Attempt(fn, ...)
-    local ok, a = attempt(fn, ...)
-    return ok, a
+    local ok, a, _, before = attempt(fn, ...)
+    return ok, a, ok and differs(before) or false
 end
 
 -- `fn(...)` done as one action of the player's, `kind` saying what it is (L.ACT_<kind>) and `name` which element (its

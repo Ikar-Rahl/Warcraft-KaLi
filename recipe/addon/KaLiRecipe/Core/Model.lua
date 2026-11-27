@@ -27,44 +27,91 @@ function M:Invalidate()
     self.cache = {}
 end
 
-local function cached(self, key, make)
-    local v = self.cache[key]
-    if v == nil then
-        v = make()
-        self.cache[key] = v
+-- An item's name that loads: only what holds names, or an order by them, is worked out again (the tooltips' lines,
+-- « Utilisé dans », « Fabriqué par », the map's spots); the recipes' info, lists and counts stand on none. Each name
+-- the game sent had let the whole cache go, and the notebook, open, worked every recipe out again for each (the
+-- profile of 2026-11-27: 30 names loading, one a frame, 21 MB).
+local NAMED = { "tips", "usedIn", "madeBy", "mapSpots" }
+function M:NamesChanged()
+    for _, kind in ipairs(NAMED) do
+        self.cache[kind] = nil
     end
-    return v
 end
 
--- The data's reverse links, made once: which items teach a spell, which recipes make or use an item.
+-- What the model worked out, kept until it's invalidated: by kind, then by what it was asked about (no key made at
+-- each asking, and no function: the profile of 2026-11-27, a tooltip set again every 0.2 s while hovered made a function
+-- and a list for each recipe a material goes into, 56 KB a time for one of 310). nil: not worked out yet.
+local function store(self, kind)
+    local t = self.cache[kind]
+    if not t then
+        t = {}
+        self.cache[kind] = t
+    end
+    return t
+end
+
+-- An entry of the index: its one value alone, or a list of its values once it has several. Most items teach one
+-- recipe and are made by one: a list for each had been most of what the index weighs (some 400 KB of 860, every recipe
+-- of the data's indexed at login and kept, the profile of 2026-11-27).
+local function addTo(t, key, value)
+    local v = t[key]
+    if v == nil then
+        t[key] = value
+    elseif type(v) == "table" then
+        v[#v + 1] = value
+    else
+        t[key] = { v, value }
+    end
+end
+
+-- The data's reverse links, made once: which items teach a spell, which recipes make or use an item; and the lists
+-- of the entries holding one value, made the first time one is asked for and kept (listOf, below).
 local function index(self)
     if self.index then
         return self.index
     end
     local teach, product, reagent = {}, {}, {}
     for item, spell in pairs(self.data.items) do
-        local list = teach[spell]
-        if not list then
-            list = {}
-            teach[spell] = list
-        end
-        list[#list + 1] = item
+        addTo(teach, spell, item)
     end
     for _, list in pairs(teach) do
-        table.sort(list)
+        if type(list) == "table" then
+            table.sort(list)
+        end
     end
     for spell, row in pairs(self.data.recipes) do
         if row[6] and row[6] ~= 0 then
-            product[row[6]] = product[row[6]] or {}
-            table.insert(product[row[6]], spell)
+            addTo(product, row[6], spell)
         end
         for i = 7, #row, 2 do
-            reagent[row[i]] = reagent[row[i]] or {}
-            table.insert(reagent[row[i]], spell)
+            addTo(reagent, row[i], spell)
         end
     end
-    self.index = { teach = teach, product = product, reagent = reagent }
+    self.index = { teach = teach, product = product, reagent = reagent, lists = { teach = {}, product = {}, reagent = {} } }
     return self.index
+end
+
+-- An entry of the index as a list, or nil when it has none: read, not changed.
+local function listOf(self, kind, key)
+    local idx = index(self)
+    local v = idx[kind][key]
+    if v == nil or type(v) == "table" then
+        return v
+    end
+    local lists = idx.lists[kind]
+    local list = lists[key]
+    if not list then
+        list = { v }
+        lists[key] = list
+    end
+    return list
+end
+
+-- Whether the data names an item: a recipe's own, what one makes, what one uses. Only such an item's name, as it
+-- loads, changes anything the notebook shows or keeps.
+function M:HasItem(item)
+    local idx = index(self)
+    return self.data.items[item] ~= nil or idx.product[item] ~= nil or idx.reagent[item] ~= nil
 end
 
 -- ---------- Recipes ----------
@@ -79,46 +126,73 @@ end
 
 -- The items that teach a recipe, lowest number first; empty for a trainer's.
 function M:ItemsForSpell(spell)
-    return index(self).teach[spell] or EMPTY
+    return listOf(self, "teach", spell) or EMPTY
+end
+
+-- The lowest of them, or nil: no list made for it.
+local function firstItem(self, spell)
+    local v = index(self).teach[spell]
+    if type(v) == "table" then
+        return v[1]
+    end
+    return v
 end
 
 -- { spell, skill, req, yellow, gray, cat, product, reagents = { { item, count } }, item }. The required rank a trainer
--- gave wins over the recipe item's, as the trainer's is the server's own; nil when neither is known.
+-- gave wins over the recipe item's, as the trainer's is the server's own; nil when neither is known. Kept past the
+-- notebook's changes (Invalidate), none of which changes it: it stands on the data, and on the rank and the category
+-- noted for the recipe, read again where either is another than it was made with. (Each change had let every one go,
+-- about 1 KB a recipe, and an open notebook made its profession's all again.)
 function M:Info(spell)
-    local all = self.cache.info
+    local all = self.infos
     if not all then
         all = {}
-        self.cache.info = all
+        self.infos = all
     end
     local info = all[spell]
-    if info then
+    local noted, filed = self.db.reqs[spell], self.db.cats[spell]
+    if info and info.noted == noted and info.filed == filed then
         return info
     end
     local row = self.data.recipes[spell]
     if not row then
         return nil
     end
-    info = { spell = spell, skill = row[1], yellow = row[3], gray = row[4], reagents = {} }
-    info.product = row[6] ~= 0 and row[6] or nil
-    for i = 7, #row, 2 do
-        info.reagents[#info.reagents + 1] = { row[i], row[i + 1] }
+    if not info then
+        info = { spell = spell, skill = row[1], yellow = row[3], gray = row[4], reagents = {} }
+        info.product = row[6] ~= 0 and row[6] or nil
+        for i = 7, #row, 2 do
+            info.reagents[#info.reagents + 1] = { row[i], row[i + 1] }
+        end
+        info.item = firstItem(self, spell)
+        all[spell] = info
     end
-    info.req = self.db.reqs[spell] or (row[2] > 0 and row[2] or nil)
-    info.cat = self.db.cats[spell] or (row[5] ~= 0 and row[5] or nil)
-    info.item = self:ItemsForSpell(spell)[1]
-    all[spell] = info
+    info.noted, info.filed = noted, filed
+    info.req = noted or (row[2] > 0 and row[2] or nil)
+    info.cat = filed or (row[5] ~= 0 and row[5] or nil)
     return info
 end
 
--- The recipe's name as the professions window gives it, or what it makes, or its number.
+-- The recipe's name as the professions window gives it, or what it makes, or its number. One the game gave is kept
+-- (a list sorted by name asks for each name at each comparison); its number alone isn't, so a name that loads later
+-- is read then.
 function M:Name(spell)
-    local name = self.game:SpellName(spell)
-    if name and name ~= "" then
+    local names = store(self, "names")
+    local name = names[spell]
+    if name then
         return name
     end
-    local info = self:Info(spell)
-    local item = info and (info.product or info.item)
-    return item and self.game:ItemName(item) or ("#" .. tostring(spell))
+    name = self.game:SpellName(spell)
+    if not (name and name ~= "") then
+        local info = self:Info(spell)
+        local item = info and (info.product or info.item)
+        name = item and self.game:ItemName(item)
+    end
+    if name and name ~= "" then
+        names[spell] = name
+        return name
+    end
+    return "#" .. tostring(spell)
 end
 
 -- ---------- Characters ----------
@@ -134,21 +208,24 @@ end
 
 -- Every character the addon has seen log in: the current one first, then by name.
 function M:CharKeys()
-    return cached(self, "chars", function()
-        local keys = {}
-        for key in pairs(self.db.chars) do
-            if key ~= self.me then
-                keys[#keys + 1] = key
-            end
-        end
-        table.sort(keys, function(a, b)
-            return ns.TextLess(self:CharName(a), self:CharName(b))
-        end)
-        if self.db.chars[self.me] then
-            table.insert(keys, 1, self.me)
-        end
+    local keys = self.cache.chars
+    if keys then
         return keys
+    end
+    keys = {}
+    for key in pairs(self.db.chars) do
+        if key ~= self.me then
+            keys[#keys + 1] = key
+        end
+    end
+    table.sort(keys, function(a, b)
+        return ns.TextLess(self:CharName(a), self:CharName(b))
     end)
+    if self.db.chars[self.me] then
+        table.insert(keys, 1, self.me)
+    end
+    self.cache.chars = keys
+    return keys
 end
 
 function M:Knows(key, spell)
@@ -188,14 +265,21 @@ function M:ProfsOf(key)
     return list
 end
 
--- The characters who know a recipe, the current one first.
+-- The characters who know a recipe, the current one first. The list is the model's, kept: read, not changed.
 function M:Knowers(spell)
-    local out = {}
+    local knowers = store(self, "knowers")
+    local out = knowers[spell]
+    if out then
+        return out
+    end
+    out = EMPTY
     for _, key in ipairs(self:CharKeys()) do
         if self:Knows(key, spell) then
+            out = out == EMPTY and {} or out
             out[#out + 1] = key
         end
     end
+    knowers[spell] = out
     return out
 end
 
@@ -208,9 +292,26 @@ function M:Holds(key, item)
 end
 
 -- Who holds a recipe's items, the current character apart: mine = { bags, bank, total } or nil, alts = { { key,
--- bags, bank, total } }. Nil when nobody does.
+-- bags, bank, total } }. Nil when nobody does. Kept, by the character asking: read, not changed.
+local NOBODY = false
 function M:Possession(spell, key)
     key = key or self.me
+    local held = store(self, "held")
+    local byKey = held[key]
+    if not byKey then
+        byKey = {}
+        held[key] = byKey
+    end
+    local p = byKey[spell]
+    if p == nil then
+        p = self:Holders(spell, key) or NOBODY
+        byKey[spell] = p
+    end
+    return p or nil
+end
+
+-- Possession's answer, worked out.
+function M:Holders(spell, key)
     local items = self:ItemsForSpell(spell)
     if #items == 0 then
         return nil
@@ -279,17 +380,18 @@ end
 -- many recipes were seen there. One known by its recipes alone was opened before visits were kept: by another, as far
 -- as can be told, until this character opens it.
 function M:Vendor(npc)
-    local counts = cached(self, "vendorRecipes", function()
-        local out = {}
+    local counts = self.cache.vendorRecipes
+    if not counts then
+        counts = {}
         for _, list in pairs(self.db.sightings) do
             for _, s in ipairs(list) do
                 if s.k == "vendor" and s.npc then
-                    out[s.npc] = (out[s.npc] or 0) + 1
+                    counts[s.npc] = (counts[s.npc] or 0) + 1
                 end
             end
         end
-        return out
-    end)
+        self.cache.vendorRecipes = counts
+    end
     local by = self.db.visits[npc]
     local other = by == nil and counts[npc] ~= nil
     for key in pairs(by or EMPTY) do
@@ -398,50 +500,61 @@ end
 
 -- Every recipe the notebook holds for a profession: seen somewhere, or known by one of the characters.
 function M:SpellsOf(skill)
-    return cached(self, "of" .. skill, function()
-        local set, list = {}, {}
-        local function add(spell)
-            local info = not set[spell] and self:Info(spell)
-            if info and info.skill == skill then
-                set[spell] = true
-                list[#list + 1] = spell
-            end
+    local of = store(self, "of")
+    if of[skill] then
+        return of[skill]
+    end
+    local set, list = {}, {}
+    local function add(spell)
+        local info = not set[spell] and self:Info(spell)
+        if info and info.skill == skill then
+            set[spell] = true
+            list[#list + 1] = spell
         end
-        for spell in pairs(self.db.sightings) do
-            if self:Seen(spell) then
-                add(spell)
-            end
+    end
+    for spell in pairs(self.db.sightings) do
+        if self:Seen(spell) then
+            add(spell)
         end
-        for _, c in pairs(self.db.chars) do
-            for spell in pairs(c.known) do
-                add(spell)
-            end
+    end
+    for _, c in pairs(self.db.chars) do
+        for spell in pairs(c.known) do
+            add(spell)
         end
-        table.sort(list)
-        return list
-    end)
+    end
+    table.sort(list)
+    of[skill] = list
+    return list
 end
 
 -- The notebook's three sections for a character: « À apprendre » (seen, not known, learnable now), « Vues » (seen,
 -- not known, rank too low or another profession) and « Appris » (known by any character).
 function M:Split(key, skill)
     key = key or self.me
-    return cached(self, "split" .. tostring(key) .. ":" .. skill, function()
-        local learn, seen, known = {}, {}, {}
-        for _, spell in ipairs(self:SpellsOf(skill)) do
-            if self:Seen(spell) and not self:Knows(key, spell) then
-                if self:State(spell, key) == "learnable" then
-                    learn[#learn + 1] = spell
-                else
-                    seen[#seen + 1] = spell
-                end
-            end
-            if #self:Knowers(spell) > 0 then
-                known[#known + 1] = spell
+    local split = store(self, "split")
+    local byKey = split[key]
+    if not byKey then
+        byKey = {}
+        split[key] = byKey
+    end
+    if byKey[skill] then
+        return byKey[skill]
+    end
+    local learn, seen, known = {}, {}, {}
+    for _, spell in ipairs(self:SpellsOf(skill)) do
+        if self:Seen(spell) and not self:Knows(key, spell) then
+            if self:State(spell, key) == "learnable" then
+                learn[#learn + 1] = spell
+            else
+                seen[#seen + 1] = spell
             end
         end
-        return { learn = learn, seen = seen, known = known }
-    end)
+        if #self:Knowers(spell) > 0 then
+            known[#known + 1] = spell
+        end
+    end
+    byKey[skill] = { learn = learn, seen = seen, known = known }
+    return byKey[skill]
 end
 
 -- « 7 à apprendre · 4 vues »: the two numbers, for a profession.
@@ -490,26 +603,28 @@ end
 
 -- Everything in the notebook, for its footer.
 function M:Total()
-    return cached(self, "total", function()
-        local set, n = {}, 0
-        local function add(spell)
-            if not set[spell] and self:IsRecipe(spell) then
-                set[spell] = true
-                n = n + 1
-            end
+    if self.cache.total then
+        return self.cache.total
+    end
+    local set, n = {}, 0
+    local function add(spell)
+        if not set[spell] and self:IsRecipe(spell) then
+            set[spell] = true
+            n = n + 1
         end
-        for spell in pairs(self.db.sightings) do
-            if self:Seen(spell) then
-                add(spell)
-            end
+    end
+    for spell in pairs(self.db.sightings) do
+        if self:Seen(spell) then
+            add(spell)
         end
-        for _, c in pairs(self.db.chars) do
-            for spell in pairs(c.known) do
-                add(spell)
-            end
+    end
+    for _, c in pairs(self.db.chars) do
+        for spell in pairs(c.known) do
+            add(spell)
         end
-        return n
-    end)
+    end
+    self.cache.total = n
+    return n
 end
 
 -- ---------- Categories ----------
@@ -532,6 +647,31 @@ local function categoryRank(self, cat)
     return parent and parent[2] or 0, c[2]
 end
 
+-- (the comparisons, made once: the groups in the game's order, then by name; a group's recipes by required rank, then
+-- name, the names the model keeps, M:Name. A list of names and two functions for each group, at each drawing of the
+-- notebook, had been made before.)
+local function byPlace(a, b)
+    if a.p ~= b.p then
+        return a.p < b.p
+    elseif a.o ~= b.o then
+        return a.o < b.o
+    end
+    return ns.TextLess(a.name, b.name)
+end
+local grouping
+local function byRankThenName(a, b)
+    local m = grouping
+    local ra, rb = m:Info(a).req or 0, m:Info(b).req or 0
+    if ra ~= rb then
+        return ra < rb
+    end
+    local na, nb = m:Name(a), m:Name(b)
+    if na ~= nb then
+        return ns.TextLess(na, nb)
+    end
+    return a < b
+end
+
 -- Recipes grouped by category in the game's order, each group's recipes by required rank, then name:
 -- { { id, name, spells } }.
 function M:ByCategory(spells)
@@ -541,37 +681,19 @@ function M:ByCategory(spells)
         local cat = info and info.cat and self.data.categories[info.cat] and info.cat or false
         local g = groups[cat]
         if not g then
-            g = { id = cat or nil, name = self:CategoryName(cat or nil), spells = {} }
-            g.p, g.o = categoryRank(self, cat or nil)
+            local p, o = categoryRank(self, cat or nil)
+            g = { id = cat or nil, name = self:CategoryName(cat or nil), spells = {}, p = p, o = o }
             groups[cat] = g
             order[#order + 1] = g
         end
         g.spells[#g.spells + 1] = spell
     end
-    table.sort(order, function(a, b)
-        if a.p ~= b.p then
-            return a.p < b.p
-        elseif a.o ~= b.o then
-            return a.o < b.o
-        end
-        return ns.TextLess(a.name, b.name)
-    end)
+    table.sort(order, byPlace)
+    grouping = self
     for _, g in ipairs(order) do
-        local names = {}
-        for _, spell in ipairs(g.spells) do
-            names[spell] = self:Name(spell)
-        end
-        table.sort(g.spells, function(a, b)
-            local ra, rb = self:Info(a).req or 0, self:Info(b).req or 0
-            if ra ~= rb then
-                return ra < rb
-            end
-            if names[a] ~= names[b] then
-                return ns.TextLess(names[a], names[b])
-            end
-            return a < b
-        end)
+        table.sort(g.spells, byRankThenName)
     end
+    grouping = nil
     return order
 end
 
@@ -587,48 +709,77 @@ end
 
 -- ---------- Materials ----------
 
+-- (one comparison for each model, made once: by name, the names kept, M:Name)
 local function byName(self)
-    return function(a, b)
-        local na, nb = self:Name(a.spell), self:Name(b.spell)
-        if na ~= nb then
-            return ns.TextLess(na, nb)
+    local sort = self.byName
+    if not sort then
+        sort = function(a, b)
+            local na, nb = self:Name(a.spell), self:Name(b.spell)
+            if na ~= nb then
+                return ns.TextLess(na, nb)
+            end
+            return a.spell < b.spell
         end
-        return a.spell < b.spell
+        self.byName = sort
     end
+    return sort
 end
 
--- « Utilisé dans » for a material: recipes a character knows, then recipes seen that none knows. Never another.
+-- « Utilisé dans » for a material: recipes a character knows, then recipes seen that none knows. Never another. Kept,
+-- by the item: read, not changed.
 function M:UsedIn(item)
-    local known, seen = {}, {}
-    for _, spell in ipairs(index(self).reagent[item] or EMPTY) do
+    local usedIn = store(self, "usedIn")
+    local both = usedIn[item]
+    if both then
+        return both[1], both[2]
+    end
+    local known, seen = EMPTY, EMPTY
+    for _, spell in ipairs(listOf(self, "reagent", item) or EMPTY) do
         local who = self:Knowers(spell)
         if #who > 0 then
+            known = known == EMPTY and {} or known
             known[#known + 1] = { spell = spell, who = who }
         elseif self:Seen(spell) then
+            seen = seen == EMPTY and {} or seen
             seen[#seen + 1] = { spell = spell }
         end
     end
-    table.sort(known, byName(self))
-    table.sort(seen, byName(self))
+    if #known > 1 then
+        table.sort(known, byName(self))
+    end
+    if #seen > 1 then
+        table.sort(seen, byName(self))
+    end
+    usedIn[item] = { known, seen }
     return known, seen
 end
 
 -- Every recipe in the data that makes an item, met or not: only to recognise a trainer's recipe by its item.
 function M:SpellsMaking(item)
-    return index(self).product[item]
+    return listOf(self, "product", item)
 end
 
--- « Fabriqué par » for an item: the recipes that make it that a character knows or that were seen.
+-- « Fabriqué par » for an item: the recipes that make it that a character knows or that were seen. Kept, by the item:
+-- read, not changed.
 function M:MadeBy(item)
-    local out = {}
-    for _, spell in ipairs(index(self).product[item] or EMPTY) do
+    local madeBy = store(self, "madeBy")
+    local out = madeBy[item]
+    if out then
+        return out
+    end
+    out = EMPTY
+    for _, spell in ipairs(listOf(self, "product", item) or EMPTY) do
         local who = self:Knowers(spell)
         local seen = self:Seen(spell)
         if #who > 0 or seen then
+            out = out == EMPTY and {} or out
             out[#out + 1] = { spell = spell, who = who, seen = seen }
         end
     end
-    table.sort(out, byName(self))
+    if #out > 1 then
+        table.sort(out, byName(self))
+    end
+    madeBy[item] = out
     return out
 end
 

@@ -85,6 +85,7 @@ expect(not Card.Pinned(), "the cards kept open aren't all shut by Unpin")
 -- each row's tooltip on a card kept open: the item worn, the buff's own, how the race's and the levels' are had
 F.itemStats[1], F.itemQuality[1] = { ITEM_MOD_STRENGTH_SHORT = 10 }, 2
 F.auras.HELPFUL[1] = { name = "Bénédiction des rois", spellId = 20217, points = { 10 }, auraInstanceID = 7 }
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 click("STRENGTH")
@@ -128,6 +129,7 @@ Card.Unpin()
 F.talents, F.spellNames[13712] = {}, nil
 F.Fire("TRAIT_CONFIG_UPDATED", 1)
 F.auras.HELPFUL[1], F.itemStats[1] = nil, nil
+F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 

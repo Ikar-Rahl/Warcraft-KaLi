@@ -4,7 +4,7 @@
 -- answer, not one of its own.
 -- State lives in FakeWoW so tests can set up a quest log, combat and CVars, and fire events.
 FakeWoW = { frames = {}, timers = {}, cvars = { autoQuestWatch = "1", showQuestDifficultyColor = "1", ActionButtonUseKeyDown = "1" },
-    combat = false, entries = {}, watched = {},
+    combat = false, entries = {}, watched = {}, watchIDs = {},
     completed = {}, repeatable = {}, menus = {}, npc = nil, questID = 0, uiErrors = {}, registry = {} }
 local F = FakeWoW
 
@@ -807,10 +807,14 @@ end
 GetTasksTable = function()
     return {}
 end
+-- (the item's link made once, as the game's, a text the same as one alive making nothing)
+F.itemLinks = {}
 function GetQuestLogSpecialItemInfo(index)
     local row = F.entries[index]
     if row and row.item then
-        return "item:" .. row.item, 134400, row.charges or 1, false
+        local link = F.itemLinks[row.item] or "item:" .. row.item
+        F.itemLinks[row.item] = link
+        return link, 134400, row.charges or 1, false
     end
 end
 function UseQuestLogSpecialItem(index)
@@ -1533,8 +1537,9 @@ Constants = {
 -- Recipes: F.recipes[true|false] lists tracked recipe IDs, F.schematics[id] their reagents. Items: F.itemNames, F.itemCounts.
 F.recipes, F.schematics, F.itemNames, F.itemCounts, F.itemLoads = { [true] = {}, [false] = {} }, {}, {}, {}, {}
 C_TradeSkillUI = {
+    -- (a new list at each call, as the game's)
     GetRecipesTracked = function(recraft)
-        return F.recipes[recraft == true]
+        return { unpack(F.recipes[recraft == true]) }
     end,
     GetRecipeSchematic = function(id)
         return F.schematics[id]
@@ -1569,8 +1574,9 @@ C_Item = {
 -- text, done, eligible } } }.
 F.achievements, F.achievementInfo = {}, {}
 C_ContentTracking = {
+    -- (a new list at each call, as the game's)
     GetTrackedIDs = function()
-        return F.achievements
+        return { unpack(F.achievements) }
     end,
     StopTracking = function(_, id)
         for i = #F.achievements, 1, -1 do
@@ -1633,8 +1639,10 @@ C_PlayerInfo = {
         return 2
     end,
 }
+-- As Blizzard's (DifficultyUtil.lua): one of QuestDifficultyColors' own tables, made once.
+local difficultyColor = { r = 1, g = 0.82, b = 0 }
 function GetDifficultyColor()
-    return { r = 1, g = 0.82, b = 0 }
+    return difficultyColor
 end
 function GetCVarBool(name)
     return F.cvars[name] == "1"
@@ -1654,7 +1662,7 @@ function GetNumQuestLeaderBoards(index)
 end
 function GetQuestLogLeaderBoard(i, index)
     local o = F.entries[index].objectives[i]
-    return o.text, "item", o.finished
+    return o.text, o.type or "item", o.finished
 end
 function GetQuestLogCompletionText()
     return nil
@@ -1880,8 +1888,35 @@ C_QuestLog = {
         end
         return #F.entries, quests
     end,
+    -- As the game's: a new table at each call, the QuestInfo structure's 27 fields (QuestLogDocumentation), the log's
+    -- row giving their values, the booleans the game never leaves out false (KaLi Quest's redraw, 2026-11-27: the
+    -- fake had handed the row itself, and its profile saw none of the 42 KB a read of a 25 quests' log made).
     GetInfo = function(index)
-        return F.entries[index]
+        local row = F.entries[index]
+        if not row then
+            return nil
+        end
+        return { title = row.title, questLogIndex = index, questID = row.questID or (row.isHeader and 0 or nil),
+            campaignID = row.campaignID, level = row.level, difficultyLevel = row.difficultyLevel,
+            suggestedGroup = row.suggestedGroup, frequency = row.frequency, isHeader = row.isHeader == true,
+            useMinimalHeader = row.useMinimalHeader == true, sortAsNormalQuest = row.sortAsNormalQuest == true,
+            isCollapsed = row.isCollapsed == true, startEvent = row.startEvent == true, isTask = row.isTask == true,
+            isBounty = row.isBounty == true, isStory = row.isStory == true, isScaling = row.isScaling == true,
+            isOnMap = row.isOnMap == true, hasLocalPOI = row.hasLocalPOI == true, isHidden = row.isHidden == true,
+            isAutoComplete = row.isAutoComplete == true, overridesSortOrder = row.overridesSortOrder == true,
+            readyForTranslation = row.readyForTranslation ~= false, isInternalOnly = row.isInternalOnly == true,
+            isAbandonOnDisable = row.isAbandonOnDisable == true, headerSortKey = row.headerSortKey,
+            questClassification = row.questClassification or 5 }
+    end,
+    -- "Only returns a questID for actual quests, not headers", as the docs say; and a valid title for anything in
+    -- the log, a header's own: neither makes a table.
+    GetQuestIDForLogIndex = function(index)
+        local row = F.entries[index]
+        return row and not row.isHeader and row.questID or nil
+    end,
+    GetTitleForLogIndex = function(index)
+        local row = F.entries[index]
+        return row and row.title
     end,
     GetLogIndexForQuestID = indexOf,
     IsComplete = function(id)
@@ -1914,8 +1949,9 @@ C_QuestLog = {
         return false
     end,
     GetNumQuestWatches = watchCount,
+    -- (no table made at each call, as the game's: one, kept)
     GetQuestIDForQuestWatchIndex = function(i)
-        local ids = {}
+        local ids = wipe(F.watchIDs)
         for id in pairs(F.watched) do
             ids[#ids + 1] = id
         end
@@ -1931,8 +1967,13 @@ C_QuestLog = {
     IsPushableQuest = function()
         return true
     end,
+    -- F.tags[questID] = { tagID, tagName }: as the game's, a new table at each call (QuestTagInfo's seven fields).
     GetQuestTagInfo = function(id)
-        return F.tags and F.tags[id]
+        local t = F.tags and F.tags[id]
+        if t then
+            return { tagName = t.tagName or "", tagID = t.tagID, worldQuestType = t.worldQuestType, quality = t.quality,
+                tradeskillLineID = t.tradeskillLineID, isElite = t.isElite, displayExpiration = t.displayExpiration }
+        end
     end,
     GetQuestObjectives = function()
         return {}
@@ -1966,12 +2007,14 @@ C_QuestLog = {
     end,
 }
 
--- Objectives as the log rows give them, with numFulfilled from count.
+-- Objectives as the log rows give them, with numFulfilled from count: a new table at each call, and one of the
+-- QuestObjectiveInfo structure's six fields for each objective, as the game's.
 C_QuestLog.GetQuestObjectives = function(id)
     local index = indexOf(id)
     local out = {}
     for i, o in ipairs(index and F.entries[index].objectives or {}) do
-        out[i] = { text = o.text, finished = o.finished == true, numFulfilled = o.count or 0, type = o.type or "item" }
+        out[i] = { text = o.text, finished = o.finished == true, numFulfilled = o.count or 0, type = o.type or "item",
+            numRequired = o.required or 0, objectiveType = o.objectiveType }
     end
     return out
 end
@@ -1997,8 +2040,9 @@ end
 function IsQuestSequenced(id)
     return F.sequenced ~= nil and F.sequenced[id] == true
 end
-function GetQuestProgressBarPercent()
-    return 40
+-- F.barPercent[questID]: a progress bar's share, 40 unless set.
+function GetQuestProgressBarPercent(id)
+    return F.barPercent and F.barPercent[id] or 40
 end
 function GetQuestLogSpecialItemCooldown()
     return 0, 0, 1
@@ -2118,4 +2162,113 @@ Settings.RegisterProxySetting = function(category, variable, _, name, default, g
     end
     category.settings[variable] = setting
     return setting
+end
+
+-- What the addon allocates running `fn`, line by line, the collector stopped (each addon's tools/profile.py, KaLi HUD's
+-- lean scenario, KaLi Quest's and KaLi Recipe's lean parts): every allocation charged to the addon's line that made it
+-- (a line of a file of the addon under test, F.blame's, the first the runner loaded), what a game call of the fake's
+-- makes for it (a game function's table or string) charged to the line that called it, as the game's C makes it; a
+-- frame's setter or a metamethod of the fake's, entered, charged to none, however deep (the game's are C, its frames'
+-- state no Lua memory: `inFake`, the frames entered since, tail calls losing a frame's name, back to 0 at a line of
+-- the addon's own, which a setter may call back: a frame's OnShow); the hook's own left out. Returns each line's KB
+-- (by "file:line"), how many times each ran, the whole, and what the addon's lines took of it.
+local traced = ""
+local function lineAt(level)
+    local first = level
+    while true do
+        local info = debug.getinfo(level, "Sl")
+        if not info then
+            return nil
+        end
+        local src = info.short_src
+        local at = src:find(traced, 1, true)
+        if at and info.currentline and info.currentline > 0 then
+            if level > first then
+                local called = debug.getinfo(level - 1, "n")
+                local name = called and called.name
+                -- (nor what the fake's frames do to find a method, their __index: the game's no Lua at all)
+                if called and (called.namewhat == "metamethod" or called.namewhat == "method" and name
+                    and not name:find("^Create") and not name:find("^Get")) then
+                    return nil, false
+                end
+            end
+            return src:sub(at + #traced) .. ":" .. info.currentline, level == first
+        end
+        level = level + 1
+    end
+end
+local function fakeSide(info)
+    local name = info and info.name
+    return info and not info.short_src:find(traced, 1, true) and (info.namewhat == "metamethod"
+        or info.namewhat == "method" and name and not name:find("^Create") and not name:find("^Get"))
+end
+-- (deep calls and a long concatenation, before counting: a full collection gives back the Lua stack and call list a
+-- run doesn't use and halves the buffer `..` works in, and the first deep call or long text after it grew them again,
+-- charged to the line making it: some 2 KB now and then on a line that calls deep, the tracker's redraw's, and a few
+-- bytes on a line joining texts, 2026-11-27)
+local function deep(n)
+    local a, b, c, d, e, f, g, h, i, j, k, l, m, o, p, q = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+    if n > 0 then
+        return deep(n - 1) + a + b + c + d + e + f + g + h + i + j + k + l + m + o + p + q
+    end
+    return 0
+end
+local long = string.rep("x", 8192)
+function F.Trace(fn)
+    traced = (F.blame or "") .. "/"
+    local kb, runs, last, inFake = {}, {}, nil, 0
+    collectgarbage("collect")
+    collectgarbage("collect")
+    collectgarbage("stop")
+    deep(400)
+    local joined = long .. "x"
+    joined = nil
+    local start = collectgarbage("count")
+    local mark, own = start, 0
+    debug.sethook(function(event)
+        local now = collectgarbage("count")
+        if last and now > mark then
+            kb[last] = (kb[last] or 0) + (now - mark)
+        end
+        -- (lineAt runs a level below the hook: the line's function at 3, a returning one's caller at 4)
+        if event == "line" then
+            local key, self = lineAt(3)
+            if inFake > 0 and self then
+                inFake = 0
+            end
+            last = inFake == 0 and key or nil
+            if key and self then
+                runs[key] = (runs[key] or 0) + 1
+            end
+        elseif event == "call" then
+            if inFake > 0 then
+                inFake = inFake + 1
+            elseif fakeSide(debug.getinfo(2, "Sn")) then
+                inFake, last = 1, nil
+            end
+        -- (the event's name a string Lua's debug library makes as it calls the hook: "tail return" written here, so
+        -- that it lives on; it had been made anew after the collections above at the first, 36 bytes charged to the
+        -- line before it)
+        elseif event == "return" or event == "tail return" then
+            if inFake > 0 then
+                inFake = inFake - 1
+            end
+            last = inFake == 0 and (lineAt(4)) or nil
+        end
+        local after = collectgarbage("count")
+        own = own + (after - now)
+        mark = after
+    end, "clr")
+    local ok, err = pcall(fn)
+    debug.sethook()
+    local total = collectgarbage("count") - start - own
+    collectgarbage("restart")
+    if not ok then
+        error(err, 0)
+    end
+    local addon = 0
+    for _, v in pairs(kb) do
+        addon = addon + v
+    end
+    return kb, runs, total, addon
 end

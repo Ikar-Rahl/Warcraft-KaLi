@@ -66,6 +66,14 @@ local function found(pattern)
         end
     end
 end
+-- (the character changed, its gear, auras, talents, spells and weapons' oils, as the game says it)
+local function changed()
+    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_TALENT_UPDATE", "SPELLS_CHANGED",
+        "WEAPON_ENCHANT_CHANGED" }) do
+        F.Fire(event)
+    end
+    F.Fire("UNIT_AURA", "player")
+end
 
 -- A human warrior of 23 (the fake's): strength 110 (105 + 5), an item's +3 and Strength of Earth's +2, all of it
 -- accounted for; stamina 100 (95 + 5) whose item gives +10 and a weapon's oil some more, counted more than the game
@@ -81,6 +89,7 @@ UnitStat = function(unit, i)
 end
 F.itemStats[1], F.itemQuality[1] = { ITEM_MOD_STRENGTH_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 10 }, 2
 F.auras.HELPFUL[1] = { name = "Force de la Terre", spellId = 8076, points = { 2 } }
+changed()
 local lines = card("STRENGTH")
 expect(#kept() == 0 and lines:find("Force de la Terre", 1, true) and not lines:find(L.STAT_OTHER, 1, true),
     "a card that accounts for all of the game's figure is kept, or isn't the one meant: " .. lines)
@@ -155,7 +164,7 @@ local oil = found("^STAMINA:%d+$")
 F.weaponEnchants[0] = { { hasEnchant = true, enchantType = Enum.ItemEnchantType.Temporary, enchantID = oil,
     timeLeft = 600000, charges = 0 } }
 F.enchants[9] = found("^INTELLECT:%d+$")
-F.Fire("PLAYER_TALENT_UPDATE")
+changed()
 slash("stats")
 -- (every card that has sources now: one with none at 0 has nothing to keep)
 local all, asked, askedGaps = 0, 0, 0
@@ -245,12 +254,12 @@ local function replay(case)
             return v.channel
         end
     end
-    F.Fire("PLAYER_TALENT_UPDATE")
+    changed()
     local ok, list = pcall(Stats.SourcesOf, s, true)
     s.numbers, s.total, s.parts, spec.channel = numbers, total, parts, channel
     ns.LOCALE = locale
     undo()
-    F.Fire("PLAYER_TALENT_UPDATE")
+    changed()
     return ok, ok and (list or {}) or list
 end
 local OTHER = {
@@ -263,6 +272,7 @@ local OTHER = {
     ratings = { [6] = { 70, 7 } }, move = { 0, 14, 0, 4.72 }, moving = { swimming = true },
 }
 local undoOther = F.Replay(OTHER)
+changed()
 local replayed, differ = 0, {}
 for _, e in ipairs(kept()) do
     local ok, list = replay(StatCheck.Case(e))
@@ -273,7 +283,7 @@ for _, e in ipairs(kept()) do
     end
 end
 undoOther()
-F.Fire("PLAYER_TALENT_UPDATE")
+changed()
 expect(replayed >= all + 1 and #differ == 0, "a card kept, read again from what it kept, isn't the same: "
     .. cut(table.concat(differ, " / "), 1500))
 
@@ -307,7 +317,7 @@ expect(#kept() == before and printed(L.HIDDEN_IN_FIGHT), "/kh stats keeps cards 
 -- The newest MAX alone, and the states they're read in (stamina counted 5 more than the game gives, each time with
 -- another base), no /kh stats among them.
 F.auras.HELPFUL, F.weaponEnchants, F.talents, F.known, F.enchants[9] = {}, {}, {}, {}, nil
-F.Fire("PLAYER_TALENT_UPDATE")
+changed()
 KaLiHUDDevDB.statChecks = nil
 for k = 1, StatCheck.MAX + 3 do
     stats[3] = { 100 + k, 100 + k, 5, 0 }

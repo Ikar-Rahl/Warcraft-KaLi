@@ -31,10 +31,17 @@ function world:ItemCount(item)
     return ns.Call(C_Item.GetItemCount, item, true) or 0
 end
 
--- Places as the world map names them (Ikar's principle: « Sombrivage », not « Sombrivage (Darkshore) »).
+-- Places as the world map names them (Ikar's principle: « Sombrivage », not « Sombrivage (Darkshore) »). Each read
+-- once (the notebook's rows name their places at each drawing, a table of the game's each time).
+local mapNames = {}
 function world:MapName(map)
-    local info = ns.Call(C_Map.GetMapInfo, map)
-    return info and info.name or nil
+    local name = mapNames[map]
+    if name == nil then
+        local info = ns.Call(C_Map.GetMapInfo, map)
+        name = info and info.name or false
+        mapNames[map] = name
+    end
+    return name or nil
 end
 
 -- No function names an NPC from its number alone: the addon keeps the name the game gave when it was met.
@@ -47,9 +54,18 @@ function world:QuestName(id)
     return name ~= "" and name or nil
 end
 
+-- A category's name, once the game gives it (the professions window's profession's alone), kept: the notebook names
+-- its categories at each drawing, a table of the game's each time.
+local categoryNames = {}
 function world:CategoryName(cat)
+    local name = categoryNames[cat]
+    if name then
+        return name
+    end
     local info = ns.Call(C_TradeSkillUI.GetCategoryInfo, cat)
-    return info and info.name ~= "" and info.name or nil
+    name = info and info.name ~= "" and info.name or nil
+    categoryNames[cat] = name
+    return name
 end
 
 -- ---------- Small readers ----------
@@ -285,6 +301,11 @@ end
 -- the game files each under. It reads the list as Blizzard's own does (GetFilteredRecipeIDs, so the window's search
 -- and filters apply): a recipe listed as not learned is taken off, one not listed is left as it was. Forever lists no
 -- unlearned recipe: it hides them.
+-- A recipe read whole this session and still known isn't read again (GetRecipeInfo makes a table of 42 fields, three
+-- lists among them, at each call; the window's list comes again at each craft and each change of the bags while it
+-- shows): its category doesn't change, and a recipe learned after comes with NEW_RECIPE_LEARNED (Scan). One no longer
+-- known, its profession given up, is read again.
+local recipeRead = {}
 function Game.ReadTradeSkill(db)
     if not (C_TradeSkillUI and ns.Call(C_TradeSkillUI.IsTradeSkillReady)) or ns.Call(C_TradeSkillUI.IsTradeSkillLinked)
         or ns.Call(C_TradeSkillUI.IsTradeSkillGuild) or ns.Call(C_TradeSkillUI.IsNPCCrafting) then
@@ -297,7 +318,8 @@ function Game.ReadTradeSkill(db)
     end
     local changed = false
     for _, id in ipairs(ids) do
-        local info = ns.Call(C_TradeSkillUI.GetRecipeInfo, id)
+        local info = not (recipeRead[id] and c.known[id]) and ns.Call(C_TradeSkillUI.GetRecipeInfo, id)
+        recipeRead[id] = recipeRead[id] or info and true
         if info and ns.RECIPES[id] then
             changed = setKnown(c, id, info.learned == true) or changed
             local row = ns.RECIPES[id]
@@ -313,7 +335,13 @@ end
 -- The bags the game counts: backpack, bags and reagent bag; the bank's while it's open. Forever's bank is the tab bank
 -- (Camelot's BankFrame.lua): this character's tabs are CharacterBankTab_1 and on. The account's tabs hold what every
 -- character shares, so they'd show as one character's; they're left out, as is the keyring (-1 in this build).
+-- (made once for each, the game's numbers staying as they are)
+local bagLists = {}
 local function bagIDs(bank)
+    bank = bank == true
+    if bagLists[bank] then
+        return bagLists[bank]
+    end
     local ids = {}
     local E = Enum and Enum.BagIndex
     if E then
@@ -331,15 +359,19 @@ local function bagIDs(bank)
         end
     end
     table.sort(ids)
+    bagLists[bank] = ids
     return ids
 end
 Game.BagIDs = bagIDs
 
 -- Counts the recipe items in the bags or the bank; returns the counts and the items whose tooltip says this
 -- character knows them already (ITEM_SPELL_KNOWN), checked once per item a session, once its tooltip has loaded.
+-- What a read makes is kept for the next (a loot makes one, BAG_UPDATE_DELAYED): the counts in the spare table of
+-- their field, which takes the saved one's place when they changed (ReadBags), the two others emptied.
 local knownChecked = {}
+local spareCounts, knowing, unknowing = { bags = {}, bank = {} }, {}, {}
 local function readContainers(bank)
-    local counts, knows, unknownRecipes = {}, {}, {}
+    local counts, knows, unknownRecipes = wipe(spareCounts[bank and "bank" or "bags"]), wipe(knowing), wipe(unknowing)
     for _, bag in ipairs(bagIDs(bank)) do
         for slot = 1, ns.Call(C_Container.GetContainerNumSlots, bag) or 0 do
             local item = ns.Call(C_Container.GetContainerItemID, bag, slot)
@@ -397,6 +429,8 @@ function Game.ReadBags(db, bank)
     local changed = false
     local field = bank and "bank" or "bags"
     if not sameCounts(counts, c[field]) then
+        -- (the saved table becomes the spare, filled at the next read)
+        spareCounts[field] = type(c[field]) == "table" and c[field] or {}
         c[field] = counts
         changed = true
     end
@@ -411,7 +445,11 @@ end
 
 -- The profession the professions window shows, as one of the addon's skill lines: the base profession's number,
 -- or its parent's when the window gives an expansion's own line.
-function Game.OpenSkill()
+-- Kept while the window shows the same profession: the game's two answers are tables, and the count lines, the
+-- notebook's following and the API check ask at each update of the window's list. What changes the profession it
+-- shows lets it go, first among each event's handlers (Game loads before them).
+local openSkill -- the profession read, false for none, nil to read again
+local function openSkillRead()
     local info = ns.Call(C_TradeSkillUI.GetBaseProfessionInfo)
     local skill = info and (Game.Skill(info.professionID, info.professionName) or Game.Skill(info.parentProfessionID,
         info.parentProfessionName))
@@ -421,4 +459,16 @@ function Game.OpenSkill()
     local child = ns.Call(C_TradeSkillUI.GetChildProfessionInfo)
     return child and (Game.Skill(child.parentProfessionID, child.parentProfessionName) or Game.Skill(child.professionID,
         child.professionName))
+end
+function Game.OpenSkill()
+    if openSkill == nil then
+        openSkill = openSkillRead() or false
+    end
+    return openSkill or nil
+end
+for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_CLOSE",
+    "SKILL_LINES_CHANGED" }) do
+    ns.On(event, function()
+        openSkill = nil
+    end)
 end

@@ -17,7 +17,7 @@ function Tooltips.RecipeLines(m, spell, style)
         return {}
     end
     local me = m.me
-    local blue = { W.AddonColor() }
+    local blue = W.AddonColorTable()
     local info = m:Info(spell)
     local mine = m:Knows(me, spell)
     local others = {}
@@ -90,7 +90,7 @@ end
 -- each, « vue » for one only seen; where it was seen is the recipe's own tooltip's (Ikar, 2026-11-10).
 function Tooltips.MaterialLines(m, item, o)
     local out = {}
-    local blue = { W.AddonColor() }
+    local blue = W.AddonColorTable()
     local me = m.me
     if o.mCraft then
         local made = m:MadeBy(item)
@@ -212,6 +212,8 @@ local icon
 -- Whether the game's icon for the unit says it sells: SetUnitCursorTexture on a texture of the addon's own, never shown,
 -- the lower priority icons too (the probe's flight master and quest giver had none without), its file read back,
 -- « Crosshair_<kind>_64 », « Unable » before the kind out of reach.
+-- (each file read once: a unit's tooltip is set again while hovered)
+local sellsBy = {}
 function Tooltips.Sells(unit)
     if type(SetUnitCursorTexture) ~= "function" then
         return false
@@ -222,8 +224,14 @@ function Tooltips.Sells(unit)
         return false
     end
     local file = ns.Plain(ns.Call(icon.GetTextureFilePath, icon))
-    local kind = tostring(file or ""):lower():match("crosshair_(%a+)_%d+$")
-    return SELLS[kind and (kind:gsub("^unable", ""))] == true
+    file = type(file) == "string" and file or tostring(file or "")
+    local sells = sellsBy[file]
+    if sells == nil then
+        local kind = file:lower():match("crosshair_(%a+)_%d+$")
+        sells = SELLS[kind and (kind:gsub("^unable", ""))] == true
+        sellsBy[file] = sells
+    end
+    return sells
 end
 
 local function add(tooltip, lines)
@@ -242,24 +250,50 @@ local function wanted(tooltip)
     return tooltip == GameTooltip or tooltip == ItemRefTooltip
 end
 
+-- Each item's and recipe's lines, made once and kept with the model's cache, until the notebook changes (the model's
+-- Invalidate), an option the lines read or the colour does: the game sets a hovered bag item's tooltip again every
+-- 0.2 s (its button's UpdateTooltip, ContainerFrame.lua), and each time the lines were made again (the profile of
+-- 2026-11-27: 56 KB a time for a material of 310 recipes).
+local function keptLines(kind, id, o)
+    local m = ns.book
+    local tips = m.cache.tips
+    if not tips then
+        tips = { item = {}, spell = {} }
+        m.cache.tips = tips
+    end
+    local k = tips[kind][id]
+    local colors = W.ColorChanges()
+    if k and k.colors == colors and k.style == o.recipeTip and k.craft == o.mCraft and k.usedIn == o.usedIn
+        and k.usedInSeen == o.usedInSeen and k.usedInMax == o.usedInMax then
+        return k.lines
+    end
+    local lines
+    if kind == "spell" or ns.RECIPE_ITEMS[id] then
+        lines = Tooltips.RecipeLines(m, kind == "spell" and id or ns.RECIPE_ITEMS[id], o.recipeTip)
+    else
+        lines = Tooltips.MaterialLines(m, id, o)
+    end
+    tips[kind][id] = { lines = lines, colors = colors, style = o.recipeTip, craft = o.mCraft, usedIn = o.usedIn,
+        usedInSeen = o.usedInSeen, usedInMax = o.usedInMax }
+    return lines
+end
+
 local function onItem(tooltip, data)
     if not (ns.book and wanted(tooltip) and data and type(data.id) == "number") then
         return
     end
     -- « Composant d'artisanat »: its colour is the addon's blue.
-    for _, line in ipairs(data.lines or {}) do
-        if ns.Plain(line.leftText) == ns.G("PROFESSIONS_USED_IN_COOKING", nil) and line.leftColor then
-            W.NoteReagentColor(line.leftColor)
-            break
+    local lines = data.lines
+    if lines then
+        local used = ns.G("PROFESSIONS_USED_IN_COOKING", nil)
+        for _, line in ipairs(lines) do
+            if ns.Plain(line.leftText) == used and line.leftColor then
+                W.NoteReagentColor(line.leftColor)
+                break
+            end
         end
     end
-    local o = ns.db.options
-    local spell = ns.RECIPE_ITEMS[data.id]
-    if spell then
-        add(tooltip, Tooltips.RecipeLines(ns.book, spell, o.recipeTip))
-    else
-        add(tooltip, Tooltips.MaterialLines(ns.book, data.id, o))
-    end
+    add(tooltip, keptLines("item", data.id, ns.db.options))
 end
 
 -- A trainer's list and the notebook's trainer recipes show the recipe's spell.
@@ -267,7 +301,7 @@ local function onSpell(tooltip, data)
     if not (ns.book and wanted(tooltip) and data and type(data.id) == "number" and ns.RECIPES[data.id]) then
         return
     end
-    add(tooltip, Tooltips.RecipeLines(ns.book, data.id, ns.db.options.recipeTip))
+    add(tooltip, keptLines("spell", data.id, ns.db.options))
 end
 
 -- An NPC under the mouse: the vendor's line, on the game's own tooltip only.
@@ -281,9 +315,21 @@ local function onUnit(tooltip, data)
     if not npc then
         return
     end
-    local line = Tooltips.VendorLine(ns.book, npc, unit ~= nil and Tooltips.Sells(unit), ns.db.options.mAlt)
-    if line then
-        add(tooltip, { line })
+    -- (kept, as the items' lines: by the vendor, the icon's answer and the option)
+    local m, sells, alts = ns.book, unit ~= nil and Tooltips.Sells(unit), ns.db.options.mAlt
+    local vendors = m.cache.vendorLines
+    if not vendors then
+        vendors = {}
+        m.cache.vendorLines = vendors
+    end
+    local k = vendors[npc]
+    if not (k and k.sells == sells and k.alts == alts) then
+        local line = Tooltips.VendorLine(m, npc, sells, alts)
+        k = { sells = sells, alts = alts, lines = line and { line } or false }
+        vendors[npc] = k
+    end
+    if k.lines then
+        add(tooltip, k.lines)
     end
 end
 
@@ -291,6 +337,13 @@ function Tooltips.Start()
     if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType) then
         return false
     end
+    -- An item's name that loads changes the lines kept, and the orders sorted by name: the model works them out again,
+    -- for an item the data names alone (the game sends one for every item any addon asks it about).
+    ns.On("GET_ITEM_INFO_RECEIVED", function(_, item)
+        if ns.book and ns.book:HasItem(item) then
+            ns.book:NamesChanged()
+        end
+    end)
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
         ns.SafeCall(onItem, tooltip, data)
     end)

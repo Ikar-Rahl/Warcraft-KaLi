@@ -7,6 +7,9 @@ CHECK, DB, MAIN, ROWS, LAYOUT, PANEL, FRAME, TRACKER, HOST, FONTS, OPTIONS, MENU
         "Core/SelfCheck", "Core/DB", "Core/Main", "UI/Rows", "Core/Layout", "UI/EditPanel", "UI/EditFrame", "UI/Tracker",
         "UI/Host", "UI/Fonts", "UI/Options", "UI/Menus", "Core/Locale", "Data/Sorts", "UI/Motion", "UI/Area", "Core/Tracking",
         "Core/Init"))
+QUESTLOG, TREE, SECTIONS, ITEMS, COVERAGE, WIDGETS, LOCK, MODEL = (
+    f"quest/addon/KaLiQuest/{name}.lua" for name in (
+        "Core/QuestLog", "Core/Tree", "UI/Sections", "UI/Items", "UI/Coverage", "UI/Widgets", "UI/Lock", "Core/Model"))
 # One language a file since 2026-11-21 (Core/Locale.lua keeps the machinery)
 LOCALE_DEDE = "quest/addon/KaLiQuest/Locale/deDE.lua"
 LOCALE_ESMX = "quest/addon/KaLiQuest/Locale/esMX.lua"
@@ -34,10 +37,10 @@ BREAKS = [
      '    return not (type(key) == "string" and key:find("CTRL", 1, true))', "    return true"),
     # Filtering keeps the player's groups, to drag quests into (Ikar, 2026-11-11)
     ("filter: a player's group with no match hidden", LAYOUT,
-     "if not view or #shown > 0 or g.group then", "if not view or #shown > 0 then"),
+     "if not s.view or #shown > 0 or g.group then", "if not s.view or #shown > 0 then"),
     ("filter: Suivi hidden with no match", LAYOUT,
-     "    add({ kind = \"bar\", id = \"mine\", top = true, open = mineOpen,",
-     "    local _ = view and #mineQuests == 0 or add({ kind = \"bar\", id = \"mine\", top = true, open = mineOpen,"),
+     "    bar(s, \"mine\", true, mineOpen, mineQuests,",
+     "    local _ = view and #mineQuests == 0 or bar(s, \"mine\", true, mineOpen, mineQuests,"),
     ("filter: a search opens a player's group with no match", LAYOUT,
      "local isOpen = (searching and #entry.shown > 0) or", "local isOpen = searching or"),
     ("filter: a search opens Suivi with no match", LAYOUT,
@@ -129,7 +132,8 @@ BREAKS = [
     ("languages: the German quest headers' names left out", SORTS, '        [81] = "Krieger",\n', ""),
     # The area mark's learnt places (Ikar, 2026-11-15: « Un maître perdu », of Darkshore, marked at Ironforge's inn)
     ("area: objectives coming after a loading screen taken for progress", MOTION,
-     "        if prev and #prev.objectives == 0 and #list > 0 then\n            prev = nil\n        end\n", ""),
+     "        local compare = not rescan and prev.read and not (prev.n == 0 and n > 0)\n",
+     "        local compare = not rescan and prev.read\n"),
     ("area: a place learnt on a continent's map", AREA, "    if not x or not zoneKnown(mapID) then", "    if not x then"),
     ("area: a place an earlier version learnt on a continent's map kept", AREA,
      "            forgetUnzoned()\n", ""),
@@ -156,7 +160,7 @@ BREAKS = [
     ("options page: the tracker's box doesn't follow /kq tracker", TRACKER,
      "    ns.Options.Changed()\nend", "end"),
     ("options page: its boxes don't follow what a refresh draws", INIT,
-     "        if ns.Options and ns.Options.Changed then\n            ns.Options.Changed()\n        end\n", ""),
+     "    if ns.Options and ns.Options.Changed then\n        ns.Options.Changed()\n    end\n", ""),
     ("options page: auto-tracking set elsewhere draws nothing again", TRACKING,
      "    Tracking.ApplyAutoQuestWatch()\n    ns.RequestRefresh()\nend", "    Tracking.ApplyAutoQuestWatch()\nend"),
     ("Edit Mode: the box keeps Blizzard's own drag, which takes its parent for one of Edit Mode's systems", FRAME,
@@ -174,4 +178,44 @@ BREAKS = [
     ("languages: a hint names the right button in words", LOCALE_FRFR,
      'FIRST_GROUP_HINT = RIGHT_CLICK .. " d\u00e9placer vers un groupe"',
      'FIRST_GROUP_HINT = "Clic droit : d\u00e9placer vers un groupe"'),
+    # Lean (Ikar 2026-11-27: "Take a look now more in depth for the 2 other add-ons"): each saving undone, and what the game
+    # gives once for a quest read again when it should be
+    ('lean: each row of the log read whole at each read', QUESTLOG, '            if not q or not q.title or q.title == "" then\n', '            if true then\n', 'test:lean'),
+    ('lean: a header read whole at each read', QUESTLOG, '            local key = title and headerKeys[title]\n', '            local key = nil\n', 'test:lean'),
+    ('lean: the log read into tables of its own at each redraw', TRACKER, '    local quests, order = ns.QuestLog.Read(ns.categories.Classify, pair[1], pair[2])\n', '    local quests, order = ns.QuestLog.Read(ns.categories.Classify)\n', 'test:lean'),
+    ("lean: a quest's tag asked at each redraw", ROWS, '        local tagID = q.tagID\n', '        local tag = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(q.id)\n        local tagID = type(tag) == "table" and tag.tagID or q.tagID\n', 'test:lean'),
+    ('lean: the objectives counted through GetQuestObjectives at each scan', MOTION, '        local n = q.logIndex and GetNumQuestLeaderBoards(q.logIndex) or 0\n', '        local n = #(C_QuestLog.GetQuestObjectives(q.id) or {})\n', 'test:lean'),
+    ("lean: the scan's record of a quest made anew at each scan", MOTION, '        local prev = seen[id]\n        if not prev then\n', '        local prev = seen[id]\n        if true then\n            local old = prev\n', 'test:lean'),
+    ("lean: the scan's moved quests in a table of their own", MOTION, '    local t = now()\n    wipe(moved)\n', '    local t = now()\n    moved = {}\n', 'test:lean'),
+    ("lean: the flash's frames in a table of their own", MOTION, 'function Motion.FlashHidden(headerOf, progressGlow)\n    wipe(flashed)\n', 'function Motion.FlashHidden(headerOf, progressGlow)\n    flashed = {}\n', 'test:lean'),
+    ("lean: a row's lines in a list of their own at each draw", ROWS, '        objectives = objectivesOf(q, superTracked, objectives ~= NO_LINES and objectives or {})\n', '        objectives = objectivesOf(q, superTracked, {})\n', 'test:lean'),
+    ("lean: a line's table made anew at each draw", ROWS, 'local function lineAt(out, n, text, style, dash, index, check, progress, percent)\n    local o = out[n]\n', 'local function lineAt(out, n, text, style, dash, index, check, progress, percent)\n    local o = nil\n', 'test:lean'),
+    ("lean: the markers' text made again at each draw", ROWS, '    if not changed and m.text and m.style == style and m.size == size then\n', '    if false and m.text and m.style == style and m.size == size then\n', 'test:lean'),
+    ("lean: the rows' context in a table of its own at each draw", ROWS, '    local c = context\n    c.size = size\n', '    local c = {}\n    c.size = size\n', 'test:lean'),
+    ("lean: the picked rows' check in a table of its own", ROWS, '    local drawn = wipe(keptDrawn)\n', '    local drawn = {}\n', 'test:lean'),
+    ('lean: the tree made anew at each redraw', TRACKER, '    local tree = ns.Tree.Build(quests, order, groups, GetZoneText(), db.categoryOrder, treeState)\n', '    local tree = ns.Tree.Build(quests, order, groups, GetZoneText(), db.categoryOrder)\n', 'test:lean'),
+    ("lean: the layout's lines made anew at each redraw", TRACKER, '    local lines, shownCount, totalCount = ns.Layout.Lines(tree, db.open, view, linesState)\n', '    local lines, shownCount, totalCount = ns.Layout.Lines(tree, db.open, view)\n', 'test:lean'),
+    ('lean: a span made anew for each frame drawn', TRACKER, '    local s = spanPool[kind][n]\n', '    local s = nil\n', 'test:lean'),
+    ("lean: the redraw's handlers made at each redraw", TRACKER, '    ns.Area.PlayEntered(rowDrawn, headerDrawn)\n', '    ns.Area.PlayEntered(function(id)\n        return rowDrawn(id)\n    end, headerDrawn)\n', 'test:lean'),
+    ("lean: the scroll's fade a function at each step", TRACKER, '    C_Timer.After(0.8, fadeLater)\n', '    C_Timer.After(0.8, function()\n        fadeLater()\n    end)\n', 'test:lean'),
+    ("lean: a group's count not kept, made again at each draw", LAYOUT, '        text = done .. "/" .. total\n        byTotal[done] = text\n', '        text = done .. "/" .. total\n', 'test:lean'),
+    ("lean: the tree's nodes made anew at each build", TREE, '        local h = headers.byName[name]\n', '        local h = nil\n', 'test:lean'),
+    ('lean: the area copies each quest of the log at each redraw', AREA, '    for id, q in pairs(log) do\n        quests[id] = q\n    end', '    for id, q in pairs(log) do\n        quests[id] = { title = q.title, complete = q.complete }\n    end', 'test:lean'),
+    ("lean: a row's item in a table of its own at each draw", ITEMS, '    local item = Items.Of(q, row.itemInfo)\n', '    local item = Items.Of(q)\n', 'test:lean'),
+    ("lean: a tracked achievement's entry made anew at each read", SECTIONS, 'local function entryOf(key, kind, id)\n    local e = entries[key]\n', 'local function entryOf(key, kind, id)\n    local e = nil\n', 'test:lean'),
+    ("lean: what's tracked asked of the game at each read", SECTIONS, '    if not trackedChanged then\n        return\n    end\n    trackedChanged = false\n', '    trackedChanged = false\n', 'test:lean'),
+    ('lean: a refresh asked a function of its own', INIT, '    ns.Later("refresh", refresh)\n', '    ns.Later("refresh", function()\n        refresh()\n    end)\n', 'test:lean'),
+    ("lean: the coverage's list made anew at each look", COVERAGE, '    local list = wipe(listed)\n', '    local list = {}\n', 'test:lean'),
+    ("lean: the headers' colours made anew at each redraw", WIDGETS, '    into = into or {}\n', '    into = {}\n', 'test:lean'),
+    ("lean: the padlock's foot made at each redraw", LOCK, '        foot = foot or CreateVector2D and CreateVector2D(0.75, 0) or nil\n', '        foot = CreateVector2D and CreateVector2D(0.75, 0) or nil\n', 'test:lean'),
+    ("lean: the watched quests' set made anew at each settle", MODEL, '    local now, list = watchedSet(self.world, self.spareWatched or {}, self.watchList)\n', '    local now, list = watchedSet(self.world, {}, nil)\n', 'test:lean'),
+    ("lean: the API check's numbers listed again at each zone", CHECK, '    local list = numbers\n', '    local list = nil\n', 'test:lean'),
+    ('lean: the API check reads each row of the log whole at each zone', CHECK, '        local info = (not quest or quest == 0) and C_QuestLog.GetInfo(i)\n', '        local info = C_QuestLog.GetInfo(i)\n', 'test:lean'),
+    ('log: a quest whose data the game loaded not read again', TRACKER, '            ns.QuestLog.Forget(questID)\n', ''),
+    ('log: a quest that left the log kept, read no more', QUESTLOG, '    for id in pairs(records) do\n        if not quests[id] then\n            records[id] = nil\n', '    for id in pairs(records) do\n        if false then\n            records[id] = nil\n'),
+    ("objectives: a progress bar's share not compared", MOTION, '                elseif o.text ~= text or o.percent ~= percent then\n', '                elseif o.text ~= text then\n'),
+    ("objectives: a count's change in the text not seen", MOTION, '                elseif o.text ~= text or o.percent ~= percent then\n', '                elseif o.percent ~= percent then\n'),
+    ("layout: a line reused by its place, a menu's line becoming another's", LAYOUT,
+     'local function add(s, kind, key)\n    local line\n', 'local function add(s, kind, key)\n    key = #s.lines + 1\n    local line\n'),
+    ("tracked: tracking changed, what's tracked not read again", SECTIONS, '        ns.On(event, Sections.TrackingChanged)\n', ''),
 ]

@@ -65,8 +65,8 @@ SMOKES = {"quest": ROOT / "quest/tools/lua/smoke.lua", "recipe": ROOT / "recipe/
           "hud": ROOT / "hud/tools/lua/smoke.lua"}
 SCENARIOS = ROOT / "hud/tools/lua/scenarios"
 # Each runner's parts (its run_tests.py, PARTS): what a link may name. "smoke" only with a block (--at).
-PARTS = {"quest": ("static", "tests", "smoke", "shared", "labels"),
-         "recipe": ("static", "tests", "smoke", "shared", "labels", "restart"),
+PARTS = {"quest": ("static", "tests", "smoke", "shared", "labels", "lean"),
+         "recipe": ("static", "tests", "smoke", "shared", "labels", "restart", "lean"),
          "hud": ("static", "tests", "smoke", "alone", "scenarios", "shared", "labels")}
 # The order --link tries them in: the quickest and likeliest first; the whole smoke, for its block, then the static
 # checks last (a break that changes which of the game's names the code uses trips the needs list, which says nothing

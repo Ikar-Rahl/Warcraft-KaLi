@@ -207,15 +207,18 @@ local function drawTextured(p, mat, foot, top, artTop)
     t._mask = m
 end
 
--- The plate's edge: the border along the outline grown by its shadow, a quad a segment.
+-- The plate's edge: the border along the outline grown by its shadow, a quad a segment. Its line and its quads filled
+-- again at each drawing (drawn at once, never kept: made anew, they had been a table a segment at each frame of a fold,
+-- the profile of 2026-11-27).
+local edgePath, edgeQuads = {}, {}
 local function drawEdge(art, pieceOpts)
     local B = ns.Border
     local prof = B.Profile()
     if prof.e <= 0 then
         return 0
     end
-    local path = Geometry.Path(Geometry.Pieces(art.segs, art.dome, prof.out, pieceOpts), art.W)
-    local quads = Geometry.Band(path, prof.e)
+    local path = Geometry.Path(Geometry.Pieces(art.segs, art.dome, prof.out, pieceOpts), art.W, nil, edgePath)
+    local quads = Geometry.Band(path, prof.e, edgeQuads)
     local grain = B.Grain(prof)
     grainUsed = grain and B.DrawBand(frame, grainPool, quads, grain) or 0
     return B.DrawBand(frame, bandPool, quads, prof)

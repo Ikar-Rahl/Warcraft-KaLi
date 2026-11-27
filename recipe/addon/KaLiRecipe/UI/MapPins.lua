@@ -12,6 +12,12 @@ local provider
 -- Pins handed out in a fight, still to be told to let right clicks through.
 local unasked = {}
 
+-- (one comparison, made once: by the recipes' names, the model's)
+local sorting
+local function bySpellName(a, b)
+    return ns.TextLess(sorting:Name(a), sorting:Name(b))
+end
+
 -- The spots of a map with recipes this character doesn't know: { { x, y, sighting, spells } }, one per place.
 function MapPins.Spots(m, map)
     local spots, byKey = {}, {}
@@ -31,10 +37,28 @@ function MapPins.Spots(m, map)
             end
         end
     end
+    sorting = m
     for _, spot in ipairs(spots) do
-        table.sort(spot.spells, function(a, b)
-            return ns.TextLess(m:Name(a), m:Name(b))
-        end)
+        if #spot.spells > 1 then
+            table.sort(spot.spells, bySpellName)
+        end
+    end
+    sorting = nil
+    return spots
+end
+
+-- A map's spots, kept with the model's cache until the notebook changes: the world map asks for them again at each
+-- map it shows, and at each change while it shows.
+local function spotsOf(m, map)
+    local kept = m.cache.mapSpots
+    if not kept then
+        kept = {}
+        m.cache.mapSpots = kept
+    end
+    local spots = kept[map]
+    if not spots then
+        spots = MapPins.Spots(m, map)
+        kept[map] = spots
     end
     return spots
 end
@@ -117,7 +141,7 @@ local function defineMixins()
                 return
             end
             local map = self:GetMap():GetMapID()
-            for _, spot in ipairs(MapPins.Spots(ns.book, map)) do
+            for _, spot in ipairs(spotsOf(ns.book, map)) do
                 self:GetMap():AcquirePin(TEMPLATE, spot)
             end
         end)

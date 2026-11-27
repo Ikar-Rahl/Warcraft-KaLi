@@ -78,18 +78,20 @@ function Follow.Start()
     ns.On("TRADE_SKILL_SHOW", function()
         ns.Later("follow", Follow.Attach)
     end)
+    -- (one function for every update of the window's list, made once: the list comes again at each craft)
+    local function follow()
+        if docked and ns.Notebook.IsShown() then
+            local skill = ns.Game.OpenSkill()
+            if skill then
+                ns.Notebook.Show(skill)
+            end
+        elseif not docked then
+            Follow.Attach()
+        end
+    end
     for _, event in ipairs({ "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED" }) do
         ns.On(event, function()
-            ns.Later("follow", function()
-                if docked and ns.Notebook.IsShown() then
-                    local skill = ns.Game.OpenSkill()
-                    if skill then
-                        ns.Notebook.Show(skill)
-                    end
-                elseif not docked then
-                    Follow.Attach()
-                end
-            end)
+            ns.Later("follow", follow)
         end)
     end
     ns.On("TRADE_SKILL_CLOSE", function()

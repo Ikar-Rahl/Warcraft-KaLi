@@ -227,62 +227,86 @@ end
 
 -- What changed since the last layout --------------------------------------------------------------------------
 
-local function readObjectives(q)
-    local list = {}
-    local objectives = C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(q.id)
-    for i, o in ipairs(objectives or {}) do
-        list[i] = { finished = o.finished == true, count = o.numFulfilled or 0 }
-    end
-    return list
+-- A quest's objectives as the last layout read them, kept and read again in place: how many, and each one's text,
+-- whether it's finished and a progress bar's share. Read as Blizzard's own tracker reads them (GetQuestLogLeaderBoard,
+-- a bar's share by GetQuestProgressBarPercent), which makes nothing: a text the game gives again is the one kept.
+-- C_QuestLog.GetQuestObjectives, read before, made a table for each quest and one for each of its objectives at every
+-- layout (the profile of 2026-11-27: 22 KB a layout of a 25 quests' log). An objective's count is in its text (« 3/8 »).
+local function readInto(o, q, i, logIndex)
+    local text, kind, finished = GetQuestLogLeaderBoard(i, logIndex, true)
+    o.text = text or false
+    o.finished = finished == true
+    o.percent = kind == "progressbar" and GetQuestProgressBarPercent and GetQuestProgressBarPercent(q.id) or false
 end
 
+local function animsOf(id)
+    local anims = lineAnim[id]
+    if not anims then
+        anims = {}
+        lineAnim[id] = anims
+    end
+    return anims
+end
+
+local moved = {}
+
 -- Called at each layout with the log as read. inCombat: a quest completing now keeps its lines until the fight ends.
--- Returns the quests whose objectives moved since the last layout.
+-- Returns the quests whose objectives moved since the last layout: a table of its own, read before the next layout.
 function Motion.Scan(quests, inCombat)
     local t = now()
-    local moved = {}
+    wipe(moved)
     for id, q in pairs(quests) do
-        local list = readObjectives(q)
-        local prev = not rescan and seen[id]
+        local prev = seen[id]
+        if not prev then
+            prev = { n = 0, objectives = {} }
+            seen[id] = prev
+        end
+        local n = q.logIndex and GetNumQuestLeaderBoards(q.logIndex) or 0
         -- Read with no objectives at all, a quest wasn't loaded yet, as just after a loading screen: its lines coming
         -- are a first sight, not progress. Ikar's « Un maître perdu », of Darkshore, was learnt at Ironforge's inn that
         -- way (2026-11-13). The price: a quest that truly gains its first objective doesn't glow for it.
-        if prev and #prev.objectives == 0 and #list > 0 then
-            prev = nil
-        end
-        if prev then
-            local anims = lineAnim[id] or {}
-            for i, o in ipairs(list) do
-                local before = prev.objectives[i]
-                if not before then
-                    anims[i] = "adding"
+        local compare = not rescan and prev.read and not (prev.n == 0 and n > 0)
+        local objectives = prev.objectives
+        for i = 1, n do
+            local o = objectives[i]
+            if not o then
+                o = {}
+                objectives[i] = o
+            end
+            if compare then
+                local text, finished, percent = o.text, o.finished, o.percent
+                readInto(o, q, i, q.logIndex)
+                if i > prev.n then
+                    animsOf(id)[i] = "adding"
                     progressed[id] = true
                     moved[id] = true
-                elseif o.finished and not before.finished then
-                    anims[i] = "completing"
+                elseif o.finished and not finished then
+                    animsOf(id)[i] = "completing"
                     stepsDone[id] = stepsDone[id] or {}
                     stepsDone[id][i] = true
                     progressed[id] = true
                     moved[id] = true
-                elseif o.count ~= before.count then
+                elseif o.text ~= text or o.percent ~= percent then
                     progressed[id] = true
                     moved[id] = true
                 end
-            end
-            if next(anims) then
-                lineAnim[id] = anims
-            end
-            if q.complete and not prev.complete then
-                progressed[id] = true
-                if inCombat then
-                    heldInCombat[id] = true
-                else
-                    completingUntil[id] = t + 1.1
-                    C_Timer.After(1.15, ns.RequestRefresh)
-                end
+            else
+                readInto(o, q, i, q.logIndex)
             end
         end
-        seen[id] = { objectives = list, complete = q.complete == true }
+        for i = n + 1, #objectives do
+            objectives[i] = nil
+        end
+        if compare and q.complete and not prev.complete then
+            progressed[id] = true
+            if inCombat then
+                heldInCombat[id] = true
+            else
+                completingUntil[id] = t + 1.1
+                C_Timer.After(1.15, ns.RequestRefresh)
+            end
+        end
+        prev.n, prev.complete, prev.read = n, q.complete == true, true
     end
     for id in pairs(seen) do
         if not quests[id] then
@@ -393,8 +417,9 @@ end
 
 -- After a layout: what changed behind closed headers makes the nearest drawn header glow. headerOf(id) gives the
 -- frame of the closest drawn header above the quest, or nil if none is drawn.
+local flashed = {}
 function Motion.FlashHidden(headerOf, progressGlow)
-    local flashed = {}
+    wipe(flashed)
     for id in pairs(added) do
         local frame = headerOf(id)
         if frame and not flashed[frame] then

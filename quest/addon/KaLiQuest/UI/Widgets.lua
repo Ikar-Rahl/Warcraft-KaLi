@@ -56,14 +56,15 @@ Shared.layout = layout
 local HEADER = {}
 Shared.HEADER = HEADER
 
--- CSS's saturate(), which the bench applies to the title and bars: 1 leaves a colour as it is, 0 makes it grey.
-local function saturate(c, s)
+-- CSS's saturate(), which the bench applies to the title and bars: 1 leaves a colour as it is, 0 makes it grey. Into
+-- the colour's own table, kept: it's worked out again at each layout.
+local function saturate(c, s, into)
     local r, g, b = c[1], c[2], c[3]
-    return {
-        (0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b,
-        (0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b,
-        (0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b,
-    }
+    into = into or {}
+    into[1] = (0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b
+    into[2] = (0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b
+    into[3] = (0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b
+    return into
 end
 
 function Shared.ApplyOptions()
@@ -80,9 +81,9 @@ function Shared.ApplyOptions()
     layout.blockCombat = (o.blockCombat or D.blockCombat) / 100
     layout.blockHover = (o.blockHover or D.blockHover) / 100
     layout.saturation = (o.saturation or D.saturation) / 100
-    HEADER.gold = saturate(COLOR.gold, layout.saturation)
-    HEADER.subbar = saturate(COLOR.subbar, layout.saturation)
-    HEADER.barCount = saturate(COLOR.barCount, layout.saturation)
+    HEADER.gold = saturate(COLOR.gold, layout.saturation, HEADER.gold)
+    HEADER.subbar = saturate(COLOR.subbar, layout.saturation, HEADER.subbar)
+    HEADER.barCount = saturate(COLOR.barCount, layout.saturation, HEADER.barCount)
 end
 
 function Shared.Width()

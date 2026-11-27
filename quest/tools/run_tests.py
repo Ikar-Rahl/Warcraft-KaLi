@@ -23,14 +23,16 @@
    where identities are restricted) reads it through ns.Plain.
 13. Every text of the Edit Mode dialog and of the options page fits the room its frame gives it, in each language the
    addon speaks, measured with the game's own font (tools/kali/labels.py).
+14. What the tracker allocates on its hot paths stays under its budgets (quest/tools/lua/lean.lua, a game of its own):
+   a redraw of a full log that changes nothing makes nothing.
 
 The checks of 1 to 8 and 10 to 13 are the family's, in tools/kali. Run with: python -I quest/tools/run_tests.py
 --addons <dir> runs on a copy, for experiments: quest/addon is linked into the game.
 --only <part>[,<part>] runs parts of it alone, after the compile (tools/kali/checks.py, "The parts of a run"): static
 (5 to 12, --at <check> one of them: api, globals, methods, enums, needs, package, nan, secret, data), tests (3), smoke
 (4 with the shared code's and the labels' checks after it; --at <text> the smoke's one block whose check says that
-text), shared (the shared code's checks after a login alone), labels (13 after a login alone). tools/breaks.py runs
-each deliberate break against the part linked to it, in seconds.
+text), shared (the shared code's checks after a login alone), labels (13 after a login alone), lean (14).
+tools/breaks.py runs each deliberate break against the part linked to it, in seconds.
 """
 import csv
 import sys
@@ -54,6 +56,7 @@ checks.configure(
     },
 )
 SMOKE = QUEST / "tools/lua/smoke.lua"
+LEAN = QUEST / "tools/lua/lean.lua"
 # The dialog whose texts the labels' check measures, and what opens it and the options page after a login alone.
 DIALOG = "KaLiQuestEditModeDialog"
 OPENS = "KaLiQuestDev.ns.EditFrame.OpenEditMode(); FakeWoW.RunTimers()"
@@ -86,7 +89,7 @@ def data_problems(lua):
     return problems, checked
 
 
-PARTS = ("static", "tests", "smoke", "shared", "labels")
+PARTS = ("static", "tests", "smoke", "shared", "labels", "lean")
 
 
 def part_static(sources, at):
@@ -123,6 +126,7 @@ def main():
     if run.only:
         run.part("shared", lambda: checks.shared_part(checks.runtime, ADDON))
         run.part("labels", lambda: checks.labels_part(checks.runtime, ADDON, DIALOG, OPENS))
+    run.part("lean", lambda: checks.lean_part(checks.runtime, ADDON, LEAN))
     run.end()
 
 

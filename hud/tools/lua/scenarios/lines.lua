@@ -64,16 +64,11 @@ local function gone()
     F.RunScript(GameTooltip, "OnHide")
     F.RunTimers()
 end
--- how many times `fn` reads the character's auras: the sources' readings
+-- how many times `fn` reads a value's sources (Stats.readings: the auras, kept since 2026-11-27, read no more each time)
 local function readings(fn)
-    local n, real = 0, C_UnitAuras.GetAuraDataByIndex
-    C_UnitAuras.GetAuraDataByIndex = function(...)
-        n = n + 1
-        return real(...)
-    end
+    local n = ns.Stats.readings
     fn()
-    C_UnitAuras.GetAuraDataByIndex = real
-    return n
+    return ns.Stats.readings - n
 end
 local strength, stamina = select(2, UnitStat("player", 1)), select(2, UnitStat("player", 3))
 local stats = ns.Folders.ByRole("stats")

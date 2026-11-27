@@ -62,14 +62,57 @@ local function required(slot, reagent)
     return slot.quantityRequired or 0
 end
 
--- Required reagents only, modifying ones first, as "have/need name"; one met is checked and grey.
-local function recipe(recipeID, recraft)
+-- What the sections read, kept from one read to the next and written again (the profile of 2026-11-27: a table for
+-- each entry, each of its lines and each list, at each layout, a tracked achievement or recipe's read again whole):
+-- each entry by its key, its lines by place, each line keeping the pieces its text is made of; a recipe's schematic
+-- (its name and required slots) read from the game once, the game making a table of it at each call; the keys, made
+-- once each. An entry no longer read goes.
+local entries = {} -- key -> the entry
+local recipeKeys, achievementKeys = { [true] = {}, [false] = {} }, {}
+local schematics = { [true] = {}, [false] = {} } -- recipeID -> { title, slots }, read once
+local reading = 0
+local RECRAFTS = { true, false } -- recrafts first, as Blizzard's
+local EMPTY = {}
+
+local function entryOf(key, kind, id)
+    local e = entries[key]
+    if not e then
+        e = { key = key, kind = kind, id = id, lines = {} }
+        entries[key] = e
+    end
+    e.read = reading
+    return e
+end
+
+-- Line n of an entry, its table kept, its fields all written again.
+local function lineOf(e, n, key, text, style, dash, check)
+    local l = e.lines[n]
+    if not l then
+        l = {}
+        e.lines[n] = l
+    end
+    l.key, l.text, l.style, l.dash, l.check, l.timer, l.part = key, text, style, dash, check, nil, nil
+    return l
+end
+
+local function ended(e, n)
+    for i = n + 1, #e.lines do
+        e.lines[i] = nil
+    end
+end
+
+-- A recipe's schematic as the tracker reads it: its title and its required slots, modifying ones first; nil while
+-- the game has none.
+local function schematicOf(recipeID, recraft)
+    local s = schematics[recraft][recipeID]
+    if s then
+        return s
+    end
     local schematic = call(C_TradeSkillUI.GetRecipeSchematic, recipeID, recraft)
     if type(schematic) ~= "table" or not schematic.name then
         return nil
     end
-    local title = recraft and ns.G("PROFESSIONS_CRAFTING_FORM_RECRAFTING_HEADER", "Refaçonner : %s"):format(schematic.name) or schematic.name
-    local basic, modifying = reagentType("Basic"), reagentType("Modifying")
+    local modifying = reagentType("Modifying")
     local slots = {}
     for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
         if slot.required then
@@ -80,9 +123,29 @@ local function recipe(recipeID, recraft)
             end
         end
     end
+    s = { title = recraft and ns.G("PROFESSIONS_CRAFTING_FORM_RECRAFTING_HEADER", "Refaçonner : %s"):format(schematic.name)
+        or schematic.name, slots = slots }
+    schematics[recraft][recipeID] = s
+    return s
+end
+
+-- Required reagents only, modifying ones first, as "have/need name"; one met is checked and grey.
+local function recipe(recipeID, recraft)
+    local schematic = schematicOf(recipeID, recraft)
+    if not schematic then
+        return nil
+    end
+    local key = recipeKeys[recraft][recipeID]
+    if not key then
+        key = (recraft and "rr" or "r") .. recipeID
+        recipeKeys[recraft][recipeID] = key
+    end
+    local basic, modifying = reagentType("Basic"), reagentType("Modifying")
     local format = ns.G("PROFESSIONS_TRACKER_REAGENT_FORMAT", "%s %s")
-    local lines, loading = {}, false
-    for i, slot in ipairs(slots) do
+    local e = entryOf(key, "recipe", recipeID)
+    e.recraft, e.title = recraft, schematic.title
+    local n, loading = 0, false
+    for i, slot in ipairs(schematic.slots) do
         local reagent = slot.reagents and slot.reagents[1]
         local name, pending
         if reagent and slot.reagentType == basic then
@@ -92,29 +155,31 @@ local function recipe(recipeID, recraft)
             name = slot.slotInfo and slot.slotInfo.slotText
         end
         if name then
-            local variable = slot.variableQuantities or {}
-            if #variable > 0 then
+            local variable = slot.variableQuantities
+            if variable and #variable > 0 then
                 -- As Blizzard's: the player's choice isn't kept, so a variable quantity shows its range.
                 local min, max = math.huge, 0
                 for _, v in ipairs(variable) do
                     min, max = math.min(min, v.quantity), math.max(max, v.quantity)
                 end
                 local range = ns.G("PROFESSIONS_TRACKER_REAGENT_RANGE_FORMAT", "(%d – %d)"):format(min, max)
-                lines[#lines + 1] = { key = i, text = format:format(range, name), style = "normal", dash = true }
+                n = n + 1
+                lineOf(e, n, i, format:format(range, name), "normal", true).part = range
             else
                 local need, have = required(slot, reagent), owned(slot.reagents)
                 local met = have >= need
                 local count = ns.G("PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT", "%s / %d"):format(have, need)
-                lines[#lines + 1] = { key = i, text = format:format(count, name), style = met and "complete" or "normal", dash = not met,
-                    check = met }
+                n = n + 1
+                lineOf(e, n, i, format:format(count, name), met and "complete" or "normal", not met, met).part = count
             end
         end
     end
+    ended(e, n)
     -- As Blizzard's, a recipe shows once all its items' names have loaded, not line by line.
     if loading then
         return nil
     end
-    return { kind = "recipe", key = (recraft and "rr" or "r") .. recipeID, id = recipeID, recraft = recraft, title = title, lines = lines }
+    return e
 end
 
 -- Achievements ----------------------------------------------------------------------------------------------
@@ -123,9 +188,13 @@ local timedCriteria = {} -- criteriaID -> { achievementID, start, duration }: ti
 local earned = {} -- entry key -> { entry, index, started }: an achievement just earned, kept while its turn-in plays
 local lastAchievements = {} -- the last read's achievement entries, in order
 
-local function timerOf(duration, elapsed)
+-- A running timer's { duration, start }, in the line's own table, or nil.
+local function timerOf(l, duration, elapsed)
     if duration and elapsed and elapsed < duration then
-        return { duration = duration, start = GetTime() - elapsed }
+        local timer = l.kept or {}
+        l.kept = timer
+        timer.duration, timer.start = duration, GetTime() - elapsed
+        return timer
     end
 end
 
@@ -136,7 +205,14 @@ local function achievement(id)
     if not name or earnedByMe then
         return nil
     end
-    local lines = {}
+    local key = achievementKeys[id]
+    if not key then
+        key = "a" .. id
+        achievementKeys[id] = key
+    end
+    local e = entryOf(key, "achievement", id)
+    e.title = name
+    local n = 0
     local count = GetAchievementNumCriteria(id) or 0
     if count > 0 then
         local shown = 0
@@ -145,65 +221,102 @@ local function achievement(id)
             if done or shown > MAX_CRITERIA then
                 -- Not shown.
             elseif shown == MAX_CRITERIA and count > MAX_CRITERIA + 1 then
-                lines[#lines + 1] = { key = "extra", text = "...", style = "normal", dash = false }
+                n = n + 1
+                lineOf(e, n, "extra", "...", "normal", false)
                 shown = shown + 1
             else
+                local part
                 -- EVALUATION_TREE_FLAG_PROGRESS_BAR is the lowest bit.
                 if description and flags and flags % 2 == 1 then
                     if quantityString and quantityString:find("[Mm][Oo][Nn][Ee][Yy][Ff][Rr][Aa][Mm][Ee]") then
                         text = quantityString .. "\n" .. description
                     else
-                        text = (tostring(quantityString or ""):gsub(" / ", "/")) .. " " .. description
+                        part = tostring(quantityString or ""):gsub(" / ", "/")
+                        text = part .. " " .. description
                     end
                 elseif criteriaType == (CRITERIA_TYPE_ACHIEVEMENT or 8) and assetID then
                     text = select(2, GetAchievementInfo(assetID)) or text
                 end
-                lines[#lines + 1] = { key = i, text = text, style = eligible and "normal" or "failed", dash = true,
-                    timer = timerOf(duration, elapsed) }
+                n = n + 1
+                local l = lineOf(e, n, i, text, eligible and "normal" or "failed", true)
+                l.part = part
+                l.timer = timerOf(l, duration, elapsed)
                 shown = shown + 1
             end
         end
     else
         -- As Blizzard's: these timers come only with TRACKED_ACHIEVEMENT_UPDATE, and one run out fails it.
         local timer, failed
+        local l = lineOf(e, 1, 1, description or "", "normal", true)
         for _, t in pairs(timedCriteria) do
             if t.achievementID == id then
-                timer = timerOf(t.duration, GetTime() - t.start)
+                timer = timerOf(l, t.duration, GetTime() - t.start)
                 failed = timer == nil
                 break
             end
         end
         local eligible = not failed and (not IsAchievementEligible or call(IsAchievementEligible, id) ~= false)
-        lines[1] = { key = 1, text = description or "", style = eligible and "normal" or "failed", dash = true, timer = timer }
+        l.style, l.timer = eligible and "normal" or "failed", timer
+        n = 1
     end
-    return { kind = "achievement", key = "a" .. id, id = id, title = name, lines = lines }
+    ended(e, n)
+    return e
 end
 
--- The sections with something tracked, in order: { { id, entries = { { kind, key, id, title, lines } } } }.
+-- What is tracked, as the game lists it: read again only once the game says the tracking changed (the events
+-- Blizzard's own sections read it on, Sections.Watch), each call making a table, into lists of the addon's own.
+local trackedRecipes, trackedAchievements = { [true] = {}, [false] = {} }, {}
+local trackedChanged = true
+local function copyInto(list, from)
+    wipe(list)
+    for i, id in ipairs(type(from) == "table" and from or EMPTY) do
+        list[i] = id
+    end
+end
+local function readTracked()
+    if not trackedChanged then
+        return
+    end
+    trackedChanged = false
+    for _, recraft in ipairs(RECRAFTS) do
+        copyInto(trackedRecipes[recraft], C_TradeSkillUI and C_TradeSkillUI.GetRecipesTracked
+            and call(C_TradeSkillUI.GetRecipesTracked, recraft))
+    end
+    local kind = Enum and Enum.ContentTrackingType and Enum.ContentTrackingType.Achievement
+    copyInto(trackedAchievements, kind and C_ContentTracking and C_ContentTracking.GetTrackedIDs and GetAchievementInfo
+        and call(C_ContentTracking.GetTrackedIDs, kind))
+end
+function Sections.TrackingChanged()
+    trackedChanged = true
+end
+
+-- The sections with something tracked, in order: { { id, entries = { { kind, key, id, title, lines } } } }. Their
+-- tables are the read's, kept and written again at the next read.
+local out, recipes, achievements = {}, {}, {}
+local RECIPES, ACHIEVEMENTS = { id = "recipes", entries = recipes }, { id = "achievements", entries = achievements }
 function Sections.Read()
-    local out = {}
-    local recipes = {}
+    reading = reading + 1
+    readTracked()
+    wipe(out)
+    wipe(recipes)
     recipesTracked = false
-    if C_TradeSkillUI and C_TradeSkillUI.GetRecipesTracked then
-        -- Recrafts first, as Blizzard's.
-        for _, recraft in ipairs({ true, false }) do
-            for _, recipeID in ipairs(call(C_TradeSkillUI.GetRecipesTracked, recraft) or {}) do
-                recipesTracked = true
-                recipes[#recipes + 1] = recipe(recipeID, recraft)
-            end
+    for _, recraft in ipairs(RECRAFTS) do
+        for _, recipeID in ipairs(trackedRecipes[recraft]) do
+            recipesTracked = true
+            recipes[#recipes + 1] = recipe(recipeID, recraft)
         end
     end
     if #recipes > 0 then
-        out[#out + 1] = { id = "recipes", entries = recipes }
+        out[#out + 1] = RECIPES
     end
-    local achievements = {}
-    local kind = Enum and Enum.ContentTrackingType and Enum.ContentTrackingType.Achievement
-    if kind and C_ContentTracking and C_ContentTracking.GetTrackedIDs and GetAchievementInfo then
-        for _, id in ipairs(call(C_ContentTracking.GetTrackedIDs, kind) or {}) do
-            achievements[#achievements + 1] = achievement(id)
-        end
+    wipe(achievements)
+    for _, id in ipairs(trackedAchievements) do
+        achievements[#achievements + 1] = achievement(id)
     end
-    lastAchievements = { unpack(achievements) }
+    wipe(lastAchievements)
+    for i, e in ipairs(achievements) do
+        lastAchievements[i] = e
+    end
     -- One just earned keeps its place while its turn-in plays.
     for key, l in pairs(earned) do
         local listed = false
@@ -217,7 +330,16 @@ function Sections.Read()
         end
     end
     if #achievements > 0 then
-        out[#out + 1] = { id = "achievements", entries = achievements }
+        out[#out + 1] = ACHIEVEMENTS
+    end
+    -- What no longer shows goes: its entry, and its schematic, read again if it comes back.
+    for key, e in pairs(entries) do
+        if e.read ~= reading then
+            entries[key] = nil
+            if e.kind == "recipe" then
+                schematics[e.recraft == true][e.id] = nil
+            end
+        end
     end
     return out
 end
@@ -234,6 +356,7 @@ local function chatLink(link)
 end
 
 local function untrack(e)
+    trackedChanged = true
     if e.kind == "recipe" then
         call(C_TradeSkillUI.SetRecipeTracked, e.id, false, e.recraft)
     else
@@ -344,6 +467,11 @@ end
 -- The events Blizzard's two sections redraw on. Bags, currencies and item data come often, so they redraw only when
 -- a recipe is tracked or a name is awaited.
 function Sections.Watch()
+    -- (the tracking itself changes with these: what's tracked is read again)
+    for _, event in ipairs({ "CONTENT_TRACKING_UPDATE", "TRACKED_ACHIEVEMENT_LIST_CHANGED", "ACHIEVEMENT_EARNED",
+        "TRACKED_RECIPE_UPDATE" }) do
+        ns.On(event, Sections.TrackingChanged)
+    end
     for _, event in ipairs({ "CONTENT_TRACKING_UPDATE", "TRACKED_ACHIEVEMENT_UPDATE", "TRACKED_ACHIEVEMENT_LIST_CHANGED", "ACHIEVEMENT_EARNED",
         "TRACKED_RECIPE_UPDATE" }) do
         ns.On(event, ns.RequestRefresh)
@@ -404,9 +532,11 @@ function Sections.DropUndrawn(drawn)
     end
 end
 
--- The tracker coming back on: one earned while Blizzard's tracker showed doesn't play its turn-in again.
+-- The tracker coming back on: one earned while Blizzard's tracker showed doesn't play its turn-in again, and what's
+-- tracked is read again.
 function Sections.Reset()
     wipe(earned)
+    trackedChanged = true
 end
 
 -- How many recipes and achievements are tracked, for the debug panel, read without touching what the bars keep.

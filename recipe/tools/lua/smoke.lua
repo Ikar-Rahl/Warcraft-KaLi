@@ -887,6 +887,99 @@ for _, fn in ipairs(F.postCalls[0]) do
 end
 expect(#F.tooltip.lines == 0, "no lines on the comparison tooltips")
 
+-- The tooltips' lines are kept until the notebook changes (the game sets a hovered item's tooltip again every 0.2 s):
+-- a vendor's name the notebook takes anew, and a name that loads, show at the next tooltip.
+do
+    local npc = ns.db.sightings[2543] and ns.db.sightings[2543][1].npc
+    GameTooltip:SetOwner(UIParent)
+    GameTooltip:SetItemByID(728)
+    ns.DB.SetName(ns.db, "npc", npc, "Ellandrieth la Neuve")
+    GameTooltip:SetOwner(UIParent)
+    GameTooltip:SetItemByID(728)
+    expect(tooltipHas(string.format(L.WHERE_VENDOR, "Ellandrieth la Neuve", "Darnassus")),
+        "a vendor's name taken anew shows at the recipe's next tooltip")
+    ns.DB.SetName(ns.db, "npc", npc, "Ellandrieth")
+    -- « Utilisé dans » names a recipe by its spell, else by what it makes: neither known, then what it makes loading
+    local spellName, itemName = F.spellNames[2795], F.itemNames[2888]
+    F.spellNames[2795], F.itemNames[2888] = nil, nil
+    ns.book:Invalidate()
+    GameTooltip:SetOwner(UIParent)
+    GameTooltip:SetItemByID(2886)
+    local before = tooltipHas("#2795")
+    F.itemNames[2888] = "Côtes en cours de chargement"
+    F.Fire("GET_ITEM_INFO_RECEIVED", 2888, true)
+    GameTooltip:SetOwner(UIParent)
+    GameTooltip:SetItemByID(2886)
+    expect(before and tooltipHas("Côtes en cours de chargement"), "a name that loads shows at the next tooltip")
+    F.spellNames[2795], F.itemNames[2888] = spellName, itemName
+    ns.book:Invalidate()
+end
+
+-- An item's name that loads lets go what holds names, or an order by them, and keeps the rest (Ikar 2026-11-27, in game:
+-- "kali receipt 18mb when opened": each name had let the whole cache go, and the notebook, open, worked every recipe
+-- out again for each).
+do
+    local m = ns.book
+    m:Info(2795)
+    m:UsedIn(2886)
+    m:MadeBy(2888)
+    GameTooltip:SetOwner(UIParent)
+    GameTooltip:SetItemByID(2886)
+    m.cache.mapSpots = m.cache.mapSpots or {}
+    local info, split, tips = m:Info(2795), m:Split(m.me, 185), m.cache.tips
+    -- (one the data doesn't name: the game sends it for every item any addon asks about)
+    expect(not m:HasItem(99999), "setup: item 99999 is none of the data's")
+    F.Fire("GET_ITEM_INFO_RECEIVED", 99999, true)
+    expect(tips ~= nil and m.cache.tips == tips, "an item's name that loads, one the data doesn't name, lets the tooltips' lines go")
+    F.Fire("GET_ITEM_INFO_RECEIVED", 2888, true)
+    expect(m.cache.tips == nil and m.cache.usedIn == nil and m.cache.madeBy == nil and m.cache.mapSpots == nil,
+        "an item's name that loads lets go the tooltips' lines, « Utilisé dans », « Fabriqué par », the map's spots")
+    expect(m:Info(2795) == info and m:Split(m.me, 185) == split,
+        "an item's name that loads keeps the recipes' info and the notebook's lists")
+    F.RunTimers()
+end
+
+-- The recipes' info kept past the notebook's changes, none of which changes it; a rank or a category noted for a
+-- recipe (a trainer's, the professions window's) read at once.
+do
+    local m = ns.book
+    local info = m:Info(2795)
+    m:Invalidate()
+    expect(m:Info(2795) == info, "a change of the notebook makes the recipes' info again")
+    local req, cat = ns.db.reqs[2795], ns.db.cats[2795]
+    -- (each alone, so neither is read for the other)
+    ns.db.cats[2795] = 9999
+    local filed = m:Info(2795).cat
+    ns.db.cats[2795] = cat
+    m:Info(2795)
+    ns.db.reqs[2795] = 77
+    local noted = m:Info(2795).req
+    ns.db.reqs[2795] = req
+    expect(noted == 77, "a rank noted for a recipe, its info kept, isn't read: " .. tostring(noted))
+    expect(filed == 9999, "a category noted for a recipe, its info kept, isn't read: " .. tostring(filed))
+    expect(m:Info(2795).req == (req or (ns.RECIPES[2795][2] > 0 and ns.RECIPES[2795][2] or nil)),
+        "a rank noted then gone isn't read")
+    m:Invalidate()
+end
+
+-- The professions window reads each recipe whole once a session (each is a table of 42 fields): one the character gave
+-- up, which the window lists learned again, is read again and known.
+do
+    F.openProfession = 185
+    F.windowRecipes = { 2795, 2541 }
+    ProfessionsFrame:Show()
+    F.Fire("TRADE_SKILL_SHOW")
+    F.RunTimers()
+    local was = c.known[2541]
+    c.known[2541] = nil
+    F.Fire("TRADE_SKILL_LIST_UPDATE")
+    F.RunTimers()
+    expect(was == true and c.known[2541] == true, "a recipe given up, listed learned again by the window, is known again")
+    ProfessionsFrame:Hide()
+    F.Fire("TRADE_SKILL_CLOSE")
+    F.RunTimers()
+end
+
 -- ---------- A vendor, on hover (Ikar 2026-11-21: "vu (gray) or jamais visite) green") ----------
 do
     local UNIT = Enum.TooltipDataType.Unit

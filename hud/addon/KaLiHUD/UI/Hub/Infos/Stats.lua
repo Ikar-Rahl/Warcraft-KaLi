@@ -56,7 +56,7 @@ end
 -- The game gives each way's sum; where it comes from, the tooltip's sources below (sourcesOf).
 local function changes(base, pos, neg)
     pos, neg = pos or 0, neg or 0
-    if pos <= 0 and neg >= 0 then
+    if pos <= 0 and neg >= 0 or Stats.textOnly then
         return nil
     end
     return " (" .. number(base) .. (pos > 0 and Infos.Color("+" .. number(pos), Infos.GOOD) or "")
@@ -525,7 +525,9 @@ local function damage(low, high, pos, neg, pct)
         local baseLow, baseHigh = low / pct - pos - neg, high / pct - pos - neg
         local base = (baseLow + baseHigh) * 0.5
         local bonus = (base + pos + neg) * pct - base
-        if bonus >= 0.1 or bonus <= -0.1 then
+        if (bonus >= 0.1 or bonus <= -0.1) and Stats.textOnly then
+            return Infos.Color(text, bonus > 0 and Infos.GOOD or Infos.BAD)
+        elseif bonus >= 0.1 or bonus <= -0.1 then
             local parts = " (" .. Format.Number(max(floor(baseLow), 1)) .. " - " .. Format.Number(max(ceil(baseHigh), 1))
                 .. (pos > 0 and Infos.Color(" +" .. number(pos), Infos.GOOD) or "")
                 .. (neg < 0 and Infos.Color(" " .. number(neg), Infos.BAD) or "")
@@ -952,12 +954,17 @@ ns.Seeds.Contents.stats = named(ORDER)
 -- What failed once isn't read again this session: an error each update would come back with every change.
 local broken = {}
 
--- Its text, and what its tooltip adds after it (its changes).
-local function read(s)
+-- Its text, and what its tooltip adds after it (its changes) where asked, `withParts`: the card's alone; the lines
+-- read their text (Stats.textOnly while they do: the parts made at each of the sheet's events for every line had been
+-- thrown away, the profile of 2026-11-27).
+local function read(s, withParts)
     if broken[s.key] then
         return nil
     end
+    local was = Stats.textOnly
+    Stats.textOnly = not withParts
     local ok, text, parts = pcall(s.value)
+    Stats.textOnly = was
     if not ok then
         broken[s.key] = true
         ns.SafeCall(error, text)
@@ -1000,6 +1007,295 @@ local function wornLink(slot)
     return GetInventoryItemLink("player", slot)
 end
 
+-- What a pass of readings asks the game, asked once (the profile of 2026-11-26: a hover's lines read the character
+-- whole some 150 times, each worn item's stats, kind and name and every aura asked again each time, megabytes a
+-- hover): kept by kind and key (`pass`), let go as what is tried changes and as the values are read again. What the
+-- character is stands longer (`world`, the kinds of Tried.WORLD: the worn items, their links, kinds and stats, the
+-- auras, the quiver; and the tallies its sources alone make, tallyWith): kept from one reading to the next, let go on
+-- the events that change it, an aura's, a bag's and the inventory's only where what they may change differs
+-- (Tried.Check). The profile of 2026-11-27: each of the sheet's events read all of it again, 160 KB, most of them
+-- changing none of it. `make(key)` gives what is kept; nil kept as false. While what is tried is read (WOULD), the
+-- world's is read, what it hasn't kept for the pass alone (an item tried, the gear with it).
+Tried.pass, Tried.world, Tried.stale, Tried.generation = {}, {}, {}, 0
+Tried.WORLD = { stats = true, link = true, kinds = true, auras = true, quiver = true, enchanted = true, gear = true }
+function Tried.NewPass()
+    -- (each kind's table kept, emptied: made anew at each pass, the profile of 2026-11-27)
+    for _, bucket in pairs(Tried.pass) do
+        wipe(bucket)
+    end
+    Tried.Check()
+end
+function Tried.Kept(kind, key, make)
+    local world = Tried.WORLD[kind]
+    local bucket = world and Tried.world[kind]
+    local v = bucket and bucket[key]
+    if v ~= nil then
+        return v
+    end
+    local store = (world and not WOULD) and Tried.world or Tried.pass
+    bucket = store[kind]
+    if not bucket then
+        bucket = {}
+        store[kind] = bucket
+    end
+    v = bucket[key]
+    if v == nil then
+        v = make(key)
+        if v == nil then
+            v = false
+        end
+        bucket[key] = v
+    end
+    return v
+end
+-- What the sources stand on besides the gear and the auras changed (the talents, the spells known, the form, a fight
+-- begun or ended, a weapon's oil or stone): the tallies let go, and the lines drawn again (`generation`: the update's,
+-- Tried.drawn). What the lines' thresholds stand on beside their own values changed (the level, a skill, the gear, the
+-- skill line a hand counts): their numerals worked out again too (`thresholds`, Tried.Numeral's).
+Tried.thresholds = 0
+function Tried.Changed()
+    Tried.world.tallies = nil
+    Tried.generation = Tried.generation + 1
+end
+function Tried.Rethreshold()
+    Tried.thresholds = Tried.thresholds + 1
+    Tried.Changed()
+end
+-- The gear changed, or what the game says of a worn item (its info arrived), or the world entered: all of it let go.
+function Tried.NewWorld()
+    wipe(Tried.world)
+    wipe(Tried.stale)
+    wipe(Tried.updated)
+    Tried.Rethreshold()
+    -- (the form and the hands' skill lines the thresholds now stand on, for the form's next event: Tried.FormChanged)
+    Tried.form = ns.Call(GetShapeshiftFormID) or 0
+    Tried.mainLine, Tried.rangedLine = Tried.SkillLineOf(16), Tried.SkillLineOf(18)
+end
+-- A form taken or left (a stance, the stealth, a druid's), the game's event for others too: what it changes, the
+-- thresholds where a hand's skill line changes with it (a druid's forms').
+function Tried.FormChanged()
+    local form = ns.Call(GetShapeshiftFormID) or 0
+    if form == Tried.form then
+        return
+    end
+    Tried.form = form
+    local main, ranged = Tried.SkillLineOf(16), Tried.SkillLineOf(18)
+    if main ~= Tried.mainLine or ranged ~= Tried.rangedLine then
+        Tried.mainLine, Tried.rangedLine = main, ranged
+        Tried.Rethreshold()
+    else
+        Tried.Changed()
+    end
+end
+for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+    ns.On(event, Tried.NewWorld)
+end
+-- What the game says of an item arrived: all of it read again where the item is a worn one. (The game sends it for
+-- every item any addon asks it about, an auction house's by the hundred, and each had let all of it go, read again at
+-- the next reading the same as it was.)
+function Tried.InfoArrived(_, item)
+    for slot = 0, LAST_SLOT do
+        if GetInventoryItemID("player", slot) == item then
+            Tried.NewWorld()
+            return
+        end
+    end
+end
+ns.On("GET_ITEM_INFO_RECEIVED", Tried.InfoArrived)
+-- (a skill's: Tried.SkillsChanged, below)
+ns.On("PLAYER_LEVEL_UP", Tried.Rethreshold)
+-- (a fight begun or ended changes none of it: the sources none in one, tallyWith's, what it changed checked at its
+-- end, the auras', the gear's and the form's events and Tried.Check)
+for _, event in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
+    "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED" }) do
+    ns.On(event, Tried.Changed)
+end
+-- (the spells': where the passives the sources count are others alone, Tried.SamePassives, below)
+ns.On("UPDATE_SHAPESHIFT_FORM", Tried.FormChanged)
+-- (the character's own, the game told to send its alone: Infos.OnPlayer)
+Infos.OnPlayer("UNIT_LEVEL", Tried.Rethreshold)
+-- (an aura's event: the auras it says were updated, its updateInfo's (UnitConstantsDocumentation's
+-- UnitAuraUpdateInfo), compared alone, Tried.Check: a buff's time renewed reads that buff alone, as the game's own
+-- aura frames read them (Blizzard_ManagedAuraContainer's ProcessUnitAuraUpdate); all of them where it says one came or
+-- went, or the list anew, or where it can't be read: in a fight, the game hiding it)
+Tried.updated = {}
+Infos.OnPlayer("UNIT_AURA", function(_, _, info)
+    local stale = Tried.stale
+    if stale.auras then
+        return
+    end
+    if ns.InCombat() or type(info) ~= "table" or info.isFullUpdate
+        or next(info.addedAuras or Tried.NONE) or next(info.removedAuraInstanceIDs or Tried.NONE) then
+        stale.auras = true
+        return
+    end
+    for _, id in ipairs(info.updatedAuraInstanceIDs or Tried.NONE) do
+        Tried.updated[id] = true
+        stale.updated = true
+    end
+end)
+Infos.OnPlayer("UNIT_INVENTORY_CHANGED", function()
+    Tried.stale.gear = true
+end)
+ns.On("BAG_UPDATE", function()
+    Tried.stale.quiver = true
+end)
+-- What an aura's, a bag's or the inventory's event may have changed, read again at the next reading and compared with
+-- what is kept: let go where it differs (most change nothing the sources read: a buff's time, a stack moved, the
+-- durability). Nothing read where nothing is kept, nor in a fight: the auras hidden there, it is checked at its end.
+function Tried.Check()
+    local stale, world = Tried.stale, Tried.world
+    if not next(stale) or ns.InCombat() then
+        return
+    end
+    local gear = stale.gear and world.gear and world.gear[Tried.NONE]
+    if gear then
+        for slot = FIRST_SLOT, LAST_SLOT do
+            if (gear[slot] and gear[slot].link) ~= GetInventoryItemLink("player", slot) then
+                Tried.NewWorld()
+                return
+            end
+        end
+    end
+    local auras = world.auras and world.auras[1]
+    if auras and (stale.auras or stale.updated and not Tried.SameUpdated(auras)) then
+        local now = Tried.ReadAuras()
+        if not Tried.SameAuras(auras, now) then
+            world.auras[1] = now
+            Tried.Changed()
+        end
+    end
+    wipe(Tried.updated)
+    -- (none kept as false: no quiver now as then is no change)
+    local kept = world.quiver
+    if stale.quiver and kept and kept[1] ~= nil then
+        local quiver, link, slot = kept[1], Tried.QuiverAt()
+        if link ~= (quiver and quiver[1] or nil) or slot ~= (quiver and quiver[2] or nil) then
+            kept[1] = link and { link, slot } or false
+            Tried.Changed()
+        end
+    end
+    wipe(stale)
+end
+-- Whether two readings of an aura are the same for the sources: the same spell, instance, stacks and points (the
+-- game's tables new at each reading); never one whose tooltip names hidden ones (Stats.HiddenParts: the camp's, its
+-- text may change alone). Of the auras: each, in the same order.
+function Tried.SameAura(x, y)
+    if type(y) ~= "table" or x.spellId ~= y.spellId or x.auraInstanceID ~= y.auraInstanceID
+        or x.applications ~= y.applications or ns.HIDDEN_PARTS and ns.HIDDEN_PARTS[x.spellId] then
+        return false
+    end
+    local p, q = x.points, y.points
+    if type(p) == "table" and type(q) == "table" then
+        if #p ~= #q then
+            return false
+        end
+        for k = 1, #p do
+            if p[k] ~= q[k] then
+                return false
+            end
+        end
+        return true
+    end
+    return p == q
+end
+function Tried.SameAuras(a, b)
+    if #a ~= #b then
+        return false
+    end
+    for i = 1, #a do
+        if not Tried.SameAura(a[i], b[i]) then
+            return false
+        end
+    end
+    return true
+end
+-- Whether the auras an event said were updated are each the same as kept (Tried.updated, by instance): each read
+-- alone (GetAuraDataByAuraInstanceID); one not kept, or the game without the call (ns.Call's nil), no.
+function Tried.SameUpdated(auras)
+    local found = 0
+    for _, aura in ipairs(auras) do
+        local id = aura.auraInstanceID
+        if id and Tried.updated[id] then
+            local now = C_UnitAuras and ns.Plain(ns.Call(C_UnitAuras.GetAuraDataByAuraInstanceID, "player", id))
+            if not Tried.SameAura(aura, now) then
+                return false
+            end
+            found = found + 1
+        end
+    end
+    local asked = 0
+    for _ in pairs(Tried.updated) do
+        asked = asked + 1
+    end
+    return found == asked
+end
+-- An item's stats by its link (C_Item.GetItemStats'), kept for the pass.
+function Tried.Stats(link)
+    return link and Tried.Kept("stats", link, C_Item.GetItemStats) or nil
+end
+-- What an item's link says: its id, its permanent enchantment, its own spells while worn (Data/Effects.lua's
+-- ITEM_SPELLS), kept for the pass.
+function Tried.ReadLink(link)
+    local id = tonumber(link:match("item:(%-?%d+)"))
+    local info = { id = id, enchant = tonumber(link:match("item:%-?%d+:(%d+)")), spells = {} }
+    for spell in (id and ns.ITEM_SPELLS and ns.ITEM_SPELLS[id] or ""):gmatch("%d+") do
+        info.spells[#info.spells + 1] = tonumber(spell)
+    end
+    return info
+end
+function Tried.LinkInfo(link)
+    return Tried.Kept("link", link, Tried.ReadLink)
+end
+-- What each slot holds with what is tried in place (the key, WOULD's table or Tried.NONE: WOULD as it is while
+-- read): its link, its stats, what its link says, its set; nothing for an empty slot. With what is tried, a slot it
+-- leaves as it is the worn one's own (Tried.WornGear).
+function Tried.Gear(key)
+    local worn = key ~= Tried.NONE and Tried.WornGear() or nil
+    local gear = {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local link = wornLink(slot)
+        local g = worn and worn[slot]
+        if g and g.link == link then
+            gear[slot] = g
+        elseif link then
+            local _, _, set = Tried.ItemKind(link)
+            gear[slot] = { link = link, stats = Tried.Stats(link), info = Tried.LinkInfo(link), set = set }
+        end
+    end
+    return gear
+end
+-- The gear worn, kept while it is (Tried.world).
+function Tried.WornGear()
+    local was = WOULD
+    WOULD = nil
+    local ok, gear = pcall(Tried.Kept, "gear", Tried.NONE, Tried.Gear)
+    WOULD = was
+    if not ok then
+        error(gear, 0)
+    end
+    return gear
+end
+-- The character's buffs then its debuffs, as the game gives them, kept for the pass; how many buffs, `helpful`.
+Tried.NONE = {}
+function Tried.ReadAuras()
+    local list = {}
+    for _, filter in ipairs(FILTERS) do
+        for i = 1, 255 do
+            local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, filter))
+            if type(aura) ~= "table" then
+                break
+            end
+            list[#list + 1] = aura
+        end
+        list.helpful = list.helpful or #list
+    end
+    return list
+end
+function Tried.Auras()
+    return Tried.Kept("auras", 1, Tried.ReadAuras)
+end
+
 -- A source's name after its icon, so that what it is shows at a glance: an item's, a buff's, a talent's, a passive
 -- spell's, a consumable's (a name alone read as anything: Ikar 2026-11-19, of his mace « Écrasante de défense »'s
 -- +3 defence, "Unclear"; of a scroll's buff « Armure », the same).
@@ -1010,18 +1306,38 @@ local function spellIcon(spell)
     return C_Spell and C_Spell.GetSpellTexture and ns.Plain(ns.Call(C_Spell.GetSpellTexture, spell))
 end
 
--- An item's name in its quality's colour, as the game's tooltips write it, its icon before it.
+-- An item's name in its quality's colour, as the game's tooltips write it, its icon before it; kept by the slot and the
+-- link, while it is worn (Tried.world), one tried there for the pass (Tried.pass).
 local function itemName(link, slot)
-    local name = link:match("%[(.-)%]") or link
+    -- (by slot, then link: no key made, no function, at each asking)
+    local tried = WOULD and WOULD.links and WOULD.links[slot] and 2 or 1
+    local store = tried == 1 and Tried.world or Tried.pass
+    local names = store.names
+    if not names then
+        names = {}
+        store.names = names
+    end
+    local bySlot = names[slot or 0]
+    if not bySlot then
+        bySlot = {}
+        names[slot or 0] = bySlot
+    end
+    local name = bySlot[link]
+    if name then
+        return name
+    end
+    name = link:match("%[(.-)%]") or link
     local rank = GetInventoryItemQuality("player", slot)
-    if WOULD and WOULD.links and WOULD.links[slot] then
+    if tried == 2 then
         -- one tried in that slot: its own quality (C_Item.GetItemInfo's third)
         rank = select(4, pcall(C_Item.GetItemInfo, link))
     end
     local quality = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[type(rank) == "number" and rank or -1]
     name = quality and quality.hex and (quality.hex .. name .. "|r") or name
     local icon = C_Item and C_Item.GetItemInfoInstant and select(6, pcall(C_Item.GetItemInfoInstant, link))
-    return iconed(icon, name)
+    name = iconed(icon, name)
+    bySlot[link] = name
+    return name
 end
 
 -- An effect's points as the game's data has them (Data/Effects.lua): a figure, or for one that grows with its
@@ -1138,15 +1454,22 @@ local function itemKind(link)
     if type(get) ~= "function" then
         return nil
     end
-    local info = { pcall(get, link) }
-    if info[1] then
-        return info[13], info[14], info[17]
+    -- (kept for the pass, Tried.Kept)
+    local kind = Tried.Kept("kinds", link, Tried.KindOf)
+    if kind then
+        return kind[1], kind[2], kind[3]
     end
 end
 
 -- Whether bit k of one of the game's masks is set.
 local function hasBit(mask, k)
     return floor(mask / 2 ^ k) % 2 == 1
+end
+
+Tried.ItemKind = itemKind
+function Tried.KindOf(link)
+    local info = { pcall(C_Item.GetItemInfo, link) }
+    return info[1] and { info[13], info[14], info[17] } or nil
 end
 
 -- The weapons' slots, Enum.WeaponSlot's (main hand, off hand, ranged) by the inventory's (INVSLOT_MAINHAND...).
@@ -1277,7 +1600,8 @@ local function talents()
     end
     local info = config and C_Traits and ns.Call(C_Traits.GetConfigInfo, config)
     if type(info) ~= "table" then
-        return {}
+        -- (none to read yet: the same empty list each time, nothing made)
+        return Tried.NONE
     end
     local list = {}
     for _, tree in ipairs(type(info.treeIDs) == "table" and info.treeIDs or {}) do
@@ -1322,11 +1646,37 @@ local function knownPassives()
     return list
 end
 for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_TALENT_UPDATE",
-    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "SPELLS_CHANGED" }) do
+    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED" }) do
     ns.On(event, function()
         talentList, knownList = nil, nil
     end)
 end
+-- The spells changed (one learnt or unlearnt; the game's event for others too, a form's, an icon's): the passives read
+-- again and compared, the tallies let go only where they are others. (Each of its events had let them go, every
+-- line's sources read again.) The talents have their own events, above.
+function Tried.SamePassives(list)
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    if type(isKnown) ~= "function" then
+        return #list == 0
+    end
+    local n = 0
+    for _, spell in ipairs(ns.PASSIVES or Tried.NONE) do
+        if ns.Call(isKnown, spell) == true then
+            n = n + 1
+            if list[n] ~= spell then
+                return false
+            end
+        end
+    end
+    return n == #list
+end
+ns.On("SPELLS_CHANGED", function()
+    if knownList and Tried.SamePassives(knownList) then
+        return
+    end
+    knownList = nil
+    Tried.Changed()
+end)
 
 -- One spell's share of the value, as a source named `name`: each of its effects that changes it (Data/Effects.lua),
 -- valued by valueOf(count, auras, index, place, fixed) (an aura's points, a talent's rank, the data's own), into the
@@ -1338,14 +1688,125 @@ local function nameOf(text)
     return (tostring(text):gsub("|T.-|t%s*", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
--- `why`: what a figure missing asks, with the source's name in it (L.STAT_WHY_CASTER unless given).
+-- A spell's effects as Data/Effects.lua writes them, read once (the profile of 2026-11-26: each reading of a value's
+-- sources parsed every spell met again, aura, talent, passive and item alike): its effects' count, its auras' count,
+-- each effect { aura, misc, effect index, place among its auras, its points as written }; false for none.
+Tried.parsed = {}
+function Tried.EffectsOf(spell)
+    local p = Tried.parsed[spell]
+    if p == nil then
+        p = false
+        local count, auras, effects = (ns.EFFECTS and ns.EFFECTS[spell] or ""):match("^(%d+),(%d+);(.+)$")
+        if effects then
+            p = { count = tonumber(count), auras = tonumber(auras) }
+            for kind, misc, index, place, fixed in effects:gmatch("(%d+):(%-?%d+):(%d+):(%d+):([^;]*)") do
+                p[#p + 1] = { tonumber(kind), tonumber(misc), tonumber(index), tonumber(place), fixed }
+            end
+        end
+        Tried.parsed[spell] = p
+    end
+    return p
+end
+
+-- Whether one of a spell's effects can change the value read (`t`, sourcesOf's: its spec and its kind of attack),
+-- known once for each: most spells met change none of it, and nothing of them is made then (their row's name, its
+-- tooltip, the function of their points). Kept on the spec, by kind of attack.
+function Tried.Touches(t, spell)
+    local spec = t.spec
+    local byChannel = spec.touched
+    if not byChannel then
+        byChannel = {}
+        spec.touched = byChannel
+    end
+    local channel = t.channel or ""
+    local known = byChannel[channel]
+    if not known then
+        known = {}
+        byChannel[channel] = known
+    end
+    local v = known[spell]
+    if v == nil then
+        v = false
+        local p = Tried.EffectsOf(spell)
+        for i = 1, p and #p or 0 do
+            local kind = p[i][1]
+            if kind == RATING_AURA and spec.rating or wayOf(spec, kind, t.channel) then
+                v = true
+                break
+            end
+        end
+        known[spell] = v
+    end
+    return v
+end
+
+-- `why`: what a figure missing asks, with the source's name in it (L.STAT_WHY_CASTER unless given). `name` the row's,
+-- or what makes it, asked once one of the spell's effects changes the value (most change none of it: their names, an
+-- icon and a game's call each, made for nothing): name(t, spell); valueOf(count, auras, index, place, fixed, t). What
+-- the tally is at (t.aura, t.part, t.talent: the aura, a camp's part of it, the talent) read there, no function made
+-- for each source met (the profile of 2026-11-27: two for each aura and talent that touched the value, a hover's
+-- hundred readings).
+function Tried.AuraName(t)
+    return iconed(ns.Plain(t.aura.icon), ns.Plain(t.aura.name) or "?")
+end
+function Tried.AuraValue(count, auras, index, place, fixed, t)
+    return pointOf(t.aura, count, auras, index, place, fixed)
+end
+function Tried.PartValue(count, auras, index, place, fixed, t)
+    return t.part.points[index] or ownPoints(count, auras, index, place, fixed)
+end
+function Tried.TalentName(t)
+    local talent = t.talent
+    return iconed(spellIcon(talent.spell), talent.name) .. " ("
+        .. string.format(G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), talent.rank, talent.ranks) .. ")"
+end
+function Tried.TalentValue(_, _, index, _, fixed, t)
+    return talentValue(t.talent, index, fixed)
+end
+function Tried.PassiveName(_, spell)
+    return iconed(spellIcon(spell), spellName(spell)) .. " " .. G("PASSIVE_PARENS", "(Passive)")
+end
+-- A row's tooltip, made with its row: the buff's own with its time left (a camp's items' the camp's buff's, which
+-- names them all), the talent's at its rank as the talents' frame shows it, the item in the slot read, else the
+-- spell's own.
+function Tried.TipFor(t, spell)
+    if t.aura then
+        return { aura = ns.Plain(t.aura.auraInstanceID), spell = ns.Plain(t.aura.spellId) }
+    elseif t.talent then
+        return { trait = t.talent.entryID, rank = t.talent.rank, spell = t.talent.spell }
+    elseif t.slot then
+        return { slot = t.slot, spell = spell }
+    end
+    return { spell = spell }
+end
+-- The spells of the auras as kept (Tried.Auras), met already by a tally that reads them all: one set while they
+-- stand, each tally's `seen` falling back on it, what it meets beside its own (the profile of 2026-11-27: each wrote
+-- every aura's spell anew, 127 KB a hover).
+function Tried.SeenOf(auras)
+    local kept = Tried.seenOf
+    if not kept or kept.list ~= auras then
+        local set = {}
+        for _, aura in ipairs(auras) do
+            local spell = ns.Plain(aura.spellId)
+            if spell then
+                set[spell] = true
+            end
+        end
+        kept = { list = auras, meta = { __index = set } }
+        Tried.seenOf = kept
+    end
+    return kept.meta
+end
 local function addSpell(t, spell, name, valueOf, into, why)
     local spec = t.spec
-    local known = ns.EFFECTS and ns.EFFECTS[spell]
-    local count, auras, effects = (known or ""):match("^(%d+),(%d+);(.+)$")
+    local p = Tried.EffectsOf(spell)
+    if not p then
+        return
+    end
     local entry = into
-    for kind, misc, index, place, fixed in (effects or ""):gmatch("(%d+):(%-?%d+):(%d+):(%d+):([^;]*)") do
-        kind, misc = tonumber(kind), tonumber(misc)
+    for i = 1, #p do
+        local e = p[i]
+        local kind, misc, index, place, fixed = e[1], e[2], e[3], e[4], e[5]
         local way, scale = wayOf(spec, kind, t.channel), 1
         if kind == RATING_AURA then
             -- a rating: the value's own among those its mask names, worth what an item's is
@@ -1358,7 +1819,7 @@ local function addSpell(t, spell, name, valueOf, into, why)
         if way and spec.speed and not speedRole(kind, t.mode) then
             way = nil
         end
-        local v = way and valueOf(tonumber(count), tonumber(auras), tonumber(index), tonumber(place), fixed)
+        local v = way and valueOf(p.count, p.auras, index, place, fixed, t)
         local asks = why
         if v and scale == nil then
             -- a rating the game says nothing of now (ratingShare): what it gives unknown
@@ -1377,9 +1838,9 @@ local function addSpell(t, spell, name, valueOf, into, why)
         -- 2026-11-19, Ikar: "other suspicious sources of unknown ?")
         if way and v ~= 0 then
             -- (what its row shows on hover on a card kept open, StatCard.lua's: the aura's or the talent's the caller
-            -- set, else the item in the slot read, else the spell's own)
-            entry = entry or { name = name, kind = t.kind, slot = t.slot,
-                tip = t.tip or (t.slot and { slot = t.slot, spell = spell }) or { spell = spell } }
+            -- is at, else the item in the slot read, else the spell's own: Tried.TipFor)
+            entry = entry or { name = type(name) == "function" and name(t, spell) or name, kind = t.kind,
+                slot = t.slot, tip = Tried.TipFor(t, spell) }
             -- (the schools of a flat change alone: a share's misc is none, Blood Fury's)
             if (spec.schools or spec.schoolKinds and spec.schoolKinds[kind]) and not entry.schools and way == "flat"
                 and not ofStat then
@@ -1598,7 +2059,7 @@ function Tried.SkillChange(line)
         return 0
     end
     local function of(link)
-        local stats = link and C_Item.GetItemStats(link)
+        local stats = Tried.Stats(link)
         return type(stats) == "table" and tonumber(stats[key]) or 0
     end
     local change = 0
@@ -1607,9 +2068,9 @@ function Tried.SkillChange(line)
     end
     return change
 end
--- The quiver or the ammunition pouch worn in a bag's slot (an item of the kind « Carquois », 11), its link and slot; the
--- one tried in its place while what would be is read (`quiver`, itemTried).
-function Tried.WornQuiver()
+-- The quiver or the ammunition pouch worn in a bag's slot (an item of the kind « Carquois », 11), its link and slot
+-- (QuiverAt), kept as one (FindQuiver); the one tried in its place while what would be is read (`quiver`, itemTried).
+function Tried.QuiverAt()
     for bag = 1, NUM_BAG_SLOTS or 4 do
         local slot = C_Container and C_Container.ContainerIDToInventoryID
             and ns.Call(C_Container.ContainerIDToInventoryID, bag)
@@ -1618,6 +2079,17 @@ function Tried.WornQuiver()
         if link and ok and class == (Enum.ItemClass and Enum.ItemClass.Quiver or 11) then
             return link, slot
         end
+    end
+end
+function Tried.FindQuiver()
+    local link, slot = Tried.QuiverAt()
+    return link and { link, slot } or nil
+end
+function Tried.WornQuiver()
+    -- (looked for once a pass, Tried.Kept)
+    local found = Tried.Kept("quiver", 1, Tried.FindQuiver)
+    if found then
+        return found[1], found[2]
     end
 end
 function Tried.Quiver()
@@ -1646,26 +2118,29 @@ function Tried.TakenOff()
 end
 local SKILL_OF_WEAPON = { Sword1H = 43, Axe1H = 44, Bows = 45, Guns = 46, Mace1H = 54, Sword2H = 55, Staff = 136,
     Mace2H = 160, Axe2H = 172, Dagger = 173, Thrown = 176, Crossbow = 226, Wand = 228, Polearm = 229, Unarmed = 162 }
-local function weaponSkill(slot)
-    local line
+-- The skill line a hand counts (its weapon's kind, the fists' empty, a druid's form's), nil for none.
+function Tried.SkillLineOf(slot)
     if select(2, UnitClass("player")) == "DRUID" and (ns.Call(GetShapeshiftForm) or 0) ~= 0 then
-        line = 3014
-    else
-        local link = wornLink(slot)
-        if not link then
-            line = slot == 16 and 162 or nil
-        else
-            local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant, link)
-            local kinds = Enum.ItemWeaponSubclass
-            if ok and kinds and class == (Enum.ItemClass and Enum.ItemClass.Weapon or 2) then
-                for kind, skill in pairs(SKILL_OF_WEAPON) do
-                    if kinds[kind] == subclass then
-                        line = skill
-                    end
-                end
+        return 3014
+    end
+    local link = wornLink(slot)
+    if not link then
+        return slot == 16 and 162 or nil
+    end
+    local line
+    local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant, link)
+    local kinds = Enum.ItemWeaponSubclass
+    if ok and kinds and class == (Enum.ItemClass and Enum.ItemClass.Weapon or 2) then
+        for kind, skill in pairs(SKILL_OF_WEAPON) do
+            if kinds[kind] == subclass then
+                line = skill
             end
         end
     end
+    return line
+end
+local function weaponSkill(slot)
+    local line = Tried.SkillLineOf(slot)
     if not line then
         return false
     end
@@ -1678,6 +2153,17 @@ local function weaponSkill(slot)
     return rank + (ns.Plain(info.modifier) or 0) + Tried.SkillChange(line), (UnitLevel("player") or 0) * 5,
         ns.Plain(info.name) or "?", info
 end
+-- A skill changed (a weapon's, rising as it is used, in a fight too; a profession's): the numerals worked out again
+-- where a hand's own is another (weaponShort's thresholds), nothing else of what is kept standing on a skill (the
+-- profile of 2026-11-27: each had worked every numeral out again, 45 KB a skill-up).
+function Tried.SkillsChanged()
+    local main, ranged = weaponSkill(16), weaponSkill(18)
+    if main ~= Tried.mainSkill or ranged ~= Tried.rangedSkill then
+        Tried.mainSkill, Tried.rangedSkill = main, ranged
+        Tried.Rethreshold()
+    end
+end
+ns.On("SKILL_LINES_CHANGED", Tried.SkillsChanged)
 -- A shield's block as its tooltip writes it (SHIELD_BLOCK_TEMPLATE, « Bloquer : %s »; Forever's data has no field of
 -- it, the client working it out): the worn one's, the one tried's by its link; nil for none, an off hand that isn't a
 -- shield.
@@ -1909,7 +2395,7 @@ local PARTS = {
         local list = {}
         for slot = FIRST_SLOT, LAST_SLOT do
             local link = wornLink(slot)
-            local stats = link and C_Item.GetItemStats(link)
+            local stats = Tried.Stats(link)
             local v = type(stats) == "table" and tonumber(stats.RESISTANCE0_NAME)
             if v and v ~= 0 then
                 list[#list + 1] = { name = itemName(link, slot), points = v, item = true, slot = slot }
@@ -2086,8 +2572,11 @@ end
 -- worn would give too (nextBonuses), rows that are no source. With `full`, all of it tallied though the game says
 -- nothing changes the value, and the tally itself returned third: what would be is compared with it. While WOULD is
 -- set, what the game's sums leave over (the base, « Autres ») is left out: they are the value's as it is.
+-- (how many readings, for the tests: hud/tools/lua/scenarios/kept.lua)
+Stats.readings = 0
 local function sourcesOf(s, withNext, full)
     local spec = s.sources
+    Stats.readings = Stats.readings + 1
     if ns.InCombat() or (spec.when and not spec.when()) then
         return nil
     end
@@ -2110,9 +2599,16 @@ local function sourcesOf(s, withNext, full)
     end
     -- (the gear's stats for it: a list, or what gives the list now, the power's)
     local gearKeys = type(spec.gear) == "function" and spec.gear() or spec.gear
-    local gear = {}
-    for _, key in ipairs(gearKeys) do
-        gear[key] = true
+    -- (kept on the spec where its list is one: read alone)
+    local gear = type(spec.gear) ~= "function" and spec.gearSet
+    if not gear then
+        gear = {}
+        for _, key in ipairs(gearKeys) do
+            gear[key] = true
+        end
+        if type(spec.gear) ~= "function" then
+            spec.gearSet = gear
+        end
     end
     -- what a point of its rating gives now, and of one not had yet (ratingShare); how the character moves, for the
     -- speed (speedRole); `items`, the items' own stats, which the shares of the base raise (the original server's
@@ -2152,28 +2648,33 @@ local function sourcesOf(s, withNext, full)
     end
     -- the auras first, so that a spell met as one isn't named again as a talent's or a passive's; not those of what is
     -- tried takes off (Tried.TakenOff)
-    local auraList, off = {}, WOULD and Tried.TakenOff() or {}
-    for _, filter in ipairs(FILTERS) do
-        for i = 1, 255 do
-            local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, filter))
-            if type(aura) ~= "table" then
-                break
-            end
+    -- (the auras as kept, copied only where what is tried takes some off; the sets' lists made for a set worn: none
+    -- made at each reading for nothing, the profile of 2026-11-27)
+    local auraList, off = Tried.Auras(), WOULD and Tried.Kept("off", WOULD, Tried.TakenOff) or Tried.NONE
+    if next(off) then
+        local left = {}
+        for _, aura in ipairs(auraList) do
             local spell = ns.Plain(aura.spellId)
             if not off[spell] then
-                auraList[#auraList + 1] = aura
+                left[#left + 1] = aura
                 if spell then
                     t.seen[spell] = true
                 end
             end
         end
+        auraList = left
+    else
+        -- (their spells met: the set kept with them, Tried.SeenOf)
+        setmetatable(t.seen, Tried.SeenOf(auraList))
     end
-    local sets, setOrder = {}, {}
+    local sets, setOrder = Tried.NONE, Tried.NONE
     t.kind = "gear"
+    -- (what each slot holds, read once a pass for what is tried: Tried.Gear)
+    local worn = Tried.Kept("gear", WOULD or Tried.NONE, Tried.Gear)
     for slot = FIRST_SLOT, LAST_SLOT do
         t.slot = slot
-        local link = wornLink(slot)
-        local stats = link and C_Item.GetItemStats(link)
+        local g = worn[slot]
+        local link, stats = g and g.link, g and g.stats
         local v, unrated = 0, false
         if type(stats) == "table" then
             for _, key in ipairs(gearKeys) do
@@ -2190,34 +2691,46 @@ local function sourcesOf(s, withNext, full)
         if link and spec.itemLine then
             v = v + (spec.itemLine(slot) or 0)
         end
+        local info = g and g.info
         if link then
             -- one row an item: its stats, and its own spells while it's worn, its « Équipé : » lines, which the game's
             -- stats don't hold (Data/Effects.lua's ITEM_SPELLS; Ikar 2026-11-19: "They shoudl show"); one met as an
-            -- aura left to the aura. A rating the game says nothing of: its row, without a figure
-            local row = { name = itemName(link, slot), points = v ~= 0 and v or nil, kind = "gear", slot = slot,
-                item = true, unsure = unrated or nil }
-            if unrated then
-                t.open = true
-                row.why = string.format(L.STAT_WHY_RATING, nameOf(row.name))
-            end
+            -- aura left to the aura. A rating the game says nothing of: its row, without a figure. None made for an
+            -- item that gives the value nothing (most of them, at each reading: the profile of 2026-11-26)
             t.flat = t.flat + v
-            local id = tonumber(link:match("item:(%-?%d+)"))
-            for spell in (id and ns.ITEM_SPELLS and ns.ITEM_SPELLS[id] or ""):gmatch("%d+") do
-                spell = tonumber(spell)
-                if not t.seen[spell] and needsMet(spell) then
-                    addSpell(t, spell, row.name, ownPoints, row)
+            local touching = false
+            for _, spell in ipairs(info.spells) do
+                if not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
+                    touching = true
+                    break
                 end
             end
-            if row.points or row.share or row.unsure then
-                list[#list + 1] = row
+            if v ~= 0 or unrated or touching then
+                local row = { name = itemName(link, slot), points = v ~= 0 and v or nil, kind = "gear", slot = slot,
+                    item = true, unsure = unrated or nil }
+                if unrated then
+                    t.open = true
+                    row.why = string.format(L.STAT_WHY_RATING, nameOf(row.name))
+                end
+                for _, spell in ipairs(info.spells) do
+                    if not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
+                        addSpell(t, spell, row.name, ownPoints, row)
+                    end
+                end
+                if row.points or row.share or row.unsure then
+                    list[#list + 1] = row
+                end
             end
         end
-        local enchant = link and tonumber(link:match("item:%-?%d+:(%d+)"))
+        local enchant = info and info.enchant
         if enchant and enchant > 0 then
-            addEnchant(t, enchant, enchanted(slot))
+            addEnchant(t, enchant, Tried.Kept("enchanted", slot, enchanted))
         end
-        local _, _, set = itemKind(link or "")
+        local set = g and g.set
         if link and type(set) == "number" and set > 0 then
+            if sets == Tried.NONE then
+                sets, setOrder = {}, {}
+            end
             if not sets[set] then
                 setOrder[#setOrder + 1] = set
             end
@@ -2233,7 +2746,7 @@ local function sourcesOf(s, withNext, full)
         local row = { name = itemName(quiver, select(2, Tried.WornQuiver())), kind = "gear", item = true }
         for spell in (ns.ITEM_SPELLS and ns.ITEM_SPELLS[quiverId] or ""):gmatch("%d+") do
             spell = tonumber(spell)
-            if not t.seen[spell] and needsMet(spell) then
+            if not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
                 addSpell(t, spell, row.name, ownPoints, row)
             end
         end
@@ -2247,7 +2760,7 @@ local function sourcesOf(s, withNext, full)
         -- (not a weapon's that would be another: its oil is on the one held)
         local tried = WOULD and WOULD.links and WOULD.links[w[2]] ~= nil
         local enchants = C_Item and not tried and ns.Call(C_Item.GetWeaponEnchantInfo, w[1])
-        for _, e in pairs(type(enchants) == "table" and enchants or {}) do
+        for _, e in pairs(type(enchants) == "table" and enchants or Tried.NONE) do
             local link = GetInventoryItemLink("player", w[2])
             if type(e) == "table" and e.hasEnchant and e.enchantType ~= PERMANENT and e.enchantID and link then
                 addEnchant(t, e.enchantID, enchanted(w[2]))
@@ -2260,7 +2773,7 @@ local function sourcesOf(s, withNext, full)
         local setName = C_Item and ns.Call(C_Item.GetItemSetInfo, set)
         for pieces, spell in (ns.ITEM_SETS and ns.ITEM_SETS[set] or ""):gmatch("(%d+):(%d+)") do
             pieces, spell = tonumber(pieces), tonumber(spell)
-            if sets[set] >= pieces and not t.seen[spell] and needsMet(spell) then
+            if sets[set] >= pieces and not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
                 addSpell(t, spell, string.format(G("ITEM_SET_BONUS_GRAY", "(%d) Set: %s"), pieces,
                     type(setName) == "string" and setName or "?"), ownPoints)
             end
@@ -2272,55 +2785,50 @@ local function sourcesOf(s, withNext, full)
     t.kind = nil
     for _, aura in ipairs(auraList) do
         local spell = ns.Plain(aura.spellId)
-        if spell then
-            local name = iconed(ns.Plain(aura.icon), ns.Plain(aura.name) or "?")
-            -- (its row's tooltip the buff's own, with its time left; the camp's items' the camp's buff's, which names
-            -- them all)
-            t.tip = { aura = ns.Plain(aura.auraInstanceID), spell = spell }
-            addSpell(t, spell, name, function(count, auras, index, place, fixed)
-                return pointOf(aura, count, auras, index, place, fixed)
-            end)
+        local touches = spell and Tried.Touches(t, spell)
+        local hidden = spell and Stats.HiddenParts(aura)
+        -- (its rows' tooltip the buff's own, with its time left; the camp's items' the camp's buff's: Tried.TipFor)
+        t.aura = (touches or hidden) and aura or nil
+        if touches then
+            addSpell(t, spell, Tried.AuraName, Tried.AuraValue)
+        end
+        if hidden then
             -- the hidden auras its tooltip names (the camp's benefits): a row each, « Camp : » and the item's name with
             -- its icon (Ikar 2026-11-22: "camp: name of the item"), its figures the tooltip's, else the data's
-            for _, part in ipairs(Stats.HiddenParts(aura) or {}) do
+            for _, part in ipairs(hidden) do
                 if not t.seen[part.spell] then
                     t.seen[part.spell] = true
+                    t.part = part
                     addSpell(t, part.spell, iconed(spellIcon(part.spell), string.format(L.STAT_CAMP_PART, part.name)),
-                        function(count, auras, index, place, fixed)
-                            return part.points[index] or ownPoints(count, auras, index, place, fixed)
-                        end)
+                        Tried.PartValue)
                 end
             end
+            t.part = nil
         end
     end
-    t.tip = nil
+    t.aura = nil
     -- what would be drunk or eaten: its spells as auras more, unless they are on already. Their amounts are the
     -- game's data's, of a buff not had yet, given only where they are the buff's own whoever has it (make_effects.py's
     -- fixed: none that grows with a level, a class or a power; no buff's is random, its Variance 0): unmarked, an
     -- elixir's as a meal's (Ikar 2026-11-19, of an elixir's « +50 ? »: "and what is the questio namrk for here ?",
     -- then of the meals' kept marked: "never seen a random buff are you sure about that ?"); the game's question mark
     -- where the data gives no figure
-    for _, spell in ipairs(WOULD and WOULD.uses or {}) do
-        if not t.seen[spell] then
+    for _, spell in ipairs(WOULD and WOULD.uses or Tried.NONE) do
+        if not t.seen[spell] and Tried.Touches(t, spell) then
             addSpell(t, spell, iconed(WOULD.icon, WOULD.name), ownPoints)
         end
     end
     for _, talent in ipairs(talents()) do
-        if not t.seen[talent.spell] and needsMet(talent.spell) then
-            -- (its row's tooltip the talent's own, at its rank, as the talents' frame shows it)
-            t.tip = { trait = talent.entryID, rank = talent.rank, spell = talent.spell }
-            addSpell(t, talent.spell, iconed(spellIcon(talent.spell), talent.name) .. " ("
-                .. string.format(G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), talent.rank, talent.ranks) .. ")",
-                function(_, _, index, _, fixed)
-                    return talentValue(talent, index, fixed)
-                end, nil, L.STAT_WHY_TALENT)
+        if not t.seen[talent.spell] and Tried.Touches(t, talent.spell) and needsMet(talent.spell) then
+            -- (its row's tooltip the talent's own, at its rank, as the talents' frame shows it: Tried.TipFor)
+            t.talent = talent
+            addSpell(t, talent.spell, Tried.TalentName, Tried.TalentValue, nil, L.STAT_WHY_TALENT)
         end
     end
-    t.tip = nil
+    t.talent = nil
     for _, spell in ipairs(knownPassives()) do
-        if not t.seen[spell] and needsMet(spell) then
-            addSpell(t, spell, iconed(spellIcon(spell), spellName(spell)) .. " " .. G("PASSIVE_PARENS", "(Passive)"),
-                ownPoints)
+        if not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
+            addSpell(t, spell, Tried.PassiveName, ownPoints)
         end
     end
     -- A value the game gives the base of (`numbers`): its base and its items' own stats, raised by the shares of the
@@ -3460,17 +3968,21 @@ end
 -- its defence by the original server, 1 % a level (the white hits' ceiling, CAPS.CRITCHANCE). Nil when the game says
 -- nothing.
 local ENEMY = { crit = 5, miss = 5, crushFrom = 15, suppress = 0.2 }
-function ENEMY.blows(have, at)
+-- (a chance held between 0 and 100 %)
+function ENEMY.chance(v)
+    return max(0, min(100, v))
+end
+-- (`into`: the pass's own, filled again: Tried.TakenKept)
+function ENEMY.blows(have, at, into)
     local dodge, parry, block = Tried.Chance("DODGE"), Tried.Chance("PARRY"), Tried.Chance("BLOCK")
     if type(dodge) ~= "number" or type(parry) ~= "number" or type(block) ~= "number" then
         return nil
     end
-    local function chance(v)
-        return max(0, min(100, v))
-    end
+    local chance = ENEMY.chance
     local skill, most = at * 5, level() * 5
     local over = max(0, skill - most) * PERCENT_PER_DEFENSE
-    local t = { crit = chance(ENEMY.crit + (skill - have) * PERCENT_PER_DEFENSE) }
+    local t = into or {}
+    t.crit = chance(ENEMY.crit + (skill - have) * PERCENT_PER_DEFENSE)
     -- (what doesn't land at all: missed, dodged, parried, the avoidance's line; with the blocks, the crushing blows')
     t.evaded = chance(chance(ENEMY.miss - (skill - have) * PERCENT_PER_DEFENSE) + chance(dodge - over)
         + chance(parry - over))
@@ -3485,13 +3997,27 @@ end
 -- doesn't land, and its chance to miss, 5 % and 0.04 % a point of defence either way of the level's most, as the
 -- game's own sheet works it out (Camelot's GetEnemyChanceToMiss, never shown there); the defence and its most for the
 -- sums; nil while the game hides them. What is tried's changes on the defence, the dodge, the parry and the block with
--- them while what would be is read (Tried.Change).
+-- them while what would be is read (Tried.Change). Read once a pass where nothing is tried and nothing gathers what
+-- it stands on (Tried.leaned): the three lines' values and figures, six readings an update (the profile of
+-- 2026-11-27). Read, not written.
 function Stats.Taken()
+    if not WOULD and not Tried.leaned then
+        return Tried.Kept("taken", 1, Tried.TakenKept) or nil
+    end
+    return Tried.TakenNow()
+end
+-- (the pass's, one table filled again at each: a table made and grown at each of the sheet's events, the profile of
+-- 2026-11-27; what is tried's its own)
+Tried.taken = {}
+function Tried.TakenKept()
+    return Tried.TakenNow(Tried.taken)
+end
+function Tried.TakenNow(into)
     local have, at = Tried.Defense(), level()
     if have == nil then
         return nil
     end
-    local t = ENEMY.blows(have, at)
+    local t = ENEMY.blows(have, at, into)
     if t then
         t.have, t.most = have, at * 5
         t.miss = max(0, min(100, ENEMY.miss + (have - t.most) * PERCENT_PER_DEFENSE))
@@ -3528,7 +4054,7 @@ end
 -- none.
 local function numeral(caps)
     local got
-    for n, t in ipairs(caps and caps.tiers or {}) do
+    for n, t in ipairs(caps and caps.tiers or Tried.NONE) do
         local any, all = false, true
         for _, c in ipairs(t.rows) do
             if c.counts then
@@ -3808,6 +4334,13 @@ local CAPS = {
 }
 for _, s in ipairs(LIST) do
     s.caps = CAPS[s.key]
+    -- (the hit's numeral counts the kind of attack the line shows, which may change with its figure the same:
+    -- Tried.Numeral's)
+    if s.key == "HITCHANCE" then
+        s.capsOn = function()
+            return (best(hitBy()))
+        end
+    end
     -- a resistance's most on average, 75 %, five points a level of the enemy; the target's of another level too
     if s.school then
         s.caps = function()
@@ -4069,16 +4602,77 @@ for _, s in ipairs(LIST) do
 end
 
 -- A value's sources as they are (`what` nil) or with `what` in place, all tallied, and the tally. What was being read
--- put back after: a value worked out inside another's reading (Tried.Change).
-local function tallyWith(s, what)
-    local was = WOULD
-    WOULD = what
-    local ok, list, _, t = pcall(sourcesOf, s, true, true)
-    WOULD = was
-    if not ok then
-        error(list, 0)
+-- put back after: a value worked out inside another's reading (Tried.Change). Kept for the pass (Tried.Kept's), by the
+-- value, what is tried and the kind of attack asked, with what its reading stood on, said again where asked
+-- (Tried.leaned): the same reading asked again, a hand's physical damage for each hand and its damage a second, a
+-- line's share for its line and its card (the profile of 2026-11-26: 202 readings a hover, many the same). Read, not
+-- written: who adds to the list copies it. One its sources alone make, as it is, kept while the character stands
+-- (Tried.world, Tried.Pure: the profile of 2026-11-27, each of the sheet's events read the 31 of them again).
+-- Whether what the sources of `s` come to stands on what the character is alone (its gear, auras, talents, spells,
+-- form, level): none of the game's figures read beside (its own value's, a kind of attack's, a rating's, how it moves,
+-- a skill's line, the level's base), none read but on the events that change them. Known once for each.
+function Tried.Pure(s)
+    local pure = s.pure
+    if pure == nil then
+        local spec = s.sources
+        pure = not (s.numbers or s.total or s.parts or spec.when or spec.channel or spec.rating or spec.speed
+            or spec.levelPart or spec.scaledBase or spec.itemLine or type(spec.gear) == "function")
+        s.pure = pure
     end
-    return list or {}, t
+    return pure
+end
+local function tallyWith(s, what)
+    -- (none in a fight, as sourcesOf: what is kept left as it is, for the fight's end)
+    if ns.InCombat() then
+        return Tried.NONE, nil
+    end
+    local asked = Tried.channel
+    local channel = asked and asked[1] == s.key and asked[2] or nil
+    local store = (what == nil and Tried.Pure(s)) and Tried.world or Tried.pass
+    local tallies = store.tallies
+    if not tallies then
+        tallies = {}
+        store.tallies = tallies
+    end
+    -- (by what is tried, then the value: one table for a thing tried, not one for each value; a kind of attack asked,
+    -- a card's effects for each, a table of its own within)
+    local key = what or Tried.NONE
+    local into = tallies[key]
+    if not into then
+        into = {}
+        tallies[key] = into
+    end
+    if channel then
+        local of = into[channel]
+        if not of then
+            of = {}
+            into[channel] = of
+        end
+        into = of
+    end
+    -- (not the speed's: how the character moves changes with no event, the water, a mount; read each second)
+    local kept = not s.sources.speed and into[s]
+    if not kept then
+        local was = WOULD
+        WOULD = what
+        local ok, stands, _, _, t = pcall(Tried.Leaning, sourcesOf, s, true, true)
+        WOULD = was
+        if not ok then
+            error(stands, 0)
+        end
+        -- (the tally itself kept, with what it stood on; none, a record of its own)
+        if t then
+            t.stands, kept = stands, t
+        else
+            kept = { list = Tried.NONE, stands = stands, none = true }
+        end
+        into[s] = kept
+    elseif Tried.leaned then
+        for id in pairs(kept.stands) do
+            Tried.leaned[id] = true
+        end
+    end
+    return kept.list, not kept.none and kept or nil
 end
 
 -- What a tally's named sources come to: what the value stands on (the attributes' shares, the items' own), how many
@@ -4258,23 +4852,39 @@ local function wouldBe(s, what, tried)
     end
     local question, estimate = untold(s, tried)
     unsure = unsure or Tried.DoubtOf(tried, stands) or question
-    -- what the game's sums leave over is the value's as it is: the same in both
+    -- what the game's sums leave over is the value's as it is: the same in both (the reading kept, copied: tallyWith)
     for _, e in ipairs(nowList) do
         if e.other then
+            if wouldList == nowList or not wouldList.copied then
+                wouldList = { unpack(wouldList) }
+                wouldList.copied = true
+            end
             wouldList[#wouldList + 1] = e
         end
     end
-    -- nothing of it would change: the same sources by the same amounts, in whatever order
-    local function written(list)
-        local all = {}
-        for _, e in ipairs(list) do
-            all[#all + 1] = tostring(e.name) .. "\1" .. tostring(e.points) .. "\1" .. tostring(e.share) .. "\1"
-                .. tostring(e.keep)
+    -- nothing of it would change: the same sources by the same amounts, in whatever order (each row matched, nothing
+    -- written out to compare: most lines, for most items)
+    local function same(a, b)
+        if #a ~= #b then
+            return false
         end
-        table.sort(all)
-        return table.concat(all, "\2")
+        local used = {}
+        for _, x in ipairs(a) do
+            local found = false
+            for j, y in ipairs(b) do
+                if not used[j] and x.name == y.name and x.points == y.points and x.share == y.share
+                    and x.keep == y.keep then
+                    used[j], found = true, true
+                    break
+                end
+            end
+            if not found then
+                return false
+            end
+        end
+        return true
     end
-    if not unsure and (not delta or (delta < 0.005 and delta > -0.005)) and written(nowList) == written(wouldList) then
+    if not unsure and (not delta or (delta < 0.005 and delta > -0.005)) and same(nowList, wouldList) then
         return nil
     end
     return { list = wouldList, now = nowList, delta = delta or 0, value = effective and delta and effective + delta,
@@ -4459,19 +5069,29 @@ do
     -- Every such gain the character has now, and those `tried` would bring (a meal tried on a card kept open: its
     -- spells, the data's figures), each { name, per5, every, amount, eating, tip, tried, why }; none in a fight, the
     -- auras' points hidden then.
-    function Stats.Gains(key, tried)
-        local list, seen = {}, {}
-        if ns.InCombat() then
-            return list
+    -- Its buffs those kept (Tried.Auras: the game's tables read once, as they change), and what they give kept with
+    -- the spells it comes from (Tried.GainsNow, Tried.gains: `seen`), read again once the auras kept are others
+    -- (Tried.Check: a new list then), a fight begun or ended, the health's most changed (a share of it a tick) or the
+    -- language; never with a camp's, whose text may change alone (Stats.HiddenParts). What is tried adds its own after
+    -- them, theirs shared. The profile of 2026-11-27: each of the sheet's events read every buff again, a table of the
+    -- game's and three of ours each, 18 KB an event with twenty-five buffs, twice for a caster; each item hovered, again.
+    Tried.gains = {}
+    function Tried.GainsNow(key)
+        local auras, fight, most = Tried.Auras(), ns.InCombat(), ns.Plain(UnitHealthMax("player"))
+        local kept = Tried.gains[key]
+        if kept and kept.auras == auras and kept.fight == fight and kept.most == most and kept.locale == ns.LOCALE then
+            return kept.list, kept.seen
         end
-        for i = 1, 255 do
-            local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL"))
-            if type(aura) ~= "table" then
-                break
-            end
+        local list, seen, camp = {}, {}, false
+        if fight then
+            return list, seen
+        end
+        for i = 1, auras.helpful or 0 do
+            local aura = auras[i]
             local spell = ns.Plain(aura.spellId)
             if spell then
                 seen[spell] = true
+                camp = camp or ns.HIDDEN_PARTS ~= nil and ns.HIDDEN_PARTS[spell] ~= nil
                 local name = iconed(ns.Plain(aura.icon), ns.Plain(aura.name) or "?")
                 local tip = { aura = ns.Plain(aura.auraInstanceID), spell = spell }
                 for _, g in ipairs(gainsOf(key, spell, aura)) do
@@ -4480,7 +5100,7 @@ do
                 end
                 -- the camp's, which its tooltip names: its well's mana
                 if key == "REGEN" then
-                    for _, part in ipairs(Stats.HiddenParts(aura) or {}) do
+                    for _, part in ipairs(Stats.HiddenParts(aura) or Tried.NONE) do
                         local n = part.points[0]
                         if type(part.every) == "number" and part.every > 0 and type(n) == "number" and n > 0 then
                             list[#list + 1] = { name = iconed(spellIcon(part.spell),
@@ -4491,45 +5111,69 @@ do
                 end
             end
         end
-        for _, spell in ipairs(type(tried) == "table" and tried.uses or {}) do
+        for _, g in ipairs(list) do
+            g.why = not g.per5 and string.format(L.STAT_WHY_CASTER, nameOf(g.name)) or nil
+        end
+        if not camp then
+            kept = kept or {}
+            Tried.gains[key] = kept
+            kept.auras, kept.fight, kept.most, kept.locale, kept.list, kept.seen = auras, fight, most, ns.LOCALE, list,
+                seen
+        end
+        return list, seen
+    end
+    function Stats.Gains(key, tried)
+        local now, seen = Tried.GainsNow(key)
+        local uses = type(tried) == "table" and tried.uses
+        if not uses or ns.InCombat() then
+            return now
+        end
+        local list = {}
+        for i, g in ipairs(now) do
+            list[i] = g
+        end
+        for _, spell in ipairs(uses) do
             if not seen[spell] then
                 for _, g in ipairs(gainsOf(key, spell, nil)) do
                     g.name, g.tried = iconed(tried.icon, tried.name or "?"), true
+                    g.why = not g.per5 and string.format(L.STAT_WHY_CASTER, nameOf(g.name)) or nil
                     list[#list + 1] = g
                 end
             end
-        end
-        for _, g in ipairs(list) do
-            g.why = not g.per5 and string.format(L.STAT_WHY_CASTER, nameOf(g.name)) or nil
         end
         return list
     end
 
     -- `key`'s game figures per 5 s by state, the gains (Stats.Gains) and the totals with them, the line's and the
     -- head's; nil in a fight (the game hides its figures, the auras' points) or without mana.
-    function Stats.RegenTotals(key, tried)
+    -- `into`: the line's own, its tables filled again (Stats.RegenLine: three made at each of the sheet's events).
+    function Stats.RegenTotals(key, tried, into)
         if ns.InCombat() then
             return nil
         end
-        local game = {}
+        local a, b, spirit
         if key == "REGEN" then
-            local base, casting = ns.Plain(GetManaRegen())
-            if not hasMana() or type(base) ~= "number" or type(casting) ~= "number" then
+            a, b = ns.Plain(GetManaRegen())
+            if not hasMana() or type(a) ~= "number" or type(b) ~= "number" then
                 return nil
             end
-            game.out, game.cast = base * 5, casting * 5
         else
-            local out, fight = ns.Plain(GetHealthRegen())
-            if type(out) ~= "number" or type(fight) ~= "number" then
+            a, b = ns.Plain(GetHealthRegen())
+            if type(a) ~= "number" or type(b) ~= "number" then
                 return nil
             end
-            local spirit = ns.Plain(GetHealthRegenFromSpirit())
-            game.stand, game.fight = out * 5, fight * 5
+            spirit = ns.Plain(GetHealthRegenFromSpirit())
+        end
+        local r = into or {}
+        local game, totals = r.game or {}, r.totals or {}
+        if key == "REGEN" then
+            game.out, game.cast = a * 5, b * 5
+        else
+            game.stand, game.fight = a * 5, b * 5
             game.seat = game.stand + (type(spirit) == "number" and spirit * 5 * 0.25 or 0)
         end
         local states = key == "REGEN" and MANA_STATES or HEALTH_STATES
         local gains = Stats.Gains(key, tried)
-        local totals = {}
         for _, state in ipairs(states) do
             local sum = floor(game[state] + EPSILON)
             for _, g in ipairs(gains) do
@@ -4539,16 +5183,25 @@ do
             end
             totals[state] = sum
         end
-        return { game = game, totals = totals, gains = gains, states = states }
+        r.game, r.totals, r.gains, r.states = game, totals, gains, states
+        return r
     end
 
-    -- The line's text, all the character gets, and the game's own for the card's head where it differs.
+    -- The line's text, all the character gets, and the game's own for the card's head where it differs (the card's
+    -- alone: Stats.textOnly). Its totals its own, filled again (Tried.regenLine).
+    Tried.regenLine = {}
     function Stats.RegenLine(key)
-        local r = Stats.RegenTotals(key)
+        local into = Tried.regenLine[key] or {}
+        Tried.regenLine[key] = into
+        local r = Stats.RegenTotals(key, nil, into)
         if not r then
             return nil
         end
-        local total, own = Stats.RegenText(key, r.states, r.totals), Stats.RegenText(key, r.states, r.game)
+        local total = Stats.RegenText(key, r.states, r.totals)
+        if Stats.textOnly then
+            return total
+        end
+        local own = Stats.RegenText(key, r.states, r.game)
         return total, own ~= total and string.format(L.STAT_GAME_FIGURE, own) or nil
     end
 
@@ -5189,8 +5842,12 @@ end
 -- card a click keeps open: its foot without what a click does nor the hub's hints, the pointer not being on it.
 -- `again`: the card kept open drawn again, or kept open by the click on what its hover showed, no new look at it.
 local function showCard(owner, s, keep, again)
+    -- (a card drawn anew read anew: a pass of its own, Tried.Kept; one drawn again keeps the pass it is drawn in)
+    if not again then
+        Tried.NewPass()
+    end
     questions = {}
-    local text, parts = read(s)
+    local text, parts = read(s, true)
     local data = { title = (s.title or s.name)(), value = text or "—", detail = text and parts or nil,
         sources = {}, about = {}, effects = {}, tiles = {}, hints = {},
         sourcesTitle = L.STAT_SOURCES, aboutTitle = L.STAT_ABOUT, effectsTitle = L.STAT_EFFECTS }
@@ -5391,24 +6048,23 @@ Stats.Arrow = function(...)
 end
 
 -- `fn` called, what its readings stand on gathered (Tried.leaned: an attribute's index, a value's key), an outer
--- reading's getting them too: that table, then what `fn` returns.
+-- reading's getting them too: that table, then the first three of what `fn` returns (sourcesOf's three, a line's
+-- figure; no table nor function made for them, the profile of 2026-11-27).
 function Tried.Leaning(fn, ...)
     local was = Tried.leaned
     Tried.leaned = {}
-    local result = (function(...)
-        return { n = select("#", ...), ... }
-    end)(pcall(fn, ...))
+    local ok, a, b, c = pcall(fn, ...)
     local stands = Tried.leaned
     Tried.leaned = was
-    if not result[1] then
-        error(result[2], 0)
+    if not ok then
+        error(a, 0)
     end
     if was then
         for id in pairs(stands) do
             was[id] = true
         end
     end
-    return stands, unpack(result, 2, result.n)
+    return stands, a, b, c
 end
 -- What the line of `s` that works out its own figure (`s.would`: the hands', the « A % + B », the sums') would say with
 -- `tried`, and why it asks: the question of a change it stands on that can't be said (an attribute's, a value's:
@@ -5723,26 +6379,28 @@ end
 -- A share and points as the line writes them (« +10 % + 7 »): a part at 0 left out, « 0 » for none; the share green
 -- raised and red lowered (`lower`: the other way, the damage taken's), the points so too, but where they're a total the
 -- sheet writes white (`plain`: a spell power's, the healing's).
+-- (no list nor function made at each line's reading: the profile of 2026-11-27)
+function Tried.Hue(v, lower)
+    return (v > 0) ~= (lower == true) and Infos.GOOD or Infos.BAD
+end
 function Tried.DualText(share, points, lower, plain)
-    local function hue(v)
-        return (v > 0) ~= (lower == true) and Infos.GOOD or Infos.BAD
-    end
-    local parts = {}
+    local first
     local v = floor(share * 10 + 0.5) / 10
     if v ~= 0 then
-        parts[1] = Infos.Color((v > 0 and "+" or "") .. percentText(v), hue(v))
+        first = Infos.Color((v > 0 and "+" or "") .. percentText(v), Tried.Hue(v, lower))
     end
     local p = floor(points + 0.5)
     if p ~= 0 then
         local text
-        if #parts > 0 then
+        if first then
             text = (p > 0 and "+ " or "- ") .. number(math.abs(p))
         else
             text = (p > 0 and not plain and "+" or "") .. number(p)
         end
-        parts[#parts + 1] = plain and text or Infos.Color(text, hue(p))
+        text = plain and text or Infos.Color(text, Tried.Hue(p, lower))
+        return first and (first .. " " .. text) or text
     end
-    return #parts > 0 and table.concat(parts, " ") or "0"
+    return first or "0"
 end
 
 -- A « A % + B » line's share and points now (`s.dual`: the share's holder or the game's figure of it, `gameShare`; the
@@ -5861,6 +6519,11 @@ function Tried.DualCard(data, s, tried)
             if what then
                 for _, e in ipairs((tallyWith(holder, nil))) do
                     if e.other then
+                        -- (the reading kept, copied before adding to it: tallyWith)
+                        if not list.copied then
+                            list = { unpack(list) }
+                            list.copied = true
+                        end
                         list[#list + 1] = e
                     end
                 end
@@ -6048,14 +6711,26 @@ function Tried.Signed(v)
     return v > 0 and Infos.Color("+" .. number(v), Infos.GOOD) or v < 0 and Infos.Color(number(v), Infos.BAD) or "0"
 end
 -- shown only when the character has some (Ikar: "add camo"), the line kept while a fight hides it
+-- (what it has measured on the gear's, the auras' and the talents' events, Tried.Measure, never at each asking: the
+-- folder's section titles ask it at each of its layouts, a hover's lines turning blue laying it out again, 18 readings
+-- of the sources each time; the profile of 2026-11-26)
+Tried.some = {}
 function Tried.WhenSome(key)
+    Tried.some[#Tried.some + 1] = key
     return function()
+        return STAT_BY_KEY[key].had == true
+    end
+end
+function Tried.Measure()
+    if ns.InCombat() then
+        return
+    end
+    -- (what the event may have changed of what is kept, checked first: run before the lines are read again)
+    Tried.Check()
+    for _, key in ipairs(Tried.some) do
         local s = STAT_BY_KEY[key]
-        if not ns.InCombat() then
-            local ok, v = pcall(s.figure)
-            s.had = ok and type(v) == "number" and (v >= 0.5 or v <= -0.5)
-        end
-        return s.had == true
+        local ok, v = pcall(s.figure)
+        s.had = ok and type(v) == "number" and (v >= 0.5 or v <= -0.5)
     end
 end
 
@@ -6096,15 +6771,11 @@ for _, c in ipairs(Tried.CREATURES) do
     local sp = Tried.Holder("VS_SP_" .. c[1], { gear = { "ITEM_MOD_SPELL_DAMAGE_VS_" .. c[1] .. "_SHORT" },
         flat = { [180] = true }, noBase = true, misc = ofType })
     local function write(power, spells)
-        local parts = {}
         power, spells = floor(power + 0.5), floor(spells + 0.5)
-        if power ~= 0 then
-            parts[#parts + 1] = string.format(L.STAT_VS_POWER, number(power))
-        end
-        if spells ~= 0 then
-            parts[#parts + 1] = string.format(L.STAT_VS_SPELLS, number(spells))
-        end
-        return #parts > 0 and Infos.Color(table.concat(parts, " · "), Infos.GOOD) or "0"
+        local a = power ~= 0 and string.format(L.STAT_VS_POWER, number(power)) or nil
+        local b = spells ~= 0 and string.format(L.STAT_VS_SPELLS, number(spells)) or nil
+        local text = a and b and (a .. " · " .. b) or a or b
+        return text and Infos.Color(text, Infos.GOOD) or "0"
     end
     local function figures(what)
         local _, power, pu = Tried.Tally(ap, what)
@@ -6186,36 +6857,38 @@ end
 -- The damage a second, as the game's own sheet works it out (PaperDollFrame_CalculateDPS: the average hit by the
 -- speed; no critical strike, no miss): the melee's both hands', the ranged's; what they would be with what is tried
 -- (Tried.Hand, the hands' own), the game's question after an estimate
+-- (its sum the guarded call's, no function made at each reading: the profile of 2026-11-27)
+function Tried.DpsSum(slots)
+    local sum, asked, any = 0, false, false
+    for _, slot in ipairs(slots) do
+        local low, high, speed, _, _, _, unsure
+        if WOULD then
+            low, high, speed, _, _, _, unsure = Tried.Hand(slot)
+        else
+            if slot == 18 then
+                speed, low, high = ns.Plain(UnitRangedDamage("player"))
+            else
+                local l1, h1, l2, h2 = ns.Plain(UnitDamage("player"))
+                local s1, s2 = ns.Plain(UnitAttackSpeed("player"))
+                if slot == 16 then
+                    low, high, speed = l1, h1, s1
+                else
+                    low, high, speed = l2, h2, s2
+                end
+            end
+        end
+        if low == "unknown" then
+            return nil, true
+        elseif type(low) == "number" and type(high) == "number" and type(speed) == "number" and speed > 0 then
+            sum, any, asked = sum + (low + high) / 2 / speed, true, asked or unsure == true
+        end
+    end
+    return any and sum or nil, asked
+end
 function Tried.DpsOf(slots, tried)
     local was = WOULD
     WOULD = tried
-    local ok, dps, estimate = pcall(function()
-        local sum, asked, any = 0, false, false
-        for _, slot in ipairs(slots) do
-            local low, high, speed, _, _, _, unsure
-            if WOULD then
-                low, high, speed, _, _, _, unsure = Tried.Hand(slot)
-            else
-                if slot == 18 then
-                    speed, low, high = ns.Plain(UnitRangedDamage("player"))
-                else
-                    local l1, h1, l2, h2 = ns.Plain(UnitDamage("player"))
-                    local s1, s2 = ns.Plain(UnitAttackSpeed("player"))
-                    if slot == 16 then
-                        low, high, speed = l1, h1, s1
-                    else
-                        low, high, speed = l2, h2, s2
-                    end
-                end
-            end
-            if low == "unknown" then
-                return nil, true
-            elseif type(low) == "number" and type(high) == "number" and type(speed) == "number" and speed > 0 then
-                sum, any, asked = sum + (low + high) / 2 / speed, true, asked or unsure == true
-            end
-        end
-        return any and sum or nil, asked
-    end)
+    local ok, dps, estimate = pcall(Tried.DpsSum, slots)
     WOULD = was
     if not ok then
         error(dps, 0)
@@ -6403,23 +7076,25 @@ function Tried.Availability()
     end
     return false
 end
-do
-    local watch = CreateFrame("Frame")
-    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_AURA", "CHARACTER_POINTS_CHANGED", "PLAYER_REGEN_ENABLED",
-        "PLAYER_ENTERING_WORLD" }) do
-        watch:RegisterEvent(event)
+-- (the character's auras alone, the game told to send its alone, Infos.OnPlayer: every unit's, a raid's and the
+-- nameplates', had come here to be dropped; the profile of 2026-11-26)
+function Tried.Watch()
+    if InCombatLockdown() then
+        return
     end
-    watch:SetScript("OnEvent", ns.Guarded(function(_, event, unit)
-        if event == "UNIT_AURA" and unit ~= "player" or InCombatLockdown() then
-            return
-        end
-        ns.Later("stat lines shown", function()
-            if Tried.Availability() then
-                Hub.Changed()
-            end
-        end)
-    end))
+    ns.Later("stat lines shown", Tried.Shows)
 end
+function Tried.Shows()
+    Tried.Measure()
+    if Tried.Availability() then
+        Hub.Changed()
+    end
+end
+for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_ENTERING_WORLD" }) do
+    ns.On(event, Tried.Watch)
+end
+Infos.OnPlayer("UNIT_AURA", Tried.Watch)
 
 -- Whether the line of `s` shows: its own button (the attributes' folder open), or a copy's; whether any does. Asked
 -- at each of the game's tooltips of an item or a spell, with no saved data too (refused, as a newer version's is, all
@@ -6447,7 +7122,10 @@ function Tried.AnyShown()
 end
 
 -- What the line of `s` says of what is tried: its figure (LineOf's), false for nothing, WAIT while it isn't worked
--- out yet (`work`: worked out now).
+-- out yet (`work`: worked out now). (LineOfFull: the guarded call's, no function made at each line.)
+function Tried.LineOfFull(s)
+    return Tried.LineOf(s, Tried.Full())
+end
 function Tried.Line(s, work)
     if not Tried.what or not (s.sources or s.would) or Tried.broken[s.key] or ns.InCombat() then
         return false
@@ -6460,9 +7138,7 @@ function Tried.Line(s, work)
     elseif not work then
         return Tried.WAIT
     end
-    local ok, figure = ns.SafeCall(function()
-        return Tried.LineOf(s, Tried.Full())
-    end)
+    local ok, figure = ns.SafeCall(Tried.LineOfFull, s)
     Tried.broken[s.key] = not ok or nil
     got = ok and figure or false
     Tried.lines[s.key] = got
@@ -6476,6 +7152,7 @@ function Tried.Forget(all)
     if all then
         wipe(Tried.queue)
         wipe(Tried.queued)
+        wipe(Tried.worked)
     end
 end
 function Tried.Queue(s)
@@ -6519,6 +7196,8 @@ function Tried.Apply()
         return
     end
     Tried.key, Tried.what = key, what
+    -- (what was read for the last tried let go: a pass of its own, Tried.Kept)
+    Tried.NewPass()
     ns.Later("stat card", redraw)
     Tried.Forget(true)
     for _, s in ipairs(LIST) do
@@ -6689,6 +7368,8 @@ function Stats.ShowSkillSources(tooltip, skill, rank, bonus)
     local s = { key = "SKILL" .. tostring(skill), sources = skillSpec(skill), numbers = function()
         return rank, rank + bonus, max(bonus, 0), min(bonus, 0)
     end }
+    -- (a tooltip drawn anew read anew: a pass of its own, Tried.Kept)
+    Tried.NewPass()
     if not ns.SafeCall(showSources, tooltip, s) then
         brokenSkills[skill] = true
     end
@@ -6726,6 +7407,30 @@ end
 
 -- (a stat whose thresholds raised an error: not asked again this session, as a reading that failed)
 local brokenCaps = {}
+-- A line's numeral (numeral's), worked out again only when its value or what its thresholds stand on beside has
+-- changed: the level, a skill, the gear, a hand's skill line (Tried.thresholds), the kind of attack it shows
+-- (`capsOn`); never again for a line whose thresholds count for none (`unnumbered`, the white hits'). The profile of
+-- 2026-11-27: each of the sheet's events, and each line a hover drew, worked the ten lines' thresholds out again at
+-- four levels, 45 KB an event. Its tail, « II » in gold after the value, made once.
+-- (how many worked out, for the tests: hud/tools/lua/scenarios/kept.lua)
+Stats.numerals = 0
+function Tried.Numeral(s)
+    Stats.numerals = Stats.numerals + 1
+    local caps = s.caps(true)
+    if caps and caps.unnumbered then
+        s.unnumbered = true
+    end
+    return numeral(caps)
+end
+Tried.tails = {}
+function Tried.Tail(mark)
+    local tail = Tried.tails[mark]
+    if not tail then
+        tail = " " .. Infos.Color(mark, TIER)
+        Tried.tails[mark] = tail
+    end
+    return tail
+end
 -- Each read again; one the game hides now keeps its last text, its name and a dash until it has one (a reload in a
 -- fight).
 -- The line wears, after its value, the numeral of the highest level of enemy whose thresholds it reaches (Ikar
@@ -6740,14 +7445,19 @@ local function updateOne(s, work, known)
     end
     Hub.Set(s.item, "label", name)
     if text then
-        local ok, mark = false, nil
-        if s.caps and not brokenCaps[s.key] then
-            ok, mark = ns.SafeCall(function()
-                return numeral(s.caps(true))
-            end)
-            brokenCaps[s.key] = not ok or nil
+        local mark
+        if s.caps and not s.unnumbered and not brokenCaps[s.key] then
+            local on = s.capsOn and s.capsOn() or false
+            if s.capsText == text and s.capsAt == Tried.thresholds and s.capsWith == on then
+                mark = s.capsMark
+            else
+                local ok, got = ns.SafeCall(Tried.Numeral, s)
+                brokenCaps[s.key] = not ok or nil
+                mark = ok and got or nil
+                s.capsText, s.capsAt, s.capsWith, s.capsMark = text, Tried.thresholds, on, mark
+            end
         end
-        local tail = ok and mark and (" " .. Infos.Color(mark, TIER)) or ""
+        local tail = mark and Tried.Tail(mark) or ""
         -- (the line as it is: said again once what is tried has gone, and while a fight hides the value)
         local line = name .. " " .. text .. tail
         if line ~= s.line then
@@ -6766,18 +7476,27 @@ local function updateOne(s, work, known)
         Hub.Set(s.item, "text", name .. " —")
     end
 end
+-- (each worked out in its frame, drawn together once all are, `worked`: the folder laid out once a hover, where each
+-- frame's lines had laid it out again, seven times; the profile of 2026-11-26)
+Tried.worked = {}
 function Tried.Pass()
     for _ = 1, Tried.PER_FRAME do
         local s = table.remove(Tried.queue, 1)
         if not s then
-            return
+            break
         end
         Tried.queued[s.key] = nil
-        updateOne(s, true)
+        Tried.Line(s, true)
+        Tried.worked[#Tried.worked + 1] = s
     end
     if Tried.queue[1] then
         ns.Later("stat lines", Tried.Pass)
+        return
     end
+    for _, s in ipairs(Tried.worked) do
+        updateOne(s)
+    end
+    wipe(Tried.worked)
 end
 
 -- What the lines would say is worked out again only when a value has changed: the bags' and the auras' events come
@@ -6793,7 +7512,9 @@ function Tried.Lowers(s)
     if not s.sources or s.dual or s.numbers or Stats.IsRegen(s) then
         return false
     end
-    for _, e in ipairs(sourcesOf(s) or {}) do
+    -- (its tally, kept: the same sources, the sets' next pieces beside, which count for nothing here; the profile of
+    -- 2026-11-27, each change of a value read every line's sources anew, a hundred KB)
+    for _, e in ipairs((tallyWith(s, nil))) do
         if not (e.base or e.other or e.mistake or e.next or e.idle) and type(e.points) == "number" and e.points < 0 then
             return true
         end
@@ -6817,33 +7538,45 @@ function Stats.Lowered(s, text)
     return text
 end
 
+-- Each line's text as last read (`texts`), and the generation the lines were drawn at (`drawn`): where no text has
+-- changed and nothing they stand on, nothing is drawn again (most of the sheet's events: the profile of 2026-11-27,
+-- each had drawn every line again, its numeral worked out anew, every card kept open drawn again).
+Tried.texts = {}
 local function update()
-    local texts, values = {}, {}
+    -- (the values read again: what a pass kept let go, Tried.Kept)
+    Tried.NewPass()
+    local texts, changed = Tried.texts, Tried.drawn ~= Tried.generation
     for i, s in ipairs(LIST) do
-        texts[i] = read(s) or false
-        values[i] = tostring(texts[i])
+        local text = read(s) or false
+        if texts[i] ~= text then
+            texts[i], changed = text, true
+        end
+        -- (a numeral that stands on more than its line's figure, the kind of attack the hit shows: `capsOn`)
+        if s.capsOn and not changed and s.capsWith ~= nil and s.capsWith ~= (s.capsOn() or false) then
+            changed = true
+        end
     end
-    values = table.concat(values, "\1")
-    if values ~= Tried.values then
-        Tried.values = values
-        Tried.Forget()
-        -- (which lines a source lowers, read again: each line read again where that changed)
-        if not ns.InCombat() and Tried.Lowering() then
-            local again = {}
-            for i, s in ipairs(LIST) do
-                texts[i] = read(s) or false
-                again[i] = tostring(texts[i])
-            end
-            Tried.values = table.concat(again, "\1")
+    if not changed then
+        return
+    end
+    Tried.Forget()
+    -- (which lines a source lowers, read again: each line read again where that changed)
+    if not ns.InCombat() and Tried.Lowering() then
+        for i, s in ipairs(LIST) do
+            texts[i] = read(s) or false
         end
     end
     for i, s in ipairs(LIST) do
         updateOne(s, nil, texts[i])
     end
+    Tried.drawn = Tried.generation
     redraw()
 end
--- (an option changed that changes how they read: UI/Options.lua's)
-Stats.Refresh = update
+-- (an option changed that changes how they read, UI/Options.lua's: all of it read anew)
+Stats.Refresh = function()
+    Tried.NewWorld()
+    update()
+end
 
 -- The movement speed changes with a mount, the water, which no event of the sheet's says: read again each second too,
 -- as the sheet does while it shows (its OnUpdate).
@@ -6990,7 +7723,14 @@ function Stats.ReadValue(s, channel)
     return v
 end
 -- (the values, and what their sources come to: StatCheck.lua's /kh stats, the scenario's cards read again)
-Stats.LIST, Stats.SourcesOf = LIST, sourcesOf
+-- (read anew: a pass of its own, Tried.Kept)
+Stats.LIST = LIST
+function Stats.SourcesOf(...)
+    Tried.NewPass()
+    return sourcesOf(...)
+end
+-- (all of it read anew, what the character is too: /kh stats keeps each card as the game says it now)
+Stats.ReadAnew = Tried.NewWorld
 
 -- The healing done or taken by a share of each heal, in percent, its sources' shares multiplied, or taken by points
 -- on each heal (HEALTAKEN_FLAT, their sum); 0 with none; nil in a fight, as every source.
@@ -7002,8 +7742,9 @@ function Stats.HealShare(key)
     for _, s in ipairs(LIST) do
         if s.key == key then
             local v = share and 1 or 0
-            for _, e in ipairs(sourcesOf(s) or {}) do
-                if type(e.points) == "number" then
+            -- (its tally, kept while the character stands: the same sources, the sets' next pieces beside, no source)
+            for _, e in ipairs((tallyWith(s, nil))) do
+                if type(e.points) == "number" and not e.next and not e.idle then
                     v = share and v * (1 + e.points / 100) or v + e.points
                 end
             end

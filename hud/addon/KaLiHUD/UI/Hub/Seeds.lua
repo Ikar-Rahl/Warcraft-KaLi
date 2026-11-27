@@ -195,23 +195,48 @@ local function settle(f, spec)
     f.align, f.dim = spec.align, spec.dim
 end
 
+-- The bar's left side, its elements' names in their order, as the seeding last read or wrote it (Seeds.Sync's,
+-- `leftSide`): each still where it wrote it (its saved side the left); else read again (Hub.Side, the hub's list
+-- built anew). A first login places each folder it makes there, the list built again before each, ten times (Ikar
+-- 2026-11-27, "Seems suspicious no ?").
+local leftSide, NONE = nil, {}
+local function leftOf(id)
+    for _, name in ipairs(leftSide or NONE) do
+        local s = Hub.Saved(name)
+        if not s or s.side ~= "left" then
+            leftSide = nil
+            break
+        end
+    end
+    if not leftSide then
+        leftSide = {}
+        for _, e in ipairs(Hub.Side("left", id)) do
+            leftSide[#leftSide + 1] = e.name
+        end
+    end
+    return leftSide
+end
 -- Where folder id made as `spec` stands: at its place on the bar's right, or at the inner end of its left side,
--- before those made after it there.
+-- before those made after it there (Hub.Insert's, the left side renumbered: the seeding's own list of it, leftOf).
 local function place(id, spec)
     if spec.side then
         Hub.Insert(id, spec.side, spec.at)
         return
     end
-    local at
-    for i, e in ipairs(Hub.Side("left", id)) do
-        local f = e.isFolder and ns.Folders.Get(e.name)
+    local left, at = leftOf(id), nil
+    for i, name in ipairs(left) do
+        local f = ns.Folders.Get(name)
         local other = f and f.role and SPECS[f.role]
         if other and other.index and other.index > spec.index then
             at = i
             break
         end
     end
-    Hub.Insert(id, "left", at)
+    table.insert(left, at or #left + 1, id)
+    for i, name in ipairs(left) do
+        Hub.Write(name, { side = "left", order = i * 10 })
+    end
+    Hub.Changed()
 end
 
 local function makeFolder(spec)
@@ -317,10 +342,13 @@ end
 -- Folder id, locked, as the code makes it for `role`: its name, icon and settings; its contents in their order, each
 -- macro made for it as made (one missing made anew), its separators titled as made; then those of ours made for it
 -- that its list doesn't name, by their home. What the code no longer puts in it goes: its separators and KaLi HUD's
--- macros deleted, anything else where it goes with no place saved.
-local function sync(id, role)
+-- macros deleted, anything else where it goes with no place saved. One just made (`made`) holds none of its macros nor
+-- its separators yet, nor anything ours that its home doesn't put in it: its members not asked of the hub, which built
+-- its whole list again for each folder made (seventeen times at a first login; Ikar 2026-11-27, "Seems suspicious
+-- no ?"); ours by their home asked without it (Hub.Homed).
+local function sync(id, role, made)
     settle(ns.Folders.Get(id), SPECS[role])
-    local members, bySeed, seps = Hub.InFolder(id), {}, {}
+    local members, bySeed, seps = made and NONE or Hub.InFolder(id), {}, {}
     for _, e in ipairs(members) do
         local m = e.isMacro and ns.Macros.Get(e.name)
         if m and m.seed then
@@ -362,13 +390,13 @@ local function sync(id, role)
     -- by their home: after the list where it has one, else in their own order, no place saved (a skill learnt later
     -- takes its place among them)
     local listed = #order > 0
-    for _, e in ipairs(Hub.Entries()) do
-        if e.ours and not e.isCopy and type(e.obj) == "table" and e.obj.home == role and not keep[e.name] then
+    for _, name in ipairs(Hub.Homed(role)) do
+        if not keep[name] then
             if listed then
-                add(e.name)
+                add(name)
             else
-                keep[e.name] = true
-                Hub.Unplace(e.name)
+                keep[name] = true
+                Hub.Unplace(name)
             end
         end
     end
@@ -392,7 +420,8 @@ end
 -- One locked folder as the code makes it: made at its place if it isn't there (a first install's, or one a later
 -- build adds), then, shown or taken off the HUD, holding what the code says.
 local function lockOne(spec)
-    sync(ns.Folders.ByRole(spec.role) or makeFolder(spec), spec.role)
+    local id = ns.Folders.ByRole(spec.role)
+    sync(id or makeFolder(spec), spec.role, not id)
 end
 
 -- Every locked folder as the code makes it, each whole or not at all on its own (History.Attempt): one that raises an
@@ -404,17 +433,27 @@ function Seeds.Sync()
     if InCombatLockdown() then
         return false
     end
+    -- (the left side read again once at least, at each: leftOf)
+    leftSide = nil
+    local changed = false
     for _, spec in ipairs(LOCKED) do
-        ns.History.Attempt(lockOne, spec)
+        local _, _, did = ns.History.Attempt(lockOne, spec)
+        changed = changed or did
     end
     for _, id in ipairs(ns.Folders.List()) do
         local spec = Seeds.FolderSpec(id)
         if spec and not spec.locked then
-            ns.Folders.Get(id).name = spec.name()
+            local f, name = ns.Folders.Get(id), spec.name()
+            changed = changed or f.name ~= name
+            f.name = name
             ns.Folders.Refresh(id)
         end
     end
-    Hub.Changed()
+    -- (the hub drawn again where something changed alone: at most logins nothing does, and its list was built once
+    -- more for nothing, at each; Ikar 2026-11-27)
+    if changed then
+        Hub.Changed()
+    end
     return true
 end
 
