@@ -3835,5 +3835,65 @@ other question marks." Each answer its own commit.
   boss at full skill (`meleeMissChances = { 5.0, 5.2, 5.4, 9.0 }`, declared and unused in `PaperDollFrameStats.lua`);
   the original game measured more (0.1 % to 0.2 % a point, 8 % or 9 % against the boss, 3 % to 4.8 % of critical
   strike suppressed); the Forever guides say it is still being checked. The cards keep both figures, marked, until
-  Ikar rules: the game's code alone, or a measure in game (a probe counting the misses, dodges and glancing blows by
-  the enemy's level).
+  measured: Ikar's ruling, "Add probes. For everything that you are still unsure." (the entry below).
+
+**The probes in play, 2026-11-27.** Ikar: "Add probes. For everything that you are still unsure." KaLiHUD_Probe (the
+development addon, never in a release) now measures as Ikar plays, nothing asked, and keeps it all in KaLiHUDProbeDB;
+`hud/tools/probe_report.py` reads it after a `/reload` and sets each measure, with its 95 % range, against what the game's
+code and the original game say (a rule "in" or "out" of the range); `/khprobe data` says in the game how much is held.
+- **Combat's outcomes.** This build keeps the combat log to its secure code (`C_CombatLogSecure.GetCurrentEventInfo`,
+  « SecureOnly »; the old name only where the deprecation fallbacks load): no addon reads it. `UNIT_COMBAT` stays open,
+  its outcome and flag plain, its amount secret (the docs' `SecretValue`): the probe counts by them. Your blows on your
+  target, alone and with no pet (whose else could they be): by its level against yours and its defence over your
+  weapon skill, misses, dodges, parries, blocks, glancing blows, critical strikes, with the sheet's critical strike and
+  hit and the game's own glancing chance at that defence summed beside (what a point of weapon skill short costs, the
+  enemies above, a raid boss's, the white hits' ceiling, the critical strike's suppression). The blows on you while your
+  target attacks you, by its weapon skill over your defence, against your sheet's dodge, parry and block (what a level
+  above takes off them, the crushing blows). Your spells' misses (« RESIST ») by school and level (the 1 % that no hit
+  takes away). Every unit the game tells outcomes for, counted: whether it tells your target's at all, which this
+  build's own code never asks (Blizzard listens for the player's, the pet's and a vehicle's alone): if not, your blows go
+  unmeasured. A glancing blow's damage is measured only where the game gives its amount plain. A parry's facing can't
+  be known (from behind none): read as seen.
+- **What each thing changes.** The sheet's values (34: the attributes, the attack powers, the chances, the block value,
+  the armour and resistances, the most health and mana, the regenerations, the spell power and healing, the hits, the
+  defence, the speed and the damage) read before and after one aura, oil or stone, worn item, talent rank or form alone
+  came, went or changed, out of a fight, a second after the last of the events (the values' own among them: the game
+  sends a value a moment after the thing, and one that moved alone moves the baseline, never charged to the next
+  thing); the difference kept by it, its average and its last, with an aura's points as the game gives them: a buff
+  another player cast, a meal's, an imbue the data lacks (Ikar's cards had attack power « Autres +193 »), an item's
+  whose figures follow its level, a talent's rank. Two changes at once, nothing kept.
+- **What the character is**, at each login, level gained, change of gear, fight's end: its block value against its
+  strength, its shield and its gear's own (the classes' rule, on every character Ikar plays), its class's own share of
+  the dodge and the melee critical strike as the cards work it out (each class's, by level), its bases by level
+  (Forever's own curve), what each rating point is worth at its level, the health its spirit regenerates (each class's
+  slope), its fists' damage.
+- **What a fight keeps secret**, a second into each: fifteen of the calls the cards read, counted plain or secret.
+- **Mixed in, the report can't tell apart:** a ranged shot's outcomes with the melee blows (both physical, from you at
+  your target), an off hand's (which misses more with two weapons) with the main hand's, a weapon's proc or Lightning
+  Shield's discharges with your spells' (each its own table, perhaps). Read them alone where it matters: melee alone,
+  one weapon, no shield.
+- **The health regained standing and sitting**, `/khprobe regen`: out of a fight with a quarter of the health or more to
+  regain, ten seconds standing, the character sat down (`DoEmote`), ten seconds sitting, stood up again; the health a
+  second each way, from the first rise of the health to the last (whole ticks: a window's edges, between two, swing a
+  rate by a fifth, more than 4/3 and 3/2 are apart), and their ratio (4/3 the game's sheet, 3/2 the original server),
+  the game's own figures in each (its whole and its spirit's), the buffs it had; a health event with no rise not timed
+  from. Where the game keeps the health secret (`UnitHealth`'s docs: `SecretReturns`, wherever this build keeps
+  anything secret), its own figures alone, standing and sitting, and said so: it had asked for a quarter of the health
+  lost, again and again (the second review).
+- **The report** sets the blows on you against your level's own skill (the sheet's dodge, parry and block already
+  count your defence: less 0.04 % a point of the enemy's skill over it), the crushing blows by its skill over your
+  defence or over your level's, whichever is more; a raid boss's rules by a gap it can't know are left out.
+- Held: the smoke's block « The probe's measures in play » (each count, the group's and another striker's left out, a
+  figure a fight keeps secret as last read, an aura's come and gone, two at once nothing, a value sent late, a level's
+  facts with the gear's block value, a fight's secrets and the game's own answers, the regen measured sitting, rise to
+  rise, a health kept secret); eighteen breaks. Not held: the wait of a second after the last event (the fake runs its
+  timers at once, whatever their delay), and a unit pair the game keeps secret never compared (`truly`: the fake
+  compares a secret with true without an error). The review of the same day found the late value, the regeneration's
+  edges, the gear's block value and the report's three rules short; the second, a fight that keeps the sheet's figures
+  secret (their docs' `SecretWhenUnitStatsRestricted`, when unknown): each sum over all the blows had read low, and a
+  defence kept secret had left the blows on you uncounted. Now each sum has its own count, a figure kept secret is the
+  one read last plain (as a target is chosen, as a fight starts, at each change out of one: `steady`), counted so, the
+  report saying how many; a fight counts the game's own answers too (`C_Secrets`: whether this build keeps anything
+  secret at all, the unit stats, the auras). `KaLiHUD` lends the probe its reading of a weapon skill
+  (`Stats.WeaponSkill`). Offline only: what the game tells in play is the probe's own first
+  finding.

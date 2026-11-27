@@ -5,6 +5,13 @@
 --   /khprobe blocked      the blocked actions and Lua warnings seen since login
 --   /khprobe talents      every talent of the class's trees: its ranks, the game's tooltip at each, KaLi HUD's values
 --   /khprobe show         the report so far
+--   /khprobe regen        the regenerations as the game gives them, then the health regained measured standing and
+--                         sitting (it sits the character down and stands it up; a quarter of the health to regain),
+--                         the game's own figures alone where it keeps the health secret
+--   /khprobe data         how much the measures in play hold (combat, effects, regen; hud/tools/probe_report.py reads
+--                         them after a /reload)
+-- In play, with nothing asked: combat's outcomes (UNIT_COMBAT), what each aura, oil, item, talent or form changes, and
+-- what the character is at each login, level and change of gear (each kept in KaLiHUDProbeDB).
 KaLiHUDProbeDB = KaLiHUDProbeDB or {}
 local frame = CreateFrame("Frame")
 local report
@@ -481,6 +488,692 @@ local function regenProbe()
         five(health), five(fight), five(spirit), five(spiritFight)))
 end
 
+-- ---------- What the cards can't settle, measured in play ----------
+-- Ikar 2026-11-27, of the cards' question marks: "Add probes. For everything that you are still unsure." Each kept in
+-- KaLiHUDProbeDB and read offline by hud/tools/probe_report.py, which sets each measure against what the game's code
+-- and the original game say. Nothing of the game's changes (but /khprobe regen's sitting down and standing up). A value
+-- the game keeps secret (issecretvalue) is never computed with: left out, or, for the sheet's figures beside the
+-- blows, the one read last plain.
+local function plain(v)
+    if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then
+        return nil
+    end
+    return v
+end
+local function store(name)
+    local t = KaLiHUDProbeDB[name]
+    if type(t) ~= "table" then
+        t = {}
+        KaLiHUDProbeDB[name] = t
+    end
+    return t
+end
+local function slot(t, k)
+    local v = t[k]
+    if type(v) ~= "table" then
+        v = {}
+        t[k] = v
+    end
+    return v
+end
+local function add(t, k, v)
+    if v ~= nil then
+        t[k] = (t[k] or 0) + v
+    end
+end
+local function hud()
+    return KaLiHUDDev and KaLiHUDDev.ns
+end
+-- The main hand's weapon skill as KaLi HUD reads it (its kind's skill line, a druid's form's), nil unread.
+local function weaponSkill()
+    local ns = hud()
+    local fn = ns and ns.Stats and ns.Stats.WeaponSkill
+    return fn and plain((call(fn, 16))) or nil
+end
+local function fail(where, err)
+    local list = store("measureErrors")
+    if #list < 50 then
+        list[#list + 1] = date("%m-%d %H:%M:%S") .. " " .. where .. ": " .. tostring(err)
+    end
+end
+local function outOfFight()
+    return not InCombatLockdown() and not (UnitAffectingCombat and UnitAffectingCombat("player"))
+end
+
+-- Combat's outcomes as the game tells them to addons (UNIT_COMBAT: the outcome and its flag; its amount secret, kept
+-- only where it isn't; this build keeps the combat log to its secure code, C_CombatLogSecure). What the cards ask: a
+-- point of weapon skill short, the enemies above, the glancing blows, the critical strikes; your dodge, parry and block
+-- against them; the spells' misses.
+-- - Yours on your target, alone (no group, no pet: whose else could they be): physical by its level against yours and
+--   its defence over your weapon skill (a raid boss's, level unknown: 99 and -999), the sheet's critical strike and hit
+--   and the game's own glancing chance at that defence summed beside to set against them; a spell's by its school.
+-- - The blows on you while your target is attacking you, physical, by its level against yours and its weapon skill
+--   over your defence, the sheet's dodge, parry and block summed beside.
+-- - Every unit the game tells them for, counted: whether it tells them for your target at all.
+-- The sheet's figures may be secret in a fight (their docs' SecretWhenUnitStatsRestricted, when unknown): each is then
+-- the one read last plain (`steady`: out of a fight at each change, at a new target, as a fight starts), each sum with
+-- its own count beside and how many of it were so kept (the review of 2026-11-27: a sum short of its secret readings,
+-- over all the blows, had read low, and a defence kept secret had left the blows on you uncounted).
+local OUTCOMES = { WOUND = true, MISS = true, DODGE = true, PARRY = true, BLOCK = true, DEFLECT = true, ABSORB = true,
+    IMMUNE = true, EVADE = true, RESIST = true }
+local steady = {}
+-- A figure of the game's as it is, else as last read plain; true beside where it is the kept one.
+local function reading(key, fn, ...)
+    local v = plain((call(fn, ...)))
+    if v ~= nil then
+        steady[key] = v
+        return v, false
+    end
+    return steady[key], true
+end
+-- A figure summed into a bucket, its count, and its kept readings'.
+local function summed(bucket, name, v, kept)
+    if v ~= nil then
+        add(bucket, name .. "Sum", v)
+        add(bucket, name .. "N", 1)
+        add(bucket, name .. "Kept", kept and 1 or nil)
+    end
+end
+-- (a yes the game may keep secret, never compared then: no; UnitIsUnit's on a restricted map)
+local function truly(v)
+    return not (issecretvalue and issecretvalue(v)) and v == true
+end
+local function defenseSkill()
+    local base, mod = call(UnitDefenseSkill, "player")
+    base, mod = plain(base), plain(mod)
+    if base then
+        steady.defense = base + (mod or 0)
+        return steady.defense, false
+    end
+    return steady.defense, true
+end
+-- The sheet's figures read while they are plain, for a fight that keeps them secret: the target's glancing chance at
+-- its defence with your skill.
+local function steadyRead()
+    for key, fn in pairs({ crit = GetCritChance, hit = GetHitModifier, spellHit = GetSpellHitModifier,
+        dodge = GetDodgeChance, parry = GetParryChance, block = GetBlockChance }) do
+        reading(key, fn)
+    end
+    defenseSkill()
+    local level, skill = plain(UnitLevel("target")), weaponSkill()
+    if level and level > 0 and skill then
+        reading("glance " .. skill .. " " .. level * 5, GetGlancingBlowChance, skill, level * 5)
+        reading("penalty " .. skill .. " " .. level * 5, GetGlancingBlowPenalty, skill, level * 5)
+    end
+end
+local function count(bucket, event, flag, amount)
+    add(bucket, "n", 1)
+    add(bucket, event, 1)
+    if type(flag) == "string" and flag ~= "" then
+        add(bucket, flag, 1)
+    end
+    local v = event == "WOUND" and plain(amount)
+    if v then
+        local kind = (type(flag) == "string" and flag ~= "") and flag or "NORMAL"
+        add(bucket, "dmg " .. kind, v)
+        add(bucket, "dmgN " .. kind, 1)
+    end
+end
+local function combat(unit, event, flag, amount, school)
+    local t = store("combat")
+    add(slot(t, "units"), tostring(unit), 1)
+    if not OUTCOMES[event] or (unit ~= "target" and unit ~= "player") then
+        return
+    end
+    local me, level = plain(UnitLevel("player")), plain(UnitLevel("target"))
+    if not (me and level) or not truly(call(UnitCanAttack, "player", "target")) then
+        return
+    end
+    local diff = level < 0 and 99 or level - me
+    if unit == "target" then
+        if truly(call(IsInGroup)) or truly(call(UnitExists, "pet")) then
+            return
+        end
+        local bucket
+        if school == 1 then
+            local skill = weaponSkill()
+            if not skill then
+                return
+            end
+            local defense = level < 0 and -999 or level * 5
+            bucket = slot(slot(slot(t, "out"), diff), defense < 0 and -999 or defense - skill)
+            summed(bucket, "crit", reading("crit", GetCritChance))
+            summed(bucket, "hit", reading("hit", GetHitModifier))
+            if defense > 0 then
+                local glancing, keptGlancing = reading("glance " .. skill .. " " .. defense, GetGlancingBlowChance, skill,
+                    defense)
+                local penalty, keptPenalty = reading("penalty " .. skill .. " " .. defense, GetGlancingBlowPenalty, skill,
+                    defense)
+                summed(bucket, "glance", glancing and glancing * 100, keptGlancing)
+                summed(bucket, "penalty", penalty and penalty * 100, keptPenalty)
+            end
+        else
+            bucket = slot(slot(slot(t, "spell"), diff), tostring(school))
+            summed(bucket, "hit", reading("spellHit", GetSpellHitModifier))
+        end
+        count(bucket, event, flag, amount)
+    elseif school == 1 and truly(call(UnitIsUnit, "targettarget", "player")) then
+        local defense, keptDefense = defenseSkill()
+        if not defense then
+            return
+        end
+        local bucket = slot(slot(slot(t, "incoming"), diff), level < 0 and -999 or level * 5 - defense)
+        add(bucket, "defenseKept", keptDefense and 1 or nil)
+        summed(bucket, "dodge", reading("dodge", GetDodgeChance))
+        summed(bucket, "parry", reading("parry", GetParryChance))
+        summed(bucket, "block", reading("block", GetBlockChance))
+        count(bucket, event, flag, amount)
+    end
+end
+
+-- The sheet's values, each read alone: what an aura, a weapon's oil or stone, an item, a talent or a form changes,
+-- measured by them (effects, below).
+local function sum3(fn)
+    local a, b, c = call(fn, "player")
+    a, b, c = plain(a), plain(b), plain(c)
+    return a and (a + (b or 0) + (c or 0)) or nil
+end
+local function best(fn, from, to)
+    local most
+    for school = from, to do
+        local v = plain((call(fn, school)))
+        if v and (not most or v > most) then
+            most = v
+        end
+    end
+    return most
+end
+local VALUES = {
+    { "strength", function() return select(2, call(UnitStat, "player", 1)) end },
+    { "agility", function() return select(2, call(UnitStat, "player", 2)) end },
+    { "stamina", function() return select(2, call(UnitStat, "player", 3)) end },
+    { "intellect", function() return select(2, call(UnitStat, "player", 4)) end },
+    { "spirit", function() return select(2, call(UnitStat, "player", 5)) end },
+    { "attack power", function() return sum3(UnitAttackPower) end },
+    { "ranged attack power", function() return sum3(UnitRangedAttackPower) end },
+    { "melee crit", function() return call(GetCritChance) end },
+    { "ranged crit", function() return call(GetRangedCritChance) end },
+    { "spell crit", function() return best(GetSpellCritChance, 2, 7) end },
+    { "dodge", function() return call(GetDodgeChance) end },
+    { "parry", function() return call(GetParryChance) end },
+    { "block", function() return call(GetBlockChance) end },
+    { "block value", function() return call(GetShieldBlock) end },
+    { "armor", function() return select(2, call(UnitArmor, "player")) end },
+    { "fire resistance", function() return select(2, call(UnitResistance, "player", 2)) end },
+    { "nature resistance", function() return select(2, call(UnitResistance, "player", 3)) end },
+    { "frost resistance", function() return select(2, call(UnitResistance, "player", 4)) end },
+    { "shadow resistance", function() return select(2, call(UnitResistance, "player", 5)) end },
+    { "arcane resistance", function() return select(2, call(UnitResistance, "player", 6)) end },
+    { "health", function() return call(UnitHealthMax, "player") end },
+    { "mana", function() return call(UnitPowerMax, "player", 0) end },
+    { "health regen", function() return call(GetHealthRegen) end },
+    { "health regen in fight", function() return select(2, call(GetHealthRegen)) end },
+    { "mana regen", function() return call(GetManaRegen) end },
+    { "mana regen casting", function() return select(2, call(GetManaRegen)) end },
+    { "spell power", function() return best(GetSpellBonusDamage, 2, 7) end },
+    { "healing", function() return call(GetSpellBonusHealing) end },
+    { "hit", function() return call(GetHitModifier) end },
+    { "spell hit", function() return call(GetSpellHitModifier) end },
+    { "defense", function() return sum3(UnitDefenseSkill) end },
+    { "attack speed", function() return call(UnitAttackSpeed, "player") end },
+    { "damage low", function() return call(UnitDamage, "player") end },
+    { "damage high", function() return select(2, call(UnitDamage, "player")) end },
+}
+local function snapshot()
+    local t = {}
+    for _, v in ipairs(VALUES) do
+        local ok, x = pcall(v[2])
+        t[v[1]] = ok and plain(x) or nil
+    end
+    return t
+end
+
+-- What the character holds that changes those values, each by a key: its auras (by spell), its weapons' oils and
+-- stones (by enchantment), its worn items (by slot), its talents' ranks (by node), its form; and its level, which
+-- changes everything.
+local function holdings()
+    local h = { aura = {}, enchant = {}, item = {}, talent = {}, form = tostring((call(GetShapeshiftFormID))),
+        level = plain(UnitLevel("player")) }
+    for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
+        for i = 1, 40 do
+            local a = C_UnitAuras and call(C_UnitAuras.GetAuraDataByIndex, "player", i, filter)
+            if type(a) ~= "table" then
+                break
+            end
+            local spell = plain(a.spellId)
+            if spell then
+                h.aura[spell] = { name = tostring(a.name), points = dump(a.points), stacks = plain(a.applications) }
+            end
+        end
+    end
+    for name, slotId in pairs(Enum.WeaponSlot or {}) do
+        local list = C_Item and call(C_Item.GetWeaponEnchantInfo, slotId)
+        for _, e in ipairs(type(list) == "table" and list or {}) do
+            if type(e) == "table" and e.hasEnchant and plain(e.enchantID) and e.enchantType ~= 1 then
+                h.enchant[name .. " " .. e.enchantID] = { name = "enchantment " .. e.enchantID .. " (" .. name .. ")" }
+            end
+        end
+    end
+    for slotId = 1, 19 do
+        local link = GetInventoryItemLink("player", slotId)
+        h.item[slotId] = link and { name = tostring(link:match("%[(.-)%]")), link = link:match("|H(item:[^|]*)") } or false
+    end
+    local config = C_ClassTalents and call(C_ClassTalents.GetActiveConfigID)
+    local info = type(config) == "number" and C_Traits and call(C_Traits.GetConfigInfo, config)
+    for _, tree in ipairs(type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs or {}) do
+        local nodes = call(C_Traits.GetTreeNodes, tree)
+        for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
+            local n = call(C_Traits.GetNodeInfo, config, node)
+            local rank = type(n) == "table" and plain(n.activeRank) or 0
+            if rank > 0 then
+                h.talent[node] = { name = "talent node " .. node .. " rank " .. rank, rank = rank }
+            end
+        end
+    end
+    return h
+end
+-- The one thing that differs between two holdings, as (kind, key, it, sign): +1 come, -1 gone; nil if none or more.
+local function oneChange(a, b)
+    if a.level ~= b.level then
+        return nil
+    end
+    local found, n = nil, 0
+    if a.form ~= b.form then
+        -- (a form left, its effect the other way; one taken from another, both: kept as the pair)
+        if b.form == "nil" then
+            n, found = n + 1, { "form", a.form, { name = "form " .. a.form }, -1 }
+        else
+            n, found = n + 1, { "form", a.form == "nil" and b.form or (a.form .. " > " .. b.form),
+                { name = "form " .. b.form }, 1 }
+        end
+    end
+    for _, kind in ipairs({ "aura", "enchant", "talent" }) do
+        for k, v in pairs(b[kind]) do
+            local was = a[kind][k]
+            if not was then
+                n, found = n + 1, { kind, k, v, 1 }
+            elseif kind == "talent" and was.rank ~= v.rank then
+                n, found = n + 1, { "talent rank", k .. " " .. was.rank .. " > " .. v.rank, v, 1 }
+            elseif kind == "aura" and was.points ~= v.points then
+                n, found = n + 1, { "aura points", k .. " " .. was.points .. " > " .. v.points, v, 1 }
+            end
+        end
+        for k, v in pairs(a[kind]) do
+            if not b[kind][k] then
+                n, found = n + 1, { kind, k, v, -1 }
+            end
+        end
+    end
+    for slotId = 1, 19 do
+        local was, now = a.item[slotId], b.item[slotId]
+        if (was and was.link) ~= (now and now.link) then
+            if now and not was then
+                n, found = n + 1, { "item", now.link, now, 1 }
+            elseif was and not now then
+                n, found = n + 1, { "item", was.link, was, -1 }
+            else
+                n, found = n + 1, { "swap", was.link .. " > " .. now.link, { name = was.name .. " > " .. now.name }, 1 }
+            end
+        end
+    end
+    if n == 1 then
+        return unpack(found)
+    end
+end
+-- Out of a fight, a second after the last of these events (a thing's and the values' own: the game sends the values a
+-- moment after the thing): the one thing that differs, its values' difference kept by it (the average and the last,
+-- with the aura's points as the game gives them); nothing kept where two changed at once, or nothing did (the values
+-- that moved alone taken as they are, never charged to the next thing).
+local before, beforeValues, pending = nil, nil, 0
+local function effectsCheck()
+    if not outOfFight() then
+        before, beforeValues = nil, nil
+        return
+    end
+    local now, values = holdings(), snapshot()
+    if before then
+        local kind, key, it, sign = oneChange(before, now)
+        if kind then
+            local e = slot(slot(store("effects"), kind), tostring(key))
+            e.name, e.points, e.level = it.name, it.points, now.level
+            e.n = (e.n or 0) + 1
+            local sum, last = slot(e, "sum"), {}
+            for name, v in pairs(values) do
+                local was = beforeValues[name]
+                local d = was and (v - was) * sign
+                if d and (d > 1e-6 or d < -1e-6) then
+                    sum[name] = (sum[name] or 0) + d
+                    last[name] = d
+                end
+            end
+            e.last = last
+        end
+    end
+    before, beforeValues = now, values
+    -- (the sheet's figures as they stand now, for a fight that would keep them secret)
+    steadyRead()
+end
+local function effectsLater()
+    pending = pending + 1
+    local mine = pending
+    C_Timer.After(1, function()
+        if mine ~= pending then
+            return
+        end
+        local ok, err = pcall(effectsCheck)
+        if not ok then
+            fail("effects", err)
+        end
+    end)
+end
+
+-- What the character is at a login, a level gained, a change of its gear, out of a fight: its block value against its
+-- strength and shield (the classes' rule), its class's own share of the dodge and the melee critical strike as KaLi
+-- HUD works it out (what the game's figure leaves), its bases by level (Forever's own curve), what each rating point
+-- is worth at its level, the health its spirit regenerates (its class's slope), its fists' damage with no weapon.
+local RATINGS = { "CR_HIT_MELEE", "CR_HIT_SPELL", "CR_CRIT_MELEE", "CR_CRIT_SPELL", "CR_HASTE_MELEE", "CR_HASTE_SPELL",
+    "CR_DODGE", "CR_PARRY", "CR_BLOCK", "CR_DEFENSE_SKILL", "CR_EXPERTISE", "CR_RESILIENCE_CRIT_TAKEN" }
+local function share(ns, key)
+    for _, s in ipairs(ns.Stats.LIST or {}) do
+        if s.key == key then
+            local ok, list, channel = pcall(ns.Stats.SourcesOf, s, true)
+            for _, e in ipairs(ok and type(list) == "table" and list or {}) do
+                if e.origin and plain(e.points) then
+                    return e.points, channel
+                end
+            end
+        end
+    end
+end
+local function facts()
+    if not outOfFight() then
+        return
+    end
+    local _, class = UnitClass("player")
+    local _, race = UnitRace("player")
+    local level = plain(UnitLevel("player"))
+    if not (class and race and level) then
+        return
+    end
+    local strength = plain(select(2, call(UnitStat, "player", 1)))
+    local ns = hud()
+    local link = GetInventoryItemLink("player", 17)
+    local shield = link and ns and ns.Stats and ns.Stats.ShieldBlock and plain((call(ns.Stats.ShieldBlock, link))) or 0
+    local value = plain((call(GetShieldBlock)))
+    -- (the gear's own block value beside, the items' ITEM_MOD_BLOCK_VALUE_SHORT: the shield's tooltip holds its block)
+    local gear = 0
+    for slotId = 1, 19 do
+        local item = GetInventoryItemLink("player", slotId)
+        local stats = item and call(C_Item.GetItemStats, item)
+        gear = gear + (type(stats) == "table" and plain(stats.ITEM_MOD_BLOCK_VALUE_SHORT) or 0)
+    end
+    if strength and value then
+        slot(store("block"), class)[strength .. " str, shield " .. shield .. ", gear " .. gear] = value
+    end
+    if ns and ns.Stats and ns.Stats.LIST then
+        local s = slot(slot(store("classShare"), class), level)
+        s.dodge = share(ns, "DODGE")
+        s.crit, s.critChannel = share(ns, "CRITCHANCE")
+    end
+    local b = slot(slot(store("bases"), race .. " " .. class), level)
+    for i = 1, 5 do
+        b[i] = plain((call(UnitStat, "player", i)))
+    end
+    b.health, b.mana = plain((call(UnitHealthMax, "player"))), plain((call(UnitPowerMax, "player", 0)))
+    b.stamina, b.intellect = plain(select(2, call(UnitStat, "player", 3))), plain(select(2, call(UnitStat, "player", 4)))
+    for _, name in ipairs(RATINGS) do
+        local id = _G[name]
+        local rating = type(id) == "number" and plain((call(GetCombatRating, id)))
+        local bonus = rating and rating > 0 and plain((call(GetCombatRatingBonus, id)))
+        if bonus then
+            slot(slot(store("ratings"), name), level)[rating] = bonus
+        end
+    end
+    local spirit = plain(select(2, call(UnitStat, "player", 5)))
+    local regen = plain((call(GetHealthRegenFromSpirit)))
+    if spirit and regen then
+        slot(slot(store("spirit"), class), level)[spirit] = regen
+    end
+    if not GetInventoryItemLink("player", 16) then
+        local low, high = call(UnitDamage, "player")
+        slot(store("fists"), level)[class] = { low = plain(low), high = plain(high),
+            speed = plain((call(UnitAttackSpeed, "player"))), power = sum3(UnitAttackPower) }
+    end
+end
+
+-- In a fight, a second in: which of the values the cards read the game keeps secret there (each call's answer counted
+-- secret or plain), the cards keeping their last figure while it does.
+local function secrets()
+    local s = store("secrets")
+    local function note2(name, ...)
+        local any = false
+        for i = 1, select("#", ...) do
+            local v = select(i, ...)
+            if v ~= nil and type(v) ~= "string" then
+                any = any or (issecretvalue and issecretvalue(v)) or false
+            end
+        end
+        add(slot(s, name), any and "secret" or "plain", 1)
+    end
+    -- (the game's own answers where it has them: whether this build keeps anything secret at all, and the unit stats
+    -- and the auras now)
+    for _, name in ipairs({ "HasSecretRestrictions", "ShouldUnitStatsBeSecret", "ShouldAurasBeSecret" }) do
+        local fn = C_Secrets and C_Secrets[name]
+        if fn then
+            local v = call(fn)
+            add(slot(s, "C_Secrets." .. name), (issecretvalue and issecretvalue(v)) and "secret" or tostring(v), 1)
+        end
+    end
+    note2("UnitStat", call(UnitStat, "player", 1))
+    note2("UnitAttackPower", call(UnitAttackPower, "player"))
+    note2("GetCritChance", call(GetCritChance))
+    note2("GetDodgeChance", call(GetDodgeChance))
+    note2("UnitArmor", call(UnitArmor, "player"))
+    note2("GetHealthRegen", call(GetHealthRegen))
+    note2("GetManaRegen", call(GetManaRegen))
+    note2("GetShieldBlock", call(GetShieldBlock))
+    note2("GetSpellBonusDamage", call(GetSpellBonusDamage, 2))
+    note2("UnitDamage", call(UnitDamage, "player"))
+    note2("UnitHealth", call(UnitHealth, "player"))
+    note2("UnitHealthMax", call(UnitHealthMax, "player"))
+    note2("UnitLevel target", call(UnitLevel, "target"))
+    local a = C_UnitAuras and call(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL")
+    if type(a) == "table" then
+        note2("aura spellId", a.spellId)
+        note2("aura points", type(a.points) == "table" and a.points[1] or nil)
+    end
+end
+
+-- The health regained standing, then sitting, measured (/khprobe regen; Ikar 2026-11-27, of « 33 % » or « 50 % »):
+-- out of a fight, a quarter of the health or more to regain: 10 s standing, the character sat down, a second to settle,
+-- 10 s sitting, stood up again. Each way, the health a second from the first rise of the health to the last (whole
+-- ticks: a window's edges, between two, had swung a rate by a fifth, more than the 4/3 the game's sheet says and the
+-- 3/2 of the original server are apart), the window's own where fewer than two rises came; their ratio; the game's own
+-- figures read in each (its whole and its spirit's); the buffs it had (one that regenerates, eaten or cast, spoils it).
+-- The health the game keeps secret (UnitHealth's docs: SecretReturns, wherever this build keeps anything secret): its
+-- own figures alone, standing and sitting, nothing measured, and said so (the review of 2026-11-27: it had asked for a
+-- quarter of the health lost, again and again).
+local measuring, rises
+local function regenMeasure()
+    if measuring then
+        say("regen: measuring already")
+        return
+    end
+    local health = UnitHealth and UnitHealth("player")
+    local secret = issecretvalue and issecretvalue(health) or false
+    local hp, most = plain(health), plain(UnitHealthMax("player"))
+    if not outOfFight() then
+        say("regen: out of a fight only")
+        return
+    elseif not secret and (not (hp and most) or most - hp < most * 0.25) then
+        say("regen: lose a quarter of your health first (a fall, a fight), then /khprobe regen")
+        return
+    end
+    -- (the buffs it had, by spell: one that regenerates, eaten or cast, spoils it)
+    local buffs = {}
+    for i = 1, 40 do
+        local a = C_UnitAuras and call(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if type(a) ~= "table" then
+            break
+        end
+        buffs[#buffs + 1] = tostring(a.spellId) .. " " .. tostring(a.name)
+    end
+    measuring = { at = date("%Y-%m-%d %H:%M:%S"), level = UnitLevel("player"), class = select(2, UnitClass("player")),
+        spirit = plain(select(2, call(UnitStat, "player", 5))), buffs = buffs, health = secret and "secret" or nil }
+    local m = measuring
+    local function phase(name, from, to, done)
+        C_Timer.After(from, function()
+            local h0, t0 = UnitHealth("player"), GetTime()
+            rises = { from = plain(h0) }
+            C_Timer.After(to - from, function()
+                local h1, t1 = UnitHealth("player"), GetTime()
+                local first, last = rises[1], rises[#rises]
+                if #rises >= 2 and last.t > first.t then
+                    m[name] = (last.hp - first.hp) / (last.t - first.t)
+                    m[name .. " ticks"] = #rises
+                elseif not secret then
+                    m[name] = plain(h1) and plain(h0) and t1 > t0 and (h1 - h0) / (t1 - t0) or nil
+                    m[name .. " ticks"] = "window"
+                end
+                rises = nil
+                m[name .. " game"] = plain((call(GetHealthRegen)))
+                m[name .. " spirit"] = plain((call(GetHealthRegenFromSpirit)))
+                m[name .. " full"] = plain(h1) and plain(UnitHealthMax("player")) and h1 >= UnitHealthMax("player") or nil
+                done()
+            end)
+        end)
+    end
+    call(DoEmote, "STAND")
+    say(secret and "regen: the game keeps your health secret: its own figures read, 10 s standing, then 10 s sitting"
+        or "regen: 10 s standing, then 10 s sitting; don't move")
+    phase("standing", 1, 11, function()
+        call(DoEmote, "SIT")
+        phase("sitting", 1, 11, function()
+            call(DoEmote, "STAND")
+            if not outOfFight() then
+                m.spoiled = "a fight"
+            end
+            local list = store("regenMeasures")
+            list[#list + 1] = m
+            measuring = nil
+            local a, b = m.standing, m.sitting
+            if secret then
+                a, b = m["standing game"], m["sitting game"]
+            end
+            local ratio = a and b and a > 0 and b / a
+            say(string.format("regen: %s%s a second standing, %s sitting, ratio %s; /reload to save",
+                secret and "the game's own figure, " or "", tostring(a), tostring(b),
+                ratio and string.format("%.2f", ratio) or "?"))
+        end)
+    end)
+end
+
+-- How much the measures hold (/khprobe data): enough to settle, or play on.
+local function gathered()
+    local c = KaLiHUDProbeDB.combat or {}
+    local function total(t, depth)
+        local n = 0
+        for _, v in pairs(t or {}) do
+            if type(v) == "table" then
+                n = n + (depth > 1 and total(v, depth - 1) or (v.n or 0))
+            end
+        end
+        return n
+    end
+    local kinds = 0
+    for _, list in pairs(KaLiHUDProbeDB.effects or {}) do
+        for _ in pairs(list) do
+            kinds = kinds + 1
+        end
+    end
+    local units = {}
+    for unit, n in pairs(c.units or {}) do
+        units[#units + 1] = unit .. " " .. n
+    end
+    table.sort(units)
+    say(string.format("your blows on your target %d, spells %d, blows on you %d; effects of %d things; %d regen measures",
+        total(c.out, 2), total(c.spell, 2), total(c.incoming, 2), kinds, #(KaLiHUDProbeDB.regenMeasures or {})))
+    say("the game told outcomes for: " .. (#units > 0 and table.concat(units, ", ") or "none yet"))
+end
+
+local measure = CreateFrame("Frame")
+-- (the values' own events: they move the baseline where nothing else changed)
+local VALUE_EVENTS = { UNIT_STATS = true, UNIT_ATTACK_POWER = true, UNIT_RANGED_ATTACK_POWER = true,
+    UNIT_RESISTANCES = true, UNIT_MAXHEALTH = true, UNIT_MAXPOWER = true, UNIT_DAMAGE = true, UNIT_RANGEDDAMAGE = true,
+    UNIT_ATTACK_SPEED = true, UNIT_DEFENSE = true, COMBAT_RATING_UPDATE = true, SPELL_POWER_CHANGED = true,
+    PLAYER_DAMAGE_DONE_MODS = true, SKILL_LINES_CHANGED = true }
+for _, event in ipairs({ "PLAYER_LOGIN", "UNIT_COMBAT", "UNIT_AURA", "WEAPON_ENCHANT_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
+    "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED", "UPDATE_SHAPESHIFT_FORM", "PLAYER_LEVEL_UP",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "PLAYER_TARGET_CHANGED" }) do
+    pcall(measure.RegisterEvent, measure, event)
+end
+for event in pairs(VALUE_EVENTS) do
+    pcall(measure.RegisterEvent, measure, event)
+end
+measure:SetScript("OnEvent", function(_, event, unit, ...)
+    if event == "UNIT_HEALTH" then
+        -- (a rise of the health while /khprobe regen measures, from the health its phase began with: its time and its
+        -- health)
+        if rises and unit == "player" then
+            local hp = plain(UnitHealth("player"))
+            local last = rises[#rises]
+            local below = last and last.hp or rises.from
+            if hp and below and hp > below then
+                rises[#rises + 1] = { t = GetTime(), hp = hp }
+            end
+        end
+        return
+    elseif VALUE_EVENTS[event] and type(unit) == "string" and unit ~= "player" then
+        return
+    elseif event == "UNIT_COMBAT" then
+        local ok, err = pcall(combat, unit, ...)
+        if not ok then
+            fail("combat", err)
+        end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        local ok, err = pcall(steadyRead)
+        if not ok then
+            fail("steady", err)
+        end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        -- (the sheet's figures as the fight starts, while they may still be plain)
+        local ok, err = pcall(steadyRead)
+        if not ok then
+            fail("steady", err)
+        end
+        C_Timer.After(1, function()
+            local ok, err = pcall(secrets)
+            if not ok then
+                fail("secrets", err)
+            end
+        end)
+    elseif event == "PLAYER_LOGIN" or event == "PLAYER_LEVEL_UP" then
+        C_Timer.After(3, function()
+            for _, step in ipairs({ { "facts", facts }, { "effects", effectsCheck } }) do
+                local ok, err = pcall(step[2])
+                if not ok then
+                    fail(step[1], err)
+                end
+            end
+        end)
+    elseif event == "UNIT_AURA" and unit ~= "player" then
+        return
+    else
+        if event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_REGEN_ENABLED" then
+            C_Timer.After(1, function()
+                local ok, err = pcall(facts)
+                if not ok then
+                    fail("facts", err)
+                end
+            end)
+        end
+        local ok, err = pcall(effectsLater)
+        if not ok then
+            fail("effects", err)
+        end
+    end
+end)
+
 SLASH_KALIHUDPROBE1 = "/khprobe"
 SlashCmdList.KALIHUDPROBE = function(msg)
     local cmd, a, b, c = strsplit(" ", strtrim(msg or ""))
@@ -501,6 +1194,16 @@ SlashCmdList.KALIHUDPROBE = function(msg)
         local ok, err = pcall(regenProbe)
         if not ok then
             say("regen: " .. tostring(err))
+        end
+        ok, err = pcall(regenMeasure)
+        if not ok then
+            measuring = nil
+            say("regen: " .. tostring(err))
+        end
+    elseif cmd == "data" then
+        local ok, err = pcall(gathered)
+        if not ok then
+            say("data: " .. tostring(err))
         end
     elseif cmd == "show" then
         say(dump(KaLiHUDProbeDB.report))

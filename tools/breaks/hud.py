@@ -31,6 +31,8 @@ MINIMAP = "hud/addon/KaLiHUD/UI/Minimap.lua"
 STATCARD = "hud/addon/KaLiHUD/UI/Hub/Infos/StatCard.lua"
 STATUSBARS = "hud/addon/KaLiHUD/UI/StatusBars.lua"
 
+PROBE = "hud/addon/KaLiHUD_Probe/Probe.lua"
+
 BREAKS = [
     # Edit Mode's strip
     ("Edit Mode: the strip's box keeps Blizzard's own drag, which takes its parent for one of Edit Mode's systems", FRAME,
@@ -2628,4 +2630,24 @@ BREAKS = [
     # Ikar 2026-11-27: "How weapon skills affect damage ? Unclear."
     ("skill: a weapon's card says not what its skill does", STATS, '        skill(lines, 16)\n        Tried.SkillLines(lines, 16)\n', '        skill(lines, 16)\n', 'test:rows'),
     ('skill: its glancing blows left out', STATS, '    if type(glancing) == "number" and type(less) == "number" then\n        text = say(G("WEAPON_SKILL_DETAIL_BOSS")', '    if false then\n        text = say(G("WEAPON_SKILL_DETAIL_BOSS")', 'test:rows'),
+    # Ikar 2026-11-27: "Add probes. For everything that you are still unsure." (the probe's measures in play)
+    ('probe: blows in a group counted as yours', PROBE, '        if truly(call(IsInGroup)) or truly(call(UnitExists, "pet")) then\n            return\n        end\n', ''),
+    ("probe: a spell's outcome counted as a blow", PROBE, '        if school == 1 then\n            local skill = weaponSkill()\n', '        if true then\n            local skill = weaponSkill()\n'),
+    ('probe: the blows on you counted whoever strikes', PROBE, '    elseif school == 1 and truly(call(UnitIsUnit, "targettarget", "player")) then\n', '    elseif school == 1 then\n'),
+    ('probe: an aura gone kept as if it came', PROBE, '                local d = was and (v - was) * sign\n', '                local d = was and (v - was)\n'),
+    ("probe: two changes at once kept as one's", PROBE, '    if n == 1 then\n        return unpack(found)\n    end\n', '    if n >= 1 then\n        return unpack(found)\n    end\n'),
+    ('probe: the regen measure never sits down', PROBE, '        call(DoEmote, "SIT")\n', '        call(DoEmote, "STAND")\n'),
+    ("probe: a fight's secrets not counted", PROBE, '    note2("UnitStat", call(UnitStat, "player", 1))\n', ''),
+    ('probe: the character not read at a level gained', PROBE, '    elseif event == "PLAYER_LOGIN" or event == "PLAYER_LEVEL_UP" then\n', '    elseif event == "PLAYER_LOGIN" then\n'),
+    ("probe: the values' own events not followed", PROBE, 'for event in pairs(VALUE_EVENTS) do\n    pcall(measure.RegisterEvent, measure, event)\nend\n', '', 'test:smoke@charges a late value'),
+    ('probe: the regen measured over its window, not its rises', PROBE, '                if #rises >= 2 and last.t > first.t then\n', '                if false then\n', 'test:smoke@rise to rise'),
+    ("probe: the block's facts without the gear's", PROBE, '        gear = gear + (type(stats) == "table" and plain(stats.ITEM_MOD_BLOCK_VALUE_SHORT) or 0)\n', '', 'test:smoke@a level gained'),
+    # (the second review of the same day: a fight that keeps the sheet's figures secret, a health kept secret)
+    ("probe: a figure a fight keeps secret not taken as last read", PROBE, '    return steady[key], true\n', '    return nil, true\n', "test:smoke@the probe doesn't count combat"),
+    ("probe: a figure's sum without its own count", PROBE, '        add(bucket, name .. "N", 1)\n', '', "test:smoke@the probe doesn't count combat"),
+    ("probe: the target's glancing chance not read as it is chosen", PROBE, '"UNIT_HEALTH", "PLAYER_TARGET_CHANGED" }) do\n', '"UNIT_HEALTH" }) do\n', "test:smoke@the probe doesn't count combat"),
+    ("probe: a defence kept secret leaves the blows on you uncounted", PROBE, '    return steady.defense, true\n', '    return nil, true\n', "test:smoke@the probe doesn't count combat"),
+    ("probe: the regen asks for health lost where the health is secret", PROBE, '    elseif not secret and (not (hp and most) or most - hp < most * 0.25) then\n', '    elseif not (hp and most) or most - hp < most * 0.25 then\n', "test:smoke@the probe doesn't count combat"),
+    ("probe: the regen timed from a health event with no rise", PROBE, '            local below = last and last.hp or rises.from\n', '            local below = last and last.hp or 0\n', "test:smoke@the probe doesn't count combat"),
+    ("probe: the game's own answers on secrets not kept", PROBE, '    for _, name in ipairs({ "HasSecretRestrictions", "ShouldUnitStatsBeSecret", "ShouldAurasBeSecret" }) do\n', '    for _, name in ipairs({}) do\n', "test:smoke@the probe doesn't count combat"),
 ]

@@ -9148,6 +9148,215 @@ do
     end
 end
 
+-- ---------- The probe's measures in play (Ikar 2026-11-27: "Add probes. For everything that you are still unsure.") ----
+-- Combat's outcomes (UNIT_COMBAT): your blows on your target, alone, by its level and its defence over your weapon skill;
+-- a spell's by its school; the blows on you while your target attacks you; none in a group nor from another striker;
+-- every unit told counted. What an aura changes, kept by it, come and gone; two at once, nothing. What the character
+-- is at a level gained. Which values a fight keeps secret. The health regained standing and sitting, measured.
+do
+    local function dumped(v, depth)
+        if type(v) ~= "table" then
+            return tostring(v)
+        elseif (depth or 0) > 4 then
+            return "{...}"
+        end
+        local parts = {}
+        for k, x in pairs(v) do
+            parts[#parts + 1] = tostring(k) .. "=" .. dumped(x, (depth or 0) + 1)
+        end
+        table.sort(parts)
+        return "{" .. table.concat(parts, ", ") .. "}"
+    end
+    local level, canAttack, inGroup, isUnit = UnitLevel, UnitCanAttack, IsInGroup, UnitIsUnit
+    UnitLevel = function(unit)
+        return unit == "target" and 25 or level(unit)
+    end
+    UnitCanAttack = function()
+        return true
+    end
+    IsInGroup = function()
+        return false
+    end
+    UnitIsUnit = function(a, b)
+        return a == "targettarget" and b == "player"
+    end
+    KaLiHUDProbeDB.combat = nil
+    local skill = ns.Stats.WeaponSkill(16)
+    -- (the target chosen: its glancing chance read then, for a fight that keeps it secret, as this one does)
+    F.Fire("PLAYER_TARGET_CHANGED")
+    local glancingChance = GetGlancingBlowChance
+    GetGlancingBlowChance = function()
+        return F.SECRET
+    end
+    for _, e in ipairs({ { "MISS", "" }, { "DODGE", "" }, { "WOUND", "GLANCING" }, { "WOUND", "CRITICAL" }, { "WOUND", "" } }) do
+        F.Fire("UNIT_COMBAT", "target", e[1], e[2], 10, 1)
+    end
+    F.Fire("UNIT_COMBAT", "target", "RESIST", "", 0, 8)
+    F.Fire("UNIT_COMBAT", "player", "PARRY", "", 0, 1)
+    -- (the critical strike, the defence and the dodge kept secret a blow: each as last read plain, counted so)
+    local critChance, defenseSkill, dodgeChance = GetCritChance, UnitDefenseSkill, GetDodgeChance
+    GetCritChance, GetDodgeChance = function()
+        return F.SECRET
+    end, function()
+        return F.SECRET
+    end
+    UnitDefenseSkill = function()
+        return F.SECRET, F.SECRET
+    end
+    F.Fire("UNIT_COMBAT", "target", "WOUND", "", 10, 1)
+    F.Fire("UNIT_COMBAT", "player", "BLOCK", "", 0, 1)
+    GetCritChance, UnitDefenseSkill, GetDodgeChance, GetGlancingBlowChance = critChance, defenseSkill, dodgeChance,
+        glancingChance
+    F.Fire("UNIT_COMBAT", "nameplate1", "WOUND", "", 10, 1)
+    IsInGroup = function()
+        return true
+    end
+    F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
+    IsInGroup = inGroup
+    UnitIsUnit = function()
+        return false
+    end
+    F.Fire("UNIT_COMBAT", "player", "DODGE", "", 0, 1)
+    UnitLevel, UnitCanAttack, UnitIsUnit = level, canAttack, isUnit
+    local c = KaLiHUDProbeDB.combat or {}
+    local base, mod = UnitDefenseSkill("player")
+    local me = UnitLevel("player")
+    local out = c.out and c.out[25 - me] and c.out[25 - me][25 * 5 - skill] or {}
+    local spell = c.spell and c.spell[25 - me] and c.spell[25 - me]["8"] or {}
+    local hit = c.incoming and c.incoming[25 - me] and c.incoming[25 - me][25 * 5 - (base + mod)] or {}
+    expect(out.n == 6 and out.MISS == 1 and out.DODGE == 1 and out.WOUND == 4 and out.GLANCING == 1 and out.CRITICAL == 1
+        and out.critSum and out.critN == 6 and out.critKept == 1 and out.glanceN == 6 and out.glanceKept == 6
+        and spell.n == 1 and spell.RESIST == 1 and spell.hitN == 1 and hit.n == 2 and hit.PARRY == 1 and hit.BLOCK == 1
+        and hit.dodgeN == 2 and hit.dodgeKept == 1 and hit.defenseKept == 1 and c.units and c.units.nameplate1 == 1,
+        "the probe doesn't count combat's outcomes as it should: " .. dumped(c))
+
+    -- an aura come alone, what it changed kept by its spell; gone, the same; two at once, nothing kept
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    KaLiHUDProbeDB.effects = nil
+    local strength = F.attributes[1]
+    F.auras.HELPFUL[#F.auras.HELPFUL + 1] = { name = "Force de sonde", spellId = 990099, points = { 5 },
+        auraInstanceID = 99099 }
+    F.attributes[1] = strength + 5
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    F.auras.HELPFUL[#F.auras.HELPFUL] = nil
+    F.attributes[1] = strength
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    local n = #F.auras.HELPFUL
+    F.auras.HELPFUL[n + 1] = { name = "Une", spellId = 990101, points = {}, auraInstanceID = 99101 }
+    F.auras.HELPFUL[n + 2] = { name = "Deux", spellId = 990102, points = {}, auraInstanceID = 99102 }
+    F.attributes[1] = strength + 7
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    F.auras.HELPFUL[n + 1], F.auras.HELPFUL[n + 2], F.attributes[1] = nil, nil, strength
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    -- an aura whose strength the game sends late (its values' own event): taken as the baseline, never charged to the
+    -- next aura, which keeps its own alone
+    F.auras.HELPFUL[n + 1] = { name = "Tardive", spellId = 990103, points = {}, auraInstanceID = 99103 }
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    F.attributes[1] = strength + 5
+    F.Fire("UNIT_STATS", "player")
+    F.RunTimers()
+    F.auras.HELPFUL[n + 2] = { name = "Suivante", spellId = 990104, points = {}, auraInstanceID = 99104 }
+    F.attributes[1] = strength + 8
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    F.auras.HELPFUL[n + 1], F.auras.HELPFUL[n + 2], F.attributes[1] = nil, nil, strength
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    local auras = KaLiHUDProbeDB.effects and KaLiHUDProbeDB.effects.aura or {}
+    local probe = auras["990099"] or {}
+    local later = auras["990104"] or {}
+    expect(probe.n == 2 and probe.sum and probe.sum.strength == 10 and probe.last and probe.last.strength == 5
+        and not auras["990101"] and not auras["990102"] and later.last and later.last.strength == 3,
+        "the probe doesn't keep what an aura alone changes, keeps two at once, or charges a late value to the next: "
+        .. dumped(auras))
+
+    -- what the character is at a level gained: its block value against its strength and its gear's own (an off hand's
+    -- 7 here), its class's shares, its bases
+    KaLiHUDProbeDB.block, KaLiHUDProbeDB.classShare, KaLiHUDProbeDB.bases = nil, nil, nil
+    local held = F.itemStats[17]
+    F.itemStats[17] = { ITEM_MOD_BLOCK_VALUE_SHORT = 7 }
+    F.Fire("PLAYER_LEVEL_UP", me)
+    F.RunTimers()
+    F.itemStats[17] = held
+    local _, class = UnitClass("player")
+    local _, race = UnitRace("player")
+    local geared = false
+    for key in pairs(KaLiHUDProbeDB.block and KaLiHUDProbeDB.block[class] or {}) do
+        geared = geared or key:find(", gear 7", 1, true) ~= nil
+    end
+    expect(geared and KaLiHUDProbeDB.classShare
+        and KaLiHUDProbeDB.classShare[class] and KaLiHUDProbeDB.classShare[class][me] and KaLiHUDProbeDB.bases
+        and KaLiHUDProbeDB.bases[race .. " " .. class] and KaLiHUDProbeDB.bases[race .. " " .. class][me],
+        "the probe doesn't keep what the character is at a level gained")
+
+    -- which values a fight keeps secret: counted a second in, and the game's own answers where it has them
+    KaLiHUDProbeDB.secrets = nil
+    C_Secrets = { HasSecretRestrictions = function()
+        return true
+    end }
+    F.Fire("PLAYER_REGEN_DISABLED")
+    F.RunTimers()
+    C_Secrets = nil
+    F.Fire("PLAYER_REGEN_ENABLED")
+    F.RunTimers()
+    local told = KaLiHUDProbeDB.secrets and KaLiHUDProbeDB.secrets["C_Secrets.HasSecretRestrictions"]
+    expect(KaLiHUDProbeDB.secrets and KaLiHUDProbeDB.secrets.UnitStat and KaLiHUDProbeDB.secrets.UnitStat.plain == 1
+        and told and told["true"] == 1, "the probe doesn't count which values a fight keeps secret")
+
+    -- the health regained standing, then sitting: measured from rise to rise of the health (whole ticks), the
+    -- character sat down then stood up
+    local health, emote, hp, emotes = UnitHealth, DoEmote, 400, {}
+    UnitHealth = function()
+        return hp
+    end
+    DoEmote = function(token)
+        emotes[#emotes + 1] = token
+    end
+    local function ticks(gain)
+        for _ = 1, 3 do
+            hp = hp + gain
+            F.Fire("UNIT_HEALTH", "player")
+        end
+    end
+    KaLiHUDProbeDB.regenMeasures = nil
+    run(SlashCmdList.KALIHUDPROBE, "regen")
+    F.RunFrame()
+    -- (the game's event with the health as it was: no rise, nothing to time from)
+    F.Fire("UNIT_HEALTH", "player")
+    ticks(3)
+    F.RunFrame()
+    F.RunFrame()
+    ticks(4)
+    F.RunFrame()
+    F.RunTimers()
+    run(SlashCmdList.KALIHUDPROBE, "data")
+    local m, sat = (KaLiHUDProbeDB.regenMeasures or {})[1] or {}, table.concat(emotes, " ")
+    -- the health the game keeps secret: its own figures alone, standing and sitting, nothing measured
+    UnitHealth = function()
+        return F.SECRET
+    end
+    emotes = {}
+    KaLiHUDProbeDB.regenMeasures = nil
+    run(SlashCmdList.KALIHUDPROBE, "regen")
+    F.RunTimers()
+    UnitHealth, DoEmote = health, emote
+    local kept = (KaLiHUDProbeDB.regenMeasures or {})[1] or {}
+    expect(sat == "STAND SIT STAND" and m["standing ticks"] == 3 and m["sitting ticks"] == 3
+        and m.standing and m.sitting and m.sitting > m.standing,
+        "the probe doesn't measure the health regained standing then sitting, rise to rise: " .. sat .. " / " .. dumped(m))
+    expect(table.concat(emotes, " ") == "STAND SIT STAND" and kept.health == "secret" and kept["standing game"] ~= nil
+        and kept["sitting game"] ~= nil and kept.standing == nil and kept.sitting == nil,
+        "the probe doesn't read the game's own figures where it keeps the health secret: " .. table.concat(emotes, " ")
+        .. " / " .. dumped(kept))
+    expect(not KaLiHUDProbeDB.measureErrors, "the probe's measures err: " .. dumped(KaLiHUDProbeDB.measureErrors))
+end
+
 -- Nothing of the addon's was blocked by the game on the way.
 expect(#F.blocked == 0, "the game blocked an action of the addon's: " .. table.concat(F.blocked, ", "))
 

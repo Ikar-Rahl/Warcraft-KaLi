@@ -2178,6 +2178,8 @@ local function weaponSkill(slot)
     return rank + (ns.Plain(info.modifier) or 0) + Tried.SkillChange(line), (UnitLevel("player") or 0) * 5,
         ns.Plain(info.name) or "?", info
 end
+-- (the probe's too: KaLiHUD_Probe's combat measures, by the defence over it)
+Stats.WeaponSkill = weaponSkill
 -- A skill changed (a weapon's, rising as it is used, in a fight too; a profession's): the numerals worked out again
 -- where a hand's own is another (weaponShort's thresholds), nothing else of what is kept standing on a skill (the
 -- profile of 2026-11-27: each had worked every numeral out again, 45 KB a skill-up).

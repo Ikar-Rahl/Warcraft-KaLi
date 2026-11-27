@@ -2329,6 +2329,54 @@
    "part": "smoke"
   }
  },
+ "probe: a fight's secrets not counted": {
+  "hud": {
+   "at": "the probe doesn't count which values a fight keeps secret",
+   "part": "smoke"
+  }
+ },
+ "probe: a spell's outcome counted as a blow": {
+  "hud": {
+   "at": "the probe doesn't count combat's outcomes as it should:",
+   "part": "smoke"
+  }
+ },
+ "probe: an aura gone kept as if it came": {
+  "hud": {
+   "at": "the probe doesn't keep what an aura alone changes, or keeps two at once:",
+   "part": "smoke"
+  }
+ },
+ "probe: blows in a group counted as yours": {
+  "hud": {
+   "at": "the probe doesn't count combat's outcomes as it should:",
+   "part": "smoke"
+  }
+ },
+ "probe: the blows on you counted whoever strikes": {
+  "hud": {
+   "at": "the probe doesn't count combat's outcomes as it should:",
+   "part": "smoke"
+  }
+ },
+ "probe: the character not read at a level gained": {
+  "hud": {
+   "at": "the probe doesn't keep what the character is at a level gained",
+   "part": "smoke"
+  }
+ },
+ "probe: the regen measure never sits down": {
+  "hud": {
+   "at": "the probe doesn't measure the health regained standing then sitting:",
+   "part": "smoke"
+  }
+ },
+ "probe: two changes at once kept as one's": {
+  "hud": {
+   "at": "the probe doesn't keep what an aura alone changes, or keeps two at once:",
+   "part": "smoke"
+  }
+ },
  "pvp: a hostile zone the player's": {
   "hud": {
    "at": "a zone the game names no faction for says no PvP state:",
