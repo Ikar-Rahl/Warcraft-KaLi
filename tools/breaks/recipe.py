@@ -218,6 +218,11 @@ BREAKS = [
     ("lean: the notebook's following a function at each update", FOLLOW, '            ns.Later("follow", follow)\n', '            ns.Later("follow", function()\n                follow()\n            end)\n', 'test:lean'),
     ('lean: the count lines asked a function at each event', COUNTLINES, '        ns.On(event, later)\n', '        ns.On(event, function()\n            ns.Later("countLines", function()\n                CountLines.Refresh()\n            end)\n        end)\n', 'test:lean'),
     ("lean: the index's entries of one value each a list", MODEL, '    if v == nil then\n        t[key] = value\n', '    if v == nil then\n        t[key] = { value }\n', 'test:lean'),
+    # The class of an item read through ns.Call, which gives back three values (Ikar 2026-11-27: "Yes, fix it")
+    ('recipe items: the class read through ns.Call, always nil, nothing noted', GAME, '        local ok, _, _, _, _, _, classID, subclassID = pcall(C_Item and C_Item.GetItemInfoInstant, item)\n', '        local ok, _, _, _, _, _, classID, subclassID = true, ns.Call(C_Item.GetItemInfoInstant, item)\n'),
+    ('recipe items: a book the data lacks noted', GAME, '        and subclass ~= (Enum and Enum.ItemRecipeSubclass and Enum.ItemRecipeSubclass.Book or 0)\n', ''),
+    ('recipe items: one at a vendor not noted', SCAN, '        elseif item and Game.UnknownRecipe(item) then\n            Game.unknownRecipeItems[item] = true\n', '        elseif false then\n            Game.unknownRecipeItems[item] = true\n'),
+    ('recipe items: one in the bags not noted', GAME, '            elseif item and Game.UnknownRecipe(item) then\n                unknownRecipes[item] = true\n', '            elseif false then\n                unknownRecipes[item] = true\n'),
     # The notebook open while item names load (Ikar 2026-11-27, in game: "kali receipt 18mb when opened"): what holds
     # names let go, the rest kept; each drawing of it lighter
     ("lean: an item's name that loads lets the whole cache go", TOOLTIPS, '            ns.book:NamesChanged()\n', '            ns.book:Invalidate()\n', 'test:lean'),

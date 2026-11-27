@@ -111,8 +111,9 @@ C_SpellBook = {
     end,
 }
 
--- Items: F.itemNames (the shared fake's), F.itemClass, and tooltip lines F.itemTooltips[id] = { "line", ... }.
-F.itemClass, F.itemTooltips = {}, {}
+-- Items: F.itemNames (the shared fake's), F.itemClass and F.itemSubclass (7 and 0 unless set), and tooltip lines
+-- F.itemTooltips[id] = { "line", ... }.
+F.itemClass, F.itemSubclass, F.itemTooltips = {}, {}, {}
 C_Item.GetItemInfo = function(id)
     local name = F.itemNames[id]
     if name then
@@ -120,7 +121,7 @@ C_Item.GetItemInfo = function(id)
     end
 end
 C_Item.GetItemInfoInstant = function(id)
-    return id, "", "", "", 134400, F.itemClass[id] or 7, 0
+    return id, "", "", "", 134400, F.itemClass[id] or 7, F.itemSubclass[id] or 0
 end
 C_Item.GetItemIconByID = function()
     return 134400

@@ -388,11 +388,8 @@ local function readContainers(bank)
                         end
                     end
                 end
-            elseif item then
-                local _, _, _, _, _, classID = ns.Call(C_Item.GetItemInfoInstant, item)
-                if classID == 9 then
-                    unknownRecipes[item] = true
-                end
+            elseif item and Game.UnknownRecipe(item) then
+                unknownRecipes[item] = true
             end
         end
     end
@@ -415,6 +412,30 @@ end
 
 -- Recipe items the data doesn't know, this session: a patch added recipes, so the data needs making again.
 Game.unknownRecipeItems = {}
+
+-- An item's class and subclass, GetItemInfoInstant's sixth and seventh values, read once an item: they never change.
+-- (ns.Call gives back three: read through it, the class had always been nil, and no recipe the data lacks was ever
+-- noted, at a vendor nor in the bags; Ikar 2026-11-27: "Yes, fix it".)
+local classes, subclasses = {}, {}
+function Game.ItemClass(item)
+    local class = classes[item]
+    if class == nil then
+        local ok, _, _, _, _, _, classID, subclassID = pcall(C_Item and C_Item.GetItemInfoInstant, item)
+        class = ok and classID or false
+        classes[item], subclasses[item] = class, ok and subclassID or false
+    end
+    return class or nil, subclasses[item] or nil
+end
+
+-- A profession's recipe the data doesn't know: the game's recipe class, in a profession's subclass. Not a book
+-- (subclass 0): this build's 900 books hold 8 of the data's recipes, the rest a class's or a pet's own (Item.csv,
+-- 2026-11-27), so a book the data lacks says nothing of it.
+function Game.UnknownRecipe(item)
+    local class, subclass = Game.ItemClass(item)
+    return class ~= nil and class == (Enum and Enum.ItemClass and Enum.ItemClass.Recipe or 9) and subclass ~= nil
+        and subclass ~= (Enum and Enum.ItemRecipeSubclass and Enum.ItemRecipeSubclass.Book or 0)
+        and not ns.RECIPE_ITEMS[item]
+end
 
 -- Returns whether anything changed, and the recipe items now in the bags.
 function Game.ReadBags(db, bank)

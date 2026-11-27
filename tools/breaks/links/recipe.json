@@ -377,6 +377,30 @@
    "part": "smoke"
   }
  },
+ "recipe items: a book the data lacks noted": {
+  "recipe": {
+   "at": "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't:",
+   "part": "smoke"
+  }
+ },
+ "recipe items: one at a vendor not noted": {
+  "recipe": {
+   "at": "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't:",
+   "part": "smoke"
+  }
+ },
+ "recipe items: one in the bags not noted": {
+  "recipe": {
+   "at": "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't:",
+   "part": "smoke"
+  }
+ },
+ "recipe items: the class read through ns.Call, always nil, nothing noted": {
+  "recipe": {
+   "at": "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't:",
+   "part": "smoke"
+  }
+ },
  "saved data: the notebook's place kept with an anchor SetPoint doesn't take": {
   "recipe": {
    "part": "tests"

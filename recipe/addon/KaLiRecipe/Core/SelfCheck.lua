@@ -45,6 +45,7 @@ end
 function SelfCheck.Numbers()
     local list = {
         { "Enum.ItemClass.Recipe", 9 },
+        { "Enum.ItemRecipeSubclass.Book", 0 },
         { "Enum.TooltipDataType.Item", 0 },
         { "Enum.TooltipDataType.Spell", 1 },
     }

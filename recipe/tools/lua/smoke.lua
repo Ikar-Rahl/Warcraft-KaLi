@@ -980,6 +980,40 @@ do
     F.RunTimers()
 end
 
+-- A profession's recipe the data doesn't know, met at a vendor or in the bags, is noted, and the API check says the
+-- data needs making again; a book the data lacks isn't (a class's or a pet's own, most of them). The class had been read
+-- through ns.Call, which gives back three values: none was ever noted (Ikar 2026-11-27: "Yes, fix it").
+do
+    F.itemClass[90001], F.itemSubclass[90001] = 9, 5
+    F.itemClass[90002], F.itemSubclass[90002] = 9, 0
+    F.itemClass[90003], F.itemSubclass[90003] = 9, 2
+    local merchantBefore = F.merchant
+    F.merchant = { 90001, 90002 }
+    F.Fire("MERCHANT_SHOW")
+    F.RunTimers()
+    F.Fire("MERCHANT_CLOSED")
+    F.RunTimers()
+    F.merchant = merchantBefore
+    local slot = #F.bags[0] + 1
+    F.bags[0][slot] = 90003
+    F.Fire("BAG_UPDATE_DELAYED")
+    F.RunTimers()
+    F.bags[0][slot] = nil
+    F.Fire("BAG_UPDATE_DELAYED")
+    F.RunTimers()
+    local unknown = ns.Game.unknownRecipeItems
+    local said
+    for _, a in ipairs(ns.SelfCheck.Assumptions()) do
+        if a.name == "recipe items" then
+            said = table.concat(a.wrong, " | ")
+        end
+    end
+    expect(unknown[90001] and unknown[90003] and not unknown[90002] and said and said:find("item 90001", 1, true)
+        and said:find("item 90003", 1, true) and not said:find("90002", 1, true),
+        "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't: " .. tostring(said))
+    unknown[90001], unknown[90003] = nil, nil
+end
+
 -- ---------- A vendor, on hover (Ikar 2026-11-21: "vu (gray) or jamais visite) green") ----------
 do
     local UNIT = Enum.TooltipDataType.Unit

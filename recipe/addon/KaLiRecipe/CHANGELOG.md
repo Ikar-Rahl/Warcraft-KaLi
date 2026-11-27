@@ -5,6 +5,7 @@
 - Lighter: the addon's events and its guarded calls no longer make anything each time (KaLi's shared core).
 - Lighter: a hovered item's tooltip, which the game sets again five times a second, the quest log's updates, the professions window's list and a loot no longer make anything again and again; the notebook's index weighs some 400 KB less.
 - Lighter: the notebook, open while the game sends item names, no longer works every recipe out again for each name (some 20 MB for thirty names), nor at each change; each of its drawings makes less. An item's name sent for another addon changes nothing.
+- Fixed: a recipe item the addon's data doesn't know, in your bags or at a vendor, is now noted for the API check (a book of the game isn't): it never was.
 
 ## 0.9.1 (2026-11-24)
 

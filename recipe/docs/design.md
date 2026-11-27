@@ -337,10 +337,12 @@ saving. Offline only: nothing seen in game.
 - The API check at a window shown and at the house closed no longer lists every recipe to keep 25; a vendor's slot is
   read once for its price and its stock.
 
-**Found on the way, not changed (a question for Ikar):** `ns.Call` gives back three results, so the item's class read
-through it (`GetItemInfoInstant`'s sixth) is always nil: a recipe item the data doesn't know is never noted, from the
-bags nor at a vendor (`Game.unknownRecipeItems`, for the API check). Reading it directly would fix it, and the API check
-could then say in chat that the data misses recipes.
+**Found on the way, fixed the same day** (Ikar: "Yes, fix it"): `ns.Call` gives back three results, so the item's
+class read through it (`GetItemInfoInstant`'s sixth) had always been nil: a recipe item the data doesn't know was never
+noted, from the bags nor at a vendor (`Game.unknownRecipeItems`, for the API check). Read directly now, once an item
+(`Game.ItemClass`), with its subclass: a book (`Enum.ItemRecipeSubclass.Book`, 0, added to the API check's numbers)
+teaches no profession's recipe and isn't noted (`Game.UnknownRecipe`). The smoke notes a recipe the data lacks at a
+vendor and in the bags, not a book; four breaks.
 
 **The notebook open while names load, 2026-11-27.** Ikar, after his in-game run: "kali receipt 18mb when opened. Maybe
 it is expected, but I want to be sure of it." It wasn't: each item's name the game sent (`GET_ITEM_INFO_RECEIVED`, many

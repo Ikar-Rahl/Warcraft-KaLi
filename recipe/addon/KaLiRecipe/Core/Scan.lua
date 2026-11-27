@@ -121,11 +121,8 @@ local function scanMerchant()
             local cost, costs = Scan.MerchantPrice(i, info)
             any = note(merchant.visit, spell, { k = "vendor", npc = merchant.npc, map = merchant.map, x = merchant.x, y = merchant.y,
                 item = item, cost = cost, costs = costs, stock = Scan.MerchantStock(i, info) }) or any
-        elseif item then
-            local _, _, _, _, _, classID = ns.Call(C_Item.GetItemInfoInstant, item)
-            if classID == 9 then
-                Game.unknownRecipeItems[item] = true
-            end
+        elseif item and Game.UnknownRecipe(item) then
+            Game.unknownRecipeItems[item] = true
         end
     end
     if any then
