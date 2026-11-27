@@ -525,10 +525,27 @@ local function hud()
     return KaLiHUDDev and KaLiHUDDev.ns
 end
 -- The main hand's weapon skill as KaLi HUD reads it (its kind's skill line, a druid's form's), nil unread.
-local function weaponSkill()
+local function weaponSkill(slotId)
     local ns = hud()
     local fn = ns and ns.Stats and ns.Stats.WeaponSkill
-    return fn and plain((call(fn, 16))) or nil
+    return fn and plain((call(fn, slotId or 16))) or nil
+end
+-- A wand in the ranged slot, and whether its auto-shot repeats (START_AUTOREPEAT_SPELL, STOP_AUTOREPEAT_SPELL): its
+-- shots are magic, of its school, apart from the spells' (Ikar 2026-11-28: "Magical ranged category ?").
+local shooting = false
+local function wandWorn()
+    local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant, GetInventoryItemLink("player", 18) or "")
+    return ok and class == 2 and subclass == 19
+end
+-- (a school's mask, as UNIT_COMBAT gives it, to its index, as GetSpellCritChance takes it: 2 holy ... 7 arcane)
+local SCHOOL_INDEX = { [2] = 2, [4] = 3, [8] = 4, [16] = 5, [32] = 6, [64] = 7 }
+-- The wand's school as KaLi HUD reads it from its tooltip, as UNIT_COMBAT's mask; nil unread. While it shoots, what
+-- else lands on the target is no shot of its (a damage over time's ticks, another school's).
+local function wandMask()
+    local ns = hud()
+    local fn = ns and ns.Stats and ns.Stats.WandSchool
+    local index = fn and plain((call(fn)))
+    return index and 2 ^ (index - 1) or nil
 end
 local function fail(where, err)
     local list = store("measureErrors")
@@ -591,8 +608,12 @@ end
 -- its defence with your skill.
 local function steadyRead()
     for key, fn in pairs({ crit = GetCritChance, hit = GetHitModifier, spellHit = GetSpellHitModifier,
-        dodge = GetDodgeChance, parry = GetParryChance, block = GetBlockChance }) do
+        dodge = GetDodgeChance, parry = GetParryChance, block = GetBlockChance, rangedCrit = GetRangedCritChance }) do
         reading(key, fn)
+    end
+    -- (each school's spell critical strike, a wand's shots set against theirs)
+    for index = 2, 7 do
+        reading("spellCrit " .. index, GetSpellCritChance, index)
     end
     defenseSkill()
     local level, skill = plain(UnitLevel("target")), weaponSkill()
@@ -647,6 +668,23 @@ local function combat(unit, event, flag, amount, school)
                 summed(bucket, "glance", glancing and glancing * 100, keptGlancing)
                 summed(bucket, "penalty", penalty and penalty * 100, keptPenalty)
             end
+        elseif shooting and wandWorn() and (wandMask() or school) == school then
+            -- a wand's shot, magic: by its level and its defence over the wand's skill, the sheet's ranged and its
+            -- school's spell critical strike beside, and both hits (which are a wand's, the probe's own to say)
+            local skill = weaponSkill(18)
+            if not skill then
+                return
+            end
+            local defense = level < 0 and -999 or level * 5
+            bucket = slot(slot(slot(t, "wand"), diff), defense < 0 and -999 or defense - skill)
+            local index = SCHOOL_INDEX[school]
+            add(bucket, "school " .. tostring(school), 1)
+            summed(bucket, "crit", reading("rangedCrit", GetRangedCritChance))
+            if index then
+                summed(bucket, "spellCrit", reading("spellCrit " .. index, GetSpellCritChance, index))
+            end
+            summed(bucket, "hit", reading("hit", GetHitModifier))
+            summed(bucket, "spellHit", reading("spellHit", GetSpellHitModifier))
         else
             bucket = slot(slot(slot(t, "spell"), diff), tostring(school))
             summed(bucket, "hit", reading("spellHit", GetSpellHitModifier))
@@ -1091,8 +1129,9 @@ local function gathered()
         units[#units + 1] = unit .. " " .. n
     end
     table.sort(units)
-    say(string.format("your blows on your target %d, spells %d, blows on you %d; effects of %d things; %d regen measures",
-        total(c.out, 2), total(c.spell, 2), total(c.incoming, 2), kinds, #(KaLiHUDProbeDB.regenMeasures or {})))
+    say(string.format("your blows on your target %d, wand shots %d, spells %d, blows on you %d; effects of %d things; "
+        .. "%d regen measures", total(c.out, 2), total(c.wand, 2), total(c.spell, 2), total(c.incoming, 2), kinds,
+        #(KaLiHUDProbeDB.regenMeasures or {})))
     say("the game told outcomes for: " .. (#units > 0 and table.concat(units, ", ") or "none yet"))
 end
 
@@ -1104,7 +1143,8 @@ local VALUE_EVENTS = { UNIT_STATS = true, UNIT_ATTACK_POWER = true, UNIT_RANGED_
     PLAYER_DAMAGE_DONE_MODS = true, SKILL_LINES_CHANGED = true }
 for _, event in ipairs({ "PLAYER_LOGIN", "UNIT_COMBAT", "UNIT_AURA", "WEAPON_ENCHANT_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
     "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED", "UPDATE_SHAPESHIFT_FORM", "PLAYER_LEVEL_UP",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "PLAYER_TARGET_CHANGED" }) do
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "PLAYER_TARGET_CHANGED", "START_AUTOREPEAT_SPELL",
+    "STOP_AUTOREPEAT_SPELL" }) do
     pcall(measure.RegisterEvent, measure, event)
 end
 for event in pairs(VALUE_EVENTS) do
@@ -1125,6 +1165,8 @@ measure:SetScript("OnEvent", function(_, event, unit, ...)
         return
     elseif VALUE_EVENTS[event] and type(unit) == "string" and unit ~= "player" then
         return
+    elseif event == "START_AUTOREPEAT_SPELL" or event == "STOP_AUTOREPEAT_SPELL" then
+        shooting = event == "START_AUTOREPEAT_SPELL"
     elseif event == "UNIT_COMBAT" then
         local ok, err = pcall(combat, unit, ...)
         if not ok then

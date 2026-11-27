@@ -942,6 +942,9 @@ local ORDER = {
     -- column")
     title("STAT_SPELLPOWER", "Spell Power", true), "SPELLPOWER_ARCANE", "SPELLPOWER_FIRE", "SPELLPOWER_FROST",
     "SPELLPOWER_NATURE", "SPELLPOWER_SHADOW", "SPELLPOWER_HOLY",
+    -- a wand among the spells, magic as they are (Ikar 2026-11-28, of its sketch: "Let's go B"): its damage under its
+    -- school's name and icon, its damage a second; « Distance » above for a weapon that shoots as weapons do
+    title(function() return L.STAT_WAND end, nil, nil, function() return Stats.HasWand() end), "WAND_DAMAGE", "WAND_DPS",
     title("STAT_CATEGORY_RESISTANCE", "Resistance"), "ARCANE", "FIRE", "FROST", "NATURE", "SHADOW",
 }
 local function named(keys)
@@ -3649,6 +3652,10 @@ local GIVES = {
         return perSecond(CHANNEL_WORDS.m, base and base + Tried.Change("ATTACK_AP"), pos, neg)
     end,
     RANGED_ATTACK_AP = function()
+        -- (none to a wand's damage, magic, its own: Tried.Wand)
+        if Tried.Wand(18) then
+            return {}
+        end
         local base, pos, neg = ns.Plain(UnitRangedAttackPower("player"))
         return perSecond(CHANNEL_WORDS.r, base and base + Tried.Change("RANGED_ATTACK_AP"), pos, neg)
     end,
@@ -3952,6 +3959,15 @@ do
         local speed, low, high = ns.Plain(UnitRangedDamage("player"))
         weapon(lines, speed, low, high, 18)
         skill(lines, 18)
+        Tried.SkillLines(lines, 18)
+    end
+    -- a wand's: the same, and what its damage is, magic, of its school (Ikar 2026-11-28, "Let's go B")
+    RATIOS.WAND_DAMAGE = function(lines)
+        local speed, low, high = ns.Plain(UnitRangedDamage("player"))
+        weapon(lines, speed, low, high, 18)
+        skill(lines, 18)
+        local _, school = Tried.WandSchool(18)
+        lines[#lines + 1] = school and string.format(L.STAT_WAND_MAGIC, school) or L.STAT_WAND_MAGIC_ANY
         Tried.SkillLines(lines, 18)
     end
     -- a resistance's: its points for 1 % of average resistance, against one of the character's level
@@ -6391,6 +6407,51 @@ function Tried.Wand(slot, link)
     local ok, _, _, _, _, _, _, subclass = pcall(C_Item.GetItemInfoInstant, link or GetInventoryItemLink("player", 18) or "")
     return ok and subclass ~= nil and subclass == (Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Wand or 19)
 end
+-- A wand's school, the one worn in `slot` or the item `link`: the word of the game's its tooltip's damage line holds
+-- (« Dégâts (Givre) : 20 - 38 », DAMAGE_TEMPLATE_WITH_SCHOOL; DAMAGE_SCHOOL2 to 7), and that word; nil where none
+-- says it. Kept by its link once its tooltip has said it, or said a damage line with none (a bow's, false): the wand's
+-- line asks it at each update (its name, its icon), every player's, a wand worn or not.
+Tried.wandSchools = {}
+function Tried.WandSchool(slot, link)
+    local key = link or (slot and GetInventoryItemLink("player", slot))
+    if not key then
+        return nil
+    end
+    local school = Tried.wandSchools[key]
+    if school == nil then
+        school = Tried.ReadWandSchool(slot, link)
+        Tried.wandSchools[key] = school
+    end
+    if school then
+        return school, G("DAMAGE_SCHOOL" .. school)
+    end
+end
+-- (its tooltip read: the school, false for a damage line with none, nil where no damage line is read yet)
+function Tried.ReadWandSchool(slot, link)
+    if not C_TooltipInfo then
+        return nil
+    end
+    local data
+    if link then
+        data = ns.Call(C_TooltipInfo.GetHyperlink, link)
+    else
+        data = ns.Call(C_TooltipInfo.GetInventoryItem, "player", slot)
+    end
+    local word = G("SPEED", "Speed")
+    for _, line in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+        local left = type(line) == "table" and ns.Plain(line.leftText)
+        local right = type(line) == "table" and ns.Plain(line.rightText)
+        if type(left) == "string" and type(right) == "string" and right:find(word, 1, true) then
+            for school = 2, 7 do
+                local name = G("DAMAGE_SCHOOL" .. school)
+                if name and left:find(name, 1, true) then
+                    return school
+                end
+            end
+            return false
+        end
+    end
+end
 -- What strikes with the hand: the weapon worn there, or tried there, its form's name for a druid's paws, the fists'
 -- skill for a main hand with none (its own name, as the card's skill line says it: « Mains nues »), « Aucune » for
 -- another hand with none.
@@ -6680,11 +6741,19 @@ function Tried.Hand(slot)
     end
     local ap = power[1] + (power[2] or 0) + (power[3] or 0)
     local more = Tried.Change(slot == 18 and "RANGED_ATTACK_AP" or "ATTACK_AP")
+    -- (a wand's damage magic, its own: the ranged attack power adds nothing to it, worn or tried, the original server's;
+    -- the classes that wield one have none of their own in Forever, one from their gear none to it either; nor what
+    -- changes the physical damage, its share or its points: `magic`, the wand that would shoot)
+    local wornWand = slot == 18 and Tried.Wand(18)
+    local triedWand = slot == 18 and type(tried) == "string" and Tried.Wand(18, tried)
+    local magic = triedWand or (wornWand and tried == nil)
     local factor, points, asked = 1, 0, false
     -- (its speed by what is tried's change of that kind's haste, a quiver's, an elixir's: the game's sum of its shares)
     local quick = 1
     if WOULD then
-        factor, points, asked = Tried.Physical(WOULD)
+        if not magic then
+            factor, points, asked = Tried.Physical(WOULD)
+        end
         local melee, ranged = hasteBy()
         local now = slot == 18 and ranged or melee
         local faster = Tried.Change("HASTE", slot == 18 and "r" or "m")
@@ -6708,7 +6777,8 @@ function Tried.Hand(slot)
         if not has then
             return nil
         end
-        local hit = more / POWER_PER_DAMAGE * (old and old.speed or speed) * (slot == 17 and old and share or 1)
+        local hit = wornWand and 0 or more / POWER_PER_DAMAGE * (old and old.speed or speed)
+            * (slot == 17 and old and share or 1)
         return (baseLow + hit + pos + neg + points) * after, (baseHigh + hit + pos + neg + points) * after,
             speed * quick, pos + plus, neg + minus, after, asked or (slot == 17 and not old and more ~= 0)
     end
@@ -6720,7 +6790,7 @@ function Tried.Hand(slot)
     local estimate = fists or (enchanted ~= "" and enchanted ~= "0")
     local restLow, restHigh, hasted = 0, 0, 1
     if has and old then
-        local part = ap * old.speed / POWER_PER_DAMAGE
+        local part = wornWand and 0 or ap * old.speed / POWER_PER_DAMAGE
         restLow, restHigh = baseLow - (old.low + part) * share, baseHigh - (old.high + part) * share
         hasted = speed / old.speed
         if slot == 18 then
@@ -6739,6 +6809,11 @@ function Tried.Hand(slot)
     elseif has and GetInventoryItemLink("player", slot) then
         estimate = true
     end
+    -- (a wand of another school than the one worn, a share on the damage now: that share maybe the worn one's school's
+    -- alone, Shadowform's on shadow; asked)
+    if wornWand and triedWand and (pct >= 1.0005 or pct <= 0.9995) and Tried.WandSchool(18) ~= Tried.WandSchool(nil, tried) then
+        estimate = true
+    end
     -- (no worn weapon there to compare its speed with, the hand empty: the game's own haste of that kind now; the review
     -- of 2026-11-26, Ikar: "Why does it ignore haste ?")
     if not (has and old) then
@@ -6746,7 +6821,7 @@ function Tried.Hand(slot)
         local now = slot == 18 and ranged or melee
         hasted = type(now) == "number" and now > -100 and 100 / (100 + now) or 1
     end
-    local part = (ap + more) * new.speed / POWER_PER_DAMAGE
+    local part = triedWand and 0 or (ap + more) * new.speed / POWER_PER_DAMAGE
     return ((new.low + part) * share + restLow + pos + neg + points) * after,
         ((new.high + part) * share + restHigh + pos + neg + points) * after, new.speed * hasted * quick, pos + plus,
         neg + minus, after, estimate or asked
@@ -7279,8 +7354,13 @@ function Tried.WornWeapon(slot)
     local ok, _, _, _, equip, _, class = pcall(C_Item.GetItemInfoInstant, link or "")
     return link and ok and class == (Enum.ItemClass and Enum.ItemClass.Weapon or 2) and equip or nil
 end
+-- A ranged weapon that shoots as weapons do (« Distance »), and a wand, magic, its section among the spells (Ikar
+-- 2026-11-28, of its sketch: "Let's go B")
 function Stats.HasRanged()
-    return Tried.WornWeapon(18) ~= nil
+    return Tried.WornWeapon(18) ~= nil and not Tried.Wand(18)
+end
+function Stats.HasWand()
+    return Tried.WornWeapon(18) ~= nil and Tried.Wand(18)
 end
 STAT_BY_KEY.OFFHAND_DAMAGE.available = function()
     return Tried.WornWeapon(17) ~= nil
@@ -7361,7 +7441,45 @@ function Tried.DpsOf(slots, tried)
     end
     return dps, estimate
 end
-for _, d in ipairs({ { "MELEE_DPS", { 16, 17 } }, { "RANGED_DPS", { 18 } } }) do
+-- A wand's damage (Ikar 2026-11-28, of its sketch: "Let's go B"): the ranged line's figure, named by its school with
+-- the school's icon (a wand's own icon till its tooltip says it), its card « Baguette (Givre) », its sources and what
+-- it would be a ranged weapon's (Tried.WeaponRows, Tried.HandLine), what its damage is said (RATIOS.WAND_DAMAGE).
+Tried.WAND_ICON = "Interface\\Icons\\INV_Wand_01"
+Tried.SCHOOL_ICONS = {}
+for school = 2, 7 do
+    Tried.SCHOOL_ICONS[school] = "Interface\\PaperDollInfoFrame\\SpellSchoolIcon" .. school
+end
+-- (the wand worn's school, its index and its name; nil with none worn or none said. The probe's too: KaLiHUD_Probe
+-- counts a wand's shots by it)
+function Tried.WornWandSchool()
+    if Stats.HasWand() then
+        return Tried.WandSchool(18)
+    end
+end
+Stats.WandSchool = Tried.WornWandSchool
+function Tried.WandName()
+    local _, name = Tried.WornWandSchool()
+    return name or L.STAT_WAND
+end
+function Tried.WandIcon()
+    local school = Tried.WornWandSchool()
+    return school and Tried.SCHOOL_ICONS[school] or Tried.WAND_ICON
+end
+Tried.AddLine({ key = "WAND_DAMAGE", name = Tried.WandName, icon = Tried.WAND_ICON, iconOf = Tried.WandIcon,
+    title = function()
+        local _, name = Tried.WornWandSchool()
+        return name and (L.STAT_WAND .. " (" .. name .. ")") or L.STAT_WAND
+    end,
+    value = STAT_BY_KEY.RANGED_DAMAGE.value, available = Stats.HasWand,
+    -- (its notes given here: the lines' were given theirs before it was added)
+    ratios = RATIOS.WAND_DAMAGE,
+    rows = function(keep)
+        return Tried.WeaponRows(18, keep)
+    end,
+    would = function(tried)
+        return Tried.HandLine(STAT_BY_KEY.WAND_DAMAGE, 18, tried)
+    end })
+for _, d in ipairs({ { "MELEE_DPS", { 16, 17 } }, { "RANGED_DPS", { 18 } }, { "WAND_DPS", { 18 } } }) do
     local s = { key = d[1], name = function() return G("STAT_DPS_SHORT", "DPS") end,
         tip = function() return L.STAT_DPS_TIP end, rows = function(keep) return Tried.DpsRows(d[2], keep) end }
     s.value = function()
@@ -7380,7 +7498,7 @@ for _, d in ipairs({ { "MELEE_DPS", { 16, 17 } }, { "RANGED_DPS", { 18 } } }) do
         return Tried.WithArrow(Infos.Color(text, WOULD_HEX), dps - (Tried.DpsOf(d[2], nil) or 0))
             .. (estimate and " " .. UNKNOWN or "")
     end
-    s.available = d[1] == "RANGED_DPS" and Stats.HasRanged or nil
+    s.available = d[1] == "RANGED_DPS" and Stats.HasRanged or d[1] == "WAND_DPS" and Stats.HasWand or nil
     Tried.AddLine(s)
 end
 
@@ -7910,6 +8028,10 @@ local function updateOne(s, work, known)
         text = read(s)
     end
     Hub.Set(s.item, "label", name)
+    -- (an icon that follows what is worn: the wand's school's, Tried.WandIcon)
+    if s.iconOf then
+        Hub.Set(s.item, "icon", s.iconOf())
+    end
     if text then
         local mark
         if s.caps and not s.unnumbered and not brokenCaps[s.key] then

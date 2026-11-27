@@ -94,16 +94,30 @@ do
         "a weapon's flat bonuses or its damage's share aren't said as they are: " .. flat(bonus))
     -- a wand, 20 - 38 at 1,50: its damage its own whole, nothing of the ranged attack power's 53 taken apart (the
     -- original server's: a wand's damage is magic)
-    local rangedDamage, bow, lines18 = UnitRangedDamage, F.items[1018], F.itemLines[18]
-    F.items[1018] = { class = 2, subclass = 19, equip = "INVTYPE_RANGEDRIGHT" }
-    F.itemLines[18] = { { "Dégâts\194\160: 20 - 38", "Vitesse 1,50" } }
+    -- (its own card since Ikar's "Let's go B" of 2026-11-28, « Baguette (Givre) », its section among the spells: what
+    -- its damage is said; its own link, the bow's saying no school)
+    local rangedDamage, lines18, frostWord = UnitRangedDamage, F.itemLines[18], DAMAGE_SCHOOL5
+    DAMAGE_SCHOOL5 = "Givre"
+    F.itemIDs[18], F.items[3019] = 3019, { class = 2, subclass = 19, equip = "INVTYPE_RANGEDRIGHT" }
+    F.itemLines[18] = { { "Dégâts (Givre) : 20 - 38", "Vitesse 1,50" } }
     UnitRangedDamage = function()
         return 1.5, 20, 38, 0, 0, 1
     end
-    local wand = columnsOf("RANGED_DAMAGE")
-    UnitRangedDamage, F.items[1018], F.itemLines[18] = rangedDamage, bow, lines18
-    expect(wand:find("20 - 38", 1, true) and not wand:find(ns.G("RANGED_ATTACK_POWER", "Ranged Attack Power"), 1, true)
-        and not wand:find(L.STAT_OTHER, 1, true), "a wand's damage is taken apart by the ranged attack power: " .. flat(wand))
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    local wand = columnsOf("WAND_DAMAGE")
+    -- (nor does the ranged attack power's card give a wand damage a second: Ikar 2026-11-28, "Magical ranged category ?")
+    local wandPower = columnsOf("RANGED_ATTACK_AP")
+    UnitRangedDamage, F.itemIDs[18], F.items[3019], F.itemLines[18] = rangedDamage, nil, nil, lines18
+    DAMAGE_SCHOOL5 = frostWord
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    expect(wand:find(L.STAT_WAND .. " (Givre)\n20 - 38", 1, true) and wand:find(string.format(L.STAT_WAND_MAGIC, "Givre"), 1, true)
+        and not wand:find(ns.G("RANGED_ATTACK_POWER", "Ranged Attack Power"), 1, true)
+        and not wand:find(L.STAT_OTHER, 1, true), "a wand's damage is taken apart by the ranged attack power, or its "
+        .. "card isn't its own: " .. flat(wand))
+    expect(not wandPower:find(ns.G("DAMAGE_PER_SECOND", "Damage per second"), 1, true),
+        "the ranged attack power's card gives a wand damage a second: " .. flat(wandPower))
     -- in a fight, a hand the game gives no figure of (the fake's bow, at 0): no « Aucune », the game may hide them there
     local lockdown = InCombatLockdown
     InCombatLockdown = function()

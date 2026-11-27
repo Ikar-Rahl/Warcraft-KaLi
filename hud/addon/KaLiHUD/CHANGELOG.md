@@ -12,6 +12,7 @@
 - The Damage (main hand, off hand, ranged) and DPS cards list their sources on the left, as the others: the weapon's own damage, what the attack power adds, what else, the damage's share (a druid's paws and a wand's damage whole). Kept open, each source follows what you hover, a hand that would come or go too, with the question mark on what is guessed. Thorns and Physical Damage say « None » at 0, as do Movement Speed at its usual 100 % and the regeneration of a rage at rest.
 - A weapon's Damage card says what its weapon skill does: not a blow's damage, but how many blows land, are dodged or parried, crit or glance, in the game's own words against an enemy of your level.
 - The cards write the figures in the game's own sentences as your language does (« 6,42 % » in French, where the game writes « 6.42% »). Block shows its chance to a tenth, as Dodge and Parry; the Block Value card says « 2 less damage on each blocked blow », no longer « -2 less ». A source's name takes the room its figure leaves: a talent's « (Rank 3/3) » is no longer cut in two.
+- A wand has its own section among the spells, « Wand »: its damage, named by its school with the school's icon, and its damage per second; its card says the damage is magic. Ranged and Ranged Attack Power now show with a bow, gun, crossbow or thrown weapon alone. A wand's damage is its own: hovering a wand says its own damage, and an item of ranged attack power or of physical damage no longer changes it.
 
 ## 0.9.2 (2026-11-26)
 

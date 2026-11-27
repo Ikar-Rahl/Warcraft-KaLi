@@ -132,6 +132,36 @@ def blows(db):
                       f"{glancing} glancing and {normal} plain blows read")
 
 
+def wand(db):
+    """A wand's shots while its auto-shot repeats (magic, of its school): their misses, full resists and critical
+    strikes against the sheet's ranged critical strike and its school's spell one, which says which is a wand's."""
+    shots = (db.get("combat") or {}).get("wand") or {}
+    if not shots:
+        print("  none yet: a wand's auto-shot on your target, alone")
+        return
+    for diff in sorted(shots, key=lambda d: (d == 99, d)):
+        for d in sorted(shots[diff]):
+            b = shots[diff][d]
+            n = b.get("n", 0)
+            if not n:
+                continue
+            hit, hit_kept = figure(b, "hit")
+            ranged, ranged_kept = figure(b, "crit")
+            spell, spell_kept = figure(b, "spellCrit")
+            schools = ", ".join(str(k)[len("school "):] for k in b if str(k).startswith("school "))
+            level = "raid boss (level unknown)" if diff == 99 else f"level {diff:+d}"
+            print(f"  {level}, its defence {'unknown' if d == -999 else format(d, '+d')} over your wand skill: {n} shots "
+                  f"(school mask {schools}), your hit {shown(hit)}{hit_kept}; the sheet's ranged crit "
+                  f"{shown(ranged)}{ranged_kept}, its spell crit of the school {shown(spell)}{spell_kept}")
+            rules = []
+            if hit is not None and d != -999:
+                rules = [("game 0.04/pt", max(0.0, 5 + 0.04 * d - hit))]
+            print(line("miss", b, ["MISS"], rules))
+            print(line("resist", b, ["RESIST"], []))
+            print(line("crit", b, ["CRITICAL"], [(name, v) for name, v in (("ranged", ranged), ("spell", spell))
+                                                if v is not None]))
+
+
 def struck(db):
     incoming = (db.get("combat") or {}).get("incoming") or {}
     if not incoming:
@@ -271,6 +301,8 @@ def main():
     print("  " + (", ".join(f"{u} {n}" for u, n in sorted((combat.get("units") or {}).items())) or "none yet"))
     print("\n== Your blows on your target, by its level and its defence over your weapon skill")
     blows(db)
+    print("\n== Your wand's shots on your target (magic): which critical strike is theirs, the ranged or the spells'")
+    wand(db)
     print("\n== The blows on you, by the enemy's level and its weapon skill over your defence")
     struck(db)
     print("\n== Your spells on your target: their misses (« RESIST »), by level and school")

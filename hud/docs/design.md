@@ -3897,3 +3897,31 @@ code and the original game say (a rule "in" or "out" of the range); `/khprobe da
   secret at all, the unit stats, the auras). `KaLiHUD` lends the probe its reading of a weapon skill
   (`Stats.WeaponSkill`). Offline only: what the game tells in play is the probe's own first
   finding.
+
+**A wand, magical ranged, 2026-11-28.** Ikar: "Can you add handling of the wand ? Magical ranged category ?" A wand's
+damage is magic, of its school (its tooltip's « Dégâts (Givre) : 20 - 38 », `DAMAGE_TEMPLATE_WITH_SCHOOL`): neither
+the ranged attack power nor what changes the physical damage, its share or its points, adds to it (the original
+server's; Forever gives the classes that wield one no ranged attack power of their own). The card's sources kept a
+wand's damage whole already; now its line and its damage a second do too, under the pointer: a wand tried its own
+damage, an item of ranged attack power or of physical damage nothing to a wand worn (`Tried.Hand`'s `magic`), another
+school's wand tried while a share is on the damage asked (that share maybe the worn wand's school's alone, Shadowform's
+on shadow: `Tried.WandSchool`). The ranged attack power's card gives a wand no damage a second. The probe counts a
+wand's shots apart from the spells while its auto-shot repeats (`START_AUTOREPEAT_SPELL`, `STOP_AUTOREPEAT_SPELL`), the
+sheet's ranged critical strike and its school's spell one beside; the report sets both against them: which is a
+wand's. Its look, sketched first (`kali-mockup/wand.png`: A, « Distance » kept, the line named by its school; B, a
+section of its own among the spells), Ikar's: "Let's go B". A section « Baguette » (`L.STAT_WAND`) after the spells'
+damage (ORDER), shown with a wand alone (`Stats.HasWand`): its damage, `WAND_DAMAGE`, named by its school with that
+school's icon (`Tried.WandName`, `Tried.WandIcon`, the line's `iconOf` set at each update; a wand's own icon and
+« Baguette » till its tooltip says it), its card « Baguette (Givre) » saying what its damage is (`RATIOS.WAND_DAMAGE`,
+`STAT_WAND_MAGIC`), its sources and what it would be a ranged weapon's; its damage a second, `WAND_DPS`. « Distance »
+and the ranged attack power's line with a ranged weapon that isn't a wand (`Stats.HasRanged`). A wand's school read
+once by its link (`Tried.wandSchools`): its line asks it at each update. Held: scenarios `follow` (the sections, their
+order, the line's name and icon, what is tried) and `rows` (its card), the smoke's folder (its title kept without a
+wand); sixteen breaks « wand: », five older ones moved onto the lines as they are now. Offline only.
+- The review of 2026-11-28 ("do an in depth review of all the last changes") found the probe counting as a wand's shots
+  everything not physical that landed on the target while it shot (a damage over time's ticks, another school's): a
+  shot is the wand's school's alone now (`Stats.WandSchool`, the HUD's reading of it; any while it is unread), and the
+  wand's critical strikes, the ranged one and each school's spell one, are read out of a fight too (`steadyRead`), for
+  a fight that keeps them secret; four breaks. Still open: the hit and critical strike cards leave the wand out for the
+  classes that wield one (`RANGED_CLASS`: their « Distance » rows); which, the ranged or the spells', is a wand's is the
+  probe's to say.

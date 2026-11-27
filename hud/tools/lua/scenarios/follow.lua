@@ -929,6 +929,80 @@ expect(fireCard:find(ns.L.STAT_OTHER, 1, true)
     and not fireCard:find(ns.Stats.ARROW .. " " .. ns.Infos.Color("0", ns.Stats.WOULD_HEX), 1, true),
     "a spell power's « Autres » goes under the pointer on its card kept open: " .. fireCard)
 
+-- a wand worn, magic (Ikar 2026-11-28: "Can you add handling of the wand ? Magical ranged category ?", then of its
+-- sketch: "Let's go B"): its section among the spells, « Baguette », its damage named by its school with the school's
+-- icon, « Distance » and the ranged attack power gone with it; a wand tried says its own damage, the ranged attack
+-- power nothing to it (the fake's 53 had added 6 to each shot at 1,80); the chest's ranged attack power, the ring's 5
+-- points of physical damage leave its line as it is; another school's wand tried under a share of the damage (maybe
+-- the worn one's school's alone), asked
+do
+    local lines18, ranged, frost, shadow = F.itemLines[18], UnitRangedDamage, DAMAGE_SCHOOL5, DAMAGE_SCHOOL6
+    DAMAGE_SCHOOL5, DAMAGE_SCHOOL6 = "Givre", "Ombre"
+    -- (its own link: the bow's, the same slot's, says no school)
+    F.itemIDs[18], F.items[3018] = 3018, { class = 2, subclass = 19, equip = "INVTYPE_RANGEDRIGHT" }
+    F.itemLines[18] = { { "Dégâts (Givre) : 20 - 38", "Vitesse 1,50" } }
+    UnitRangedDamage = function()
+        return 1.5, 20, 38, 0, 0, 1
+    end
+    equipped()
+    -- (each title shown or not; the folder's order, a title by its name: the wand's lines under theirs, after the
+    -- spells' damage)
+    local titles, order = {}, {}
+    for _, e in ipairs(ns.Hub.InFolder(ns.Folders.ByRole("stats"))) do
+        if e.isSeparator then
+            titles[ns.Separators.Name(e.name)] = e.obj.available()
+            order[#order + 1] = "#" .. tostring(ns.Separators.Name(e.name))
+        else
+            order[#order + 1] = e.name
+        end
+    end
+    order = " " .. table.concat(order, " ") .. " "
+    local wandLine = object("WAND_DAMAGE")
+    local label, icon = wandLine and wandLine.label, wandLine and wandLine.icon
+    local shown = {}
+    for _, key in ipairs({ "WAND_DAMAGE", "WAND_DPS", "RANGED_DAMAGE", "RANGED_DPS", "RANGED_ATTACK_AP" }) do
+        if inFolder(key) then
+            shown[#shown + 1] = key
+        end
+    end
+    F.items[3017] = { class = 2, subclass = 19, equip = "INVTYPE_RANGEDRIGHT" }
+    F.linkLines[link(3017, 78)] = { { "Dégâts (Ombre) : 30 - 50", "Vitesse 1,80" } }
+    hover(3017, 78)
+    seen()
+    local wand = text("WAND_DAMAGE")
+    gone()
+    hover(3001, 61)
+    local powered = text("WAND_DAMAGE")
+    gone()
+    ring(3012, 72, { ITEM_MOD_PHYSICAL_DAMAGE_DONE_SHORT = 5 })
+    local physical = text("WAND_DAMAGE")
+    gone()
+    UnitRangedDamage = function()
+        return 1.5, 25, 47.5, 0, 0, 1.25
+    end
+    F.Fire("UNIT_RANGEDDAMAGE", "player")
+    F.RunTimers()
+    hover(3017, 78)
+    local shared = text("WAND_DAMAGE")
+    gone()
+    F.itemIDs[18], F.items[3018], F.itemLines[18], UnitRangedDamage, F.items[3017] = nil, nil, lines18, ranged, nil
+    DAMAGE_SCHOOL5, DAMAGE_SCHOOL6 = frost, shadow
+    equipped()
+    expect(table.concat(shown, " ") == "WAND_DAMAGE WAND_DPS" and titles[ns.L.STAT_WAND] == true
+        and order:find(" KaLiHUD_Attr_SPELLPOWER_HOLY #" .. ns.L.STAT_WAND .. " KaLiHUD_Attr_WAND_DAMAGE "
+            .. "KaLiHUD_Attr_WAND_DPS ", 1, true)
+        and titles[ns.G("STAT_CATEGORY_RANGED", "Ranged")] == false
+        and label == "Givre" and icon == "Interface\\PaperDollInfoFrame\\SpellSchoolIcon5",
+        "a wand worn isn't among the spells, named by its school with its icon, « Distance » gone: " .. tostring(label)
+        .. " / " .. tostring(icon) .. " / wand " .. tostring(titles[ns.L.STAT_WAND]) .. ", ranged "
+        .. tostring(titles[ns.G("STAT_CATEGORY_RANGED", "Ranged")]) .. " / in the folder: " .. table.concat(shown, " "))
+    expect(wand == label .. " " .. BLUE .. "30 - 50|r", "a wand tried takes the ranged attack power: " .. wand)
+    expect(not powered:find(BLUE, 1, true) and not physical:find(BLUE, 1, true),
+        "a wand worn follows the ranged attack power or the physical damage: " .. powered .. " / " .. physical)
+    expect(shared:sub(-#ns.Stats.UNKNOWN) == ns.Stats.UNKNOWN,
+        "another school's wand tried under a share of the damage isn't asked: " .. shared)
+end
+
 -- every line, not one left (a retired one, out of the folder, aside)
 local left = {}
 for _, s in ipairs(ns.Stats.LIST) do

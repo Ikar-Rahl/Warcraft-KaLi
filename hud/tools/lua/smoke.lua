@@ -3078,14 +3078,15 @@ do
     local before = errors()
     -- attributes: the sheet's, its categories apart; buffed green; hidden in a fight, they keep their last text
     local stats = Folders.ByRole("stats")
-    -- (five columns since 2026-11-26: the off hand's line with two weapons alone, the creature types' with a bonus)
+    -- (five columns since 2026-11-26: the off hand's line with two weapons alone, the creature types' with a bonus; a
+    -- wand's section among the spells with a wand alone since 2026-11-28, its title kept, its lines left out)
     local sheet = "^| Attr_ILVL Attr_HEALTH Attr_POWER Attr_MOVESPEED | Attr_STRENGTH Attr_AGILITY Attr_STAMINA "
         .. "Attr_INTELLECT Attr_SPIRIT | Attr_PHYSICAL Attr_THORNS | Attr_MAINHAND_DAMAGE Attr_MELEE_DPS Attr_ATTACK_AP | "
         .. "Attr_RANGED_DAMAGE Attr_RANGED_DPS Attr_RANGED_ATTACK_AP | | Attr_HITCHANCE"
     local sheetEnd = "Attr_THREAT Attr_HEALTH_REGEN Attr_REGEN | Attr_HEALDONE Attr_HEALTAKEN | Attr_DEFENSE Attr_MISSED "
         .. "Attr_DODGE Attr_PARRY Attr_AVOIDANCE Attr_CRITTAKEN | Attr_ARMOR Attr_ARMORCUT Attr_DAMAGETAKEN Attr_BLOCK "
         .. "Attr_BLOCKVALUE | Attr_SPELLPOWER_ARCANE Attr_SPELLPOWER_FIRE Attr_SPELLPOWER_FROST Attr_SPELLPOWER_NATURE "
-        .. "Attr_SPELLPOWER_SHADOW Attr_SPELLPOWER_HOLY | Attr_ARCANE Attr_FIRE Attr_FROST Attr_NATURE Attr_SHADOW$"
+        .. "Attr_SPELLPOWER_SHADOW Attr_SPELLPOWER_HOLY | | Attr_ARCANE Attr_FIRE Attr_FROST Attr_NATURE Attr_SHADOW$"
     expect(names(stats):find(sheet) and names(stats):find(sheetEnd), "the attributes' folder: " .. names(stats))
     -- the sheet's: defence out of the level's most, a resistance raised green with its school's icon, its spell
     -- power's (Ikar 2026-11-23: "why spell damage and resistance have different icons ?"), the speed one can go
@@ -9229,6 +9230,48 @@ do
         and spell.n == 1 and spell.RESIST == 1 and spell.hitN == 1 and hit.n == 2 and hit.PARRY == 1 and hit.BLOCK == 1
         and hit.dodgeN == 2 and hit.dodgeKept == 1 and hit.defenseKept == 1 and c.units and c.units.nameplate1 == 1,
         "the probe doesn't count combat's outcomes as it should: " .. dumped(c))
+    -- a wand's shots while its auto-shot repeats, magic (Ikar 2026-11-28: "Magical ranged category ?"): apart from the
+    -- spells, by the target's level and its defence over the wand's skill, the sheet's ranged and frost critical
+    -- strikes beside; a shadow tick meanwhile (a frost wand's: no shot of its), and once the auto-shot stops a frost
+    -- spell, the spells'
+    local lines18, frostWord = F.itemLines[18], DAMAGE_SCHOOL5
+    DAMAGE_SCHOOL5 = "Givre"
+    F.itemIDs[18], F.items[3021] = 3021, { class = 2, subclass = 19, equip = "INVTYPE_RANGEDRIGHT" }
+    F.itemLines[18] = { { "Dégâts (Givre) : 20 - 38", "Vitesse 1,50" } }
+    table.insert(F.skills, { skillID = 228, name = "Baguettes", rank = 100, maxRank = 125, cat = 6 })
+    local wandSkill = ns.Stats.WeaponSkill(18)
+    UnitLevel, UnitCanAttack, IsInGroup = function(unit)
+        return unit == "target" and 25 or level(unit)
+    end, function()
+        return true
+    end, function()
+        return false
+    end
+    -- (the target chosen, the critical strikes read plain; the fight keeping them secret, those kept)
+    F.Fire("PLAYER_TARGET_CHANGED")
+    local rangedCrit, spellCrit = GetRangedCritChance, GetSpellCritChance
+    GetRangedCritChance, GetSpellCritChance = function()
+        return F.SECRET
+    end, function()
+        return F.SECRET
+    end
+    F.Fire("START_AUTOREPEAT_SPELL")
+    F.Fire("UNIT_COMBAT", "target", "WOUND", "", 10, 16)
+    F.Fire("UNIT_COMBAT", "target", "RESIST", "", 0, 16)
+    F.Fire("UNIT_COMBAT", "target", "WOUND", "", 5, 32)
+    F.Fire("STOP_AUTOREPEAT_SPELL")
+    GetRangedCritChance, GetSpellCritChance = rangedCrit, spellCrit
+    F.Fire("UNIT_COMBAT", "target", "RESIST", "", 0, 16)
+    UnitLevel, UnitCanAttack, IsInGroup = level, canAttack, inGroup
+    table.remove(F.skills)
+    F.itemIDs[18], F.items[3021], F.itemLines[18], DAMAGE_SCHOOL5 = nil, nil, lines18, frostWord
+    local shots = wandSkill and c.wand and c.wand[25 - me] and c.wand[25 - me][25 * 5 - wandSkill] or {}
+    local frostSpell = c.spell and c.spell[25 - me] and c.spell[25 - me]["16"] or {}
+    local shadowTick = c.spell and c.spell[25 - me] and c.spell[25 - me]["32"] or {}
+    expect(shots.n == 2 and shots.WOUND == 1 and shots.RESIST == 1 and shots.critN == 2 and shots.critKept == 2
+        and shots.spellCritN == 2 and shots.spellCritKept == 2 and shots["school 16"] == 2 and frostSpell.n == 1
+        and shadowTick.n == 1,
+        "the probe doesn't count a wand's shots apart: " .. dumped(c))
 
     -- an aura come alone, what it changed kept by its spell; gone, the same; two at once, nothing kept
     F.Fire("UNIT_AURA", "player")
