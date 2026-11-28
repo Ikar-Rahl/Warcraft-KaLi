@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.2 (not released yet)
+## 0.9.2 (2026-11-28)
 
 - Lighter: the addon's events and its guarded calls no longer make anything each time (KaLi's shared core).
 - Lighter: a hovered item's tooltip, which the game sets again five times a second, the quest log's updates, the professions window's list and a loot no longer make anything again and again; the notebook's index weighs some 400 KB less.

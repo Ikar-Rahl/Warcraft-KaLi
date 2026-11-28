@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.2 (not released yet)
+## 0.9.2 (2026-11-28)
 
 - Lighter: the addon's events and its guarded calls no longer make anything each time (KaLi's shared core).
 - Lighter: the tracker draws itself again at each of the game's quest, money and zone events, and that no longer makes anything when nothing changed (it made some 200 KB each time for a full log); what the game says of a quest is read once, as its own tracker does.
