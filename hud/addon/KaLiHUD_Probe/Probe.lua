@@ -533,6 +533,13 @@ end
 -- A wand in the ranged slot, and whether its auto-shot repeats (START_AUTOREPEAT_SPELL, STOP_AUTOREPEAT_SPELL): its
 -- shots are magic, of its school, apart from the spells' (Ikar 2026-11-28: "Magical ranged category ?").
 local shooting = false
+-- A shield in the off hand: the blows on you it may block counted apart (`shieldN`, `shieldBlocks`). One block, the
+-- game telling it two ways: BLOCK where the block value took the whole blow, a wound's BLOCK_REDUCED where the rest
+-- got through (its combat text's « 12 (Block) », COMBAT_TEXT_BLOCK_REDUCED; most of them).
+local function shieldWorn()
+    local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant, GetInventoryItemLink("player", 17) or "")
+    return ok and class == 4 and subclass == 6
+end
 local function wandWorn()
     local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant, GetInventoryItemLink("player", 18) or "")
     return ok and class == 2 and subclass == 19
@@ -635,6 +642,34 @@ local function count(bucket, event, flag, amount)
         add(bucket, "dmgN " .. kind, 1)
     end
 end
+-- Whether your blows on your target are yours to tell (UNIT_COMBAT says not whose): with no pet of yours, alone, or in
+-- a party where no one else nor their pet has your target as theirs, nor had since you took it (`shared`: a damage
+-- over time of theirs may tick still); none in a raid (Ikar 2026-11-29: "Can you enhance the probe so it work if I am
+-- alone doing damage in a group ?"). A groupmate's strike on it from another target (a cleave, an area's) unseen.
+local PARTY, PARTY_TARGET = {}, {}
+for i = 1, 4 do
+    for _, who in ipairs({ "party" .. i, "partypet" .. i }) do
+        PARTY[#PARTY + 1] = who
+        PARTY_TARGET[who] = who .. "target"
+    end
+end
+local shared = false
+local function yoursAlone()
+    if truly(call(UnitExists, "pet")) then
+        return false
+    elseif not truly(call(IsInGroup)) then
+        return true
+    elseif shared or truly(call(IsInRaid)) then
+        return false
+    end
+    for _, who in ipairs(PARTY) do
+        if truly(call(UnitExists, who)) and truly(call(UnitIsUnit, PARTY_TARGET[who], "target")) then
+            shared = true
+            return false
+        end
+    end
+    return true
+end
 local function combat(unit, event, flag, amount, school)
     local t = store("combat")
     add(slot(t, "units"), tostring(unit), 1)
@@ -647,7 +682,7 @@ local function combat(unit, event, flag, amount, school)
     end
     local diff = level < 0 and 99 or level - me
     if unit == "target" then
-        if truly(call(IsInGroup)) or truly(call(UnitExists, "pet")) then
+        if not yoursAlone() then
             return
         end
         local bucket
@@ -691,6 +726,13 @@ local function combat(unit, event, flag, amount, school)
         end
         count(bucket, event, flag, amount)
     elseif school == 1 and truly(call(UnitIsUnit, "targettarget", "player")) then
+        -- (a player's blows left out, counted alone: no crushing blow, its own hit and critical strike, none of the
+        -- cards' rules of a creature; fourteen blows of one thirteen levels above had read as a creature's with none
+        -- crushing, 2026-11-30)
+        if truly(call(UnitIsPlayer, "target")) then
+            add(t, "playerBlows", 1)
+            return
+        end
         local defense, keptDefense = defenseSkill()
         if not defense then
             return
@@ -700,6 +742,28 @@ local function combat(unit, event, flag, amount, school)
         summed(bucket, "dodge", reading("dodge", GetDodgeChance))
         summed(bucket, "parry", reading("parry", GetParryChance))
         summed(bucket, "block", reading("block", GetBlockChance))
+        local blocked = (event == "BLOCK" or flag == "BLOCK_REDUCED") and 1 or nil
+        local sheath = plain(call(GetSheathState))
+        if shieldWorn() then
+            add(bucket, "shieldN", 1)
+            add(bucket, "shieldBlocks", blocked)
+            -- (the shield on the back, the weapons not drawn: the game's sheath state other than 2, a cast's too; the
+            -- original game blocked nothing then, its patch 2.1.0's « You can now block attacks while your shield is
+            -- in the sheathed position »; whether Forever does, counted: 60 blocks in 1,519 blows with a shield where
+            -- the sheet said 5.4 %, 2026-11-30)
+            if sheath ~= 2 then
+                add(bucket, "sheathedN", 1)
+                add(bucket, "sheathedBlocks", blocked)
+            end
+        elseif blocked then
+            -- (a block with no shield read, 3 in 815 blows on 2026-11-30: what the off hand held then, the sheath
+            -- state and the blow, kept to be looked at; twenty at most)
+            local odd = slot(t, "oddBlocks")
+            if #odd < 20 then
+                odd[#odd + 1] = table.concat({ tostring(event), tostring(flag), "level " .. tostring(diff),
+                    "sheath " .. tostring(sheath), "off hand " .. tostring(GetInventoryItemLink("player", 17)) }, ", ")
+            end
+        end
         count(bucket, event, flag, amount)
     end
 end
@@ -1144,7 +1208,7 @@ local VALUE_EVENTS = { UNIT_STATS = true, UNIT_ATTACK_POWER = true, UNIT_RANGED_
 for _, event in ipairs({ "PLAYER_LOGIN", "UNIT_COMBAT", "UNIT_AURA", "WEAPON_ENCHANT_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
     "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED", "UPDATE_SHAPESHIFT_FORM", "PLAYER_LEVEL_UP",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "PLAYER_TARGET_CHANGED", "START_AUTOREPEAT_SPELL",
-    "STOP_AUTOREPEAT_SPELL" }) do
+    "STOP_AUTOREPEAT_SPELL", "UNIT_TARGET" }) do
     pcall(measure.RegisterEvent, measure, event)
 end
 for event in pairs(VALUE_EVENTS) do
@@ -1172,7 +1236,13 @@ measure:SetScript("OnEvent", function(_, event, unit, ...)
         if not ok then
             fail("combat", err)
         end
+    elseif event == "UNIT_TARGET" then
+        -- (one of the party taking your target: what lands on it no longer yours alone, till you take another)
+        if PARTY_TARGET[unit] and truly(call(UnitIsUnit, PARTY_TARGET[unit], "target")) then
+            shared = true
+        end
     elseif event == "PLAYER_TARGET_CHANGED" then
+        shared = false
         local ok, err = pcall(steadyRead)
         if not ok then
             fail("steady", err)

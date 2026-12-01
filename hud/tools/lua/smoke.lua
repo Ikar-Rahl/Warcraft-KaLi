@@ -9151,7 +9151,8 @@ end
 
 -- ---------- The probe's measures in play (Ikar 2026-11-27: "Add probes. For everything that you are still unsure.") ----
 -- Combat's outcomes (UNIT_COMBAT): your blows on your target, alone, by its level and its defence over your weapon skill;
--- a spell's by its school; the blows on you while your target attacks you; none in a group nor from another striker;
+-- a spell's by its school; the blows on you while your target attacks you; in a party where none else has your
+-- target, counted, none once one has it, till another target, nor in a raid, nor from another striker;
 -- every unit told counted. What an aura changes, kept by it, come and gone; two at once, nothing. What the character
 -- is at a level gained. Which values a fight keeps secret. The health regained standing and sitting, measured.
 do
@@ -9193,7 +9194,12 @@ do
         F.Fire("UNIT_COMBAT", "target", e[1], e[2], 10, 1)
     end
     F.Fire("UNIT_COMBAT", "target", "RESIST", "", 0, 8)
+    -- (a shield worn, the blocks on you counted with it: its own here, the fake's items emptied by an earlier block)
+    local offHand = F.items[1017]
+    F.items[1017] = F.SHIELD
     F.Fire("UNIT_COMBAT", "player", "PARRY", "", 0, 1)
+    -- (a block the rest of the blow got through, as the game tells most: a wound with BLOCK_REDUCED)
+    F.Fire("UNIT_COMBAT", "player", "WOUND", "BLOCK_REDUCED", 10, 1)
     -- (the critical strike, the defence and the dodge kept secret a blow: each as last read plain, counted so)
     local critChance, defenseSkill, dodgeChance = GetCritChance, UnitDefenseSkill, GetDodgeChance
     GetCritChance, GetDodgeChance = function()
@@ -9208,12 +9214,52 @@ do
     F.Fire("UNIT_COMBAT", "player", "BLOCK", "", 0, 1)
     GetCritChance, UnitDefenseSkill, GetDodgeChance, GetGlancingBlowChance = critChance, defenseSkill, dodgeChance,
         glancingChance
+    -- (the shield on the back, the weapons not drawn, a cast's too: its blows counted apart, the original game blocking
+    -- none then; a player's blows left out, counted alone; then a block with no shield worn, kept to be looked at:
+    -- 2026-11-30, of the blocks short of the sheet's and three with no shield read)
+    F.sheath = 1
+    F.Fire("UNIT_COMBAT", "player", "WOUND", "", 10, 1)
+    F.sheath = nil
+    F.targetPlayer = true
+    F.Fire("UNIT_COMBAT", "player", "WOUND", "CRITICAL", 10, 1)
+    F.targetPlayer = nil
+    F.items[1017] = { class = 4, subclass = 0, equip = "INVTYPE_HOLDABLE" }
+    F.Fire("UNIT_COMBAT", "player", "BLOCK", "", 0, 1)
+    F.items[1017] = offHand
     F.Fire("UNIT_COMBAT", "nameplate1", "WOUND", "", 10, 1)
-    IsInGroup = function()
+    -- (a party: a groupmate on another target, the miss counted; on yours, by its event or seen at a blow, not, nor
+    -- once it is back on another, till you take one; in a raid, not)
+    local exists, inRaid = UnitExists, IsInRaid
+    local theirs = "elsewhere"
+    IsInGroup, IsInRaid = function()
+        return true
+    end, function()
+        return false
+    end
+    UnitExists = function(unit)
+        return unit == "party1" or exists(unit)
+    end
+    UnitIsUnit = function(a, b)
+        return a == "targettarget" and b == "player" or a == "party1target" and b == "target" and theirs == "yours"
+    end
+    F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
+    theirs = "yours"
+    F.Fire("UNIT_TARGET", "party1")
+    theirs = "elsewhere"
+    F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
+    F.Fire("PLAYER_TARGET_CHANGED")
+    F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
+    -- (seen on it at a blow, no event of theirs: not counted, nor after)
+    theirs = "yours"
+    F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
+    theirs = "elsewhere"
+    F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
+    F.Fire("PLAYER_TARGET_CHANGED")
+    IsInRaid = function()
         return true
     end
     F.Fire("UNIT_COMBAT", "target", "MISS", "", 0, 1)
-    IsInGroup = inGroup
+    IsInGroup, IsInRaid, UnitExists = inGroup, inRaid, exists
     UnitIsUnit = function()
         return false
     end
@@ -9225,10 +9271,14 @@ do
     local out = c.out and c.out[25 - me] and c.out[25 - me][25 * 5 - skill] or {}
     local spell = c.spell and c.spell[25 - me] and c.spell[25 - me]["8"] or {}
     local hit = c.incoming and c.incoming[25 - me] and c.incoming[25 - me][25 * 5 - (base + mod)] or {}
-    expect(out.n == 6 and out.MISS == 1 and out.DODGE == 1 and out.WOUND == 4 and out.GLANCING == 1 and out.CRITICAL == 1
-        and out.critSum and out.critN == 6 and out.critKept == 1 and out.glanceN == 6 and out.glanceKept == 6
-        and spell.n == 1 and spell.RESIST == 1 and spell.hitN == 1 and hit.n == 2 and hit.PARRY == 1 and hit.BLOCK == 1
-        and hit.dodgeN == 2 and hit.dodgeKept == 1 and hit.defenseKept == 1 and c.units and c.units.nameplate1 == 1,
+    expect(out.n == 8 and out.MISS == 3 and out.DODGE == 1 and out.WOUND == 4 and out.GLANCING == 1 and out.CRITICAL == 1
+        and out.critSum and out.critN == 8 and out.critKept == 1 and out.glanceN == 8 and out.glanceKept == 6
+        and spell.n == 1 and spell.RESIST == 1 and spell.hitN == 1 and hit.n == 5 and hit.PARRY == 1 and hit.BLOCK == 2
+        and hit.BLOCK_REDUCED == 1 and hit.shieldN == 4 and hit.shieldBlocks == 2 and hit.sheathedN == 1
+        and hit.sheathedBlocks == nil and hit.CRITICAL == nil and c.playerBlows == 1
+        and c.oddBlocks and #c.oddBlocks == 1 and c.oddBlocks[1]:find("BLOCK", 1, true)
+        and c.oddBlocks[1]:find("sheath 2", 1, true)
+        and hit.dodgeN == 5 and hit.dodgeKept == 1 and hit.defenseKept == 1 and c.units and c.units.nameplate1 == 1,
         "the probe doesn't count combat's outcomes as it should: " .. dumped(c))
     -- a wand's shots while its auto-shot repeats, magic (Ikar 2026-11-28: "Magical ranged category ?"): apart from the
     -- spells, by the target's level and its defence over the wand's skill, the sheet's ranged and frost critical

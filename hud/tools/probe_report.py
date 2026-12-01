@@ -2,8 +2,9 @@
 a logout), set against what the game's code and the original game say, for the questions the attributes' cards still
 mark (Ikar 2026-11-27: "Add probes. For everything that you are still unsure.").
 
-- Your blows on your target (UNIT_COMBAT, alone, no pet): by its level against yours and its defence over your weapon
-  skill, how often they miss, are dodged, parried, blocked, glance, strike critically; each rate with its 95 % range,
+- Your blows on your target (UNIT_COMBAT, alone or with no groupmate on it, no pet): by its level against yours and
+  its defence over your weapon skill, how often they miss, are dodged, parried, blocked, glance, strike critically;
+  each rate with its 95 % range,
   and what each rule says it should be: the game's own code (0.04 % a point, the Skills tab), the original game's
   (0.1 % a point, 0.2 % past ten), the game's own glancing chance, the sheet's critical strike.
 - The blows on you, the same against your sheet's dodge, parry and block; your spells' misses by school.
@@ -92,7 +93,7 @@ def shown(v):
 def blows(db):
     out = (db.get("combat") or {}).get("out") or {}
     if not out:
-        print("  none yet: play solo, no pet, auto-attacking your target")
+        print("  none yet: auto-attack your target alone, or in a party with no one else on it, no pet")
         return
     for diff in sorted(out, key=lambda d: (d == 99, d)):
         for d in sorted(out[diff]):
@@ -120,7 +121,7 @@ def blows(db):
                 print(line("miss", b, ["MISS"], rules))
                 print(line("dodge", b, ["DODGE"], [("raid boss 6.5 %", 6.5)]))
             print(line("parry", b, ["PARRY"], [("raid boss 14 %", 14.0), ("16.5 %", 16.5)] if d == -999 else []))
-            print(line("block", b, ["BLOCK"], []))
+            print(line("block", b, ["BLOCK", "BLOCK_REDUCED"], []))
             print(line("glancing", b, ["GLANCING"], [("the game's", glance)] if glance is not None else [])
                   + glance_kept)
             print(line("crit", b, ["CRITICAL"], [("the sheet's", crit)] if crit is not None else []))
@@ -192,11 +193,40 @@ def struck(db):
             print(line("miss", b, ["MISS"], [("5 % - 0.04/pt", max(0.0, 5 - 0.04 * d))] if known else []))
             print(line("dodge", b, ["DODGE"], sheet(dodge)))
             print(line("parry", b, ["PARRY"], sheet(parry)))
-            print(line("block", b, ["BLOCK"], sheet(block)))
+            # (a block: the game's BLOCK where the block value took the whole blow, a wound's BLOCK_REDUCED where
+            # the rest got through, « 12 (Block) »; with a shield and without apart, where the probe counted them so,
+            # since 2026-11-29)
+            print(line("block", b, ["BLOCK", "BLOCK_REDUCED"], sheet(block)))
+            if b.get("shieldN"):
+                shielded, blocked = b["shieldN"], b.get("shieldBlocks", 0)
+                print(line("  with shield", {"n": shielded, "x": blocked}, ["x"], sheet(block)))
+                print(line("  no shield", {"n": n - shielded, "x": b.get("BLOCK", 0) + b.get("BLOCK_REDUCED", 0)
+                                           - blocked}, ["x"], [("none", 0.0)]))
+                # (the shield on the back, the weapons not drawn, a cast's too: the original game blocked none then;
+                # counted apart since 2026-11-30, the earlier blows all among the drawn)
+                if "sheathedN" in b:
+                    back, backBlocked = b["sheathedN"], b.get("sheathedBlocks", 0)
+                    print(line("    shield drawn", {"n": shielded - back, "x": blocked - backBlocked}, ["x"],
+                               sheet(block)))
+                    print(line("    shield on the back", {"n": back, "x": backBlocked}, ["x"], [("none", 0.0)]))
             print(line("crit", b, ["CRITICAL"], [("5 % + 0.04/pt", max(0.0, 5 + 0.04 * d))] if known else []))
             # (crushing: its skill over your defence, a defence above your level's own counting as your level's)
             crush = max(15 if diff == 99 else 5 * diff, d)
             print(line("crushing", b, ["CRUSHING"], [("2 %/pt past 15", max(0.0, 2 * crush - 15))] if crush >= 15 else []))
+
+
+def odd(db):
+    """What the probe left out or kept to be looked at: a player's blows, the blocks with no shield read."""
+    combat = db.get("combat") or {}
+    players = combat.get("playerBlows")
+    blocks = combat.get("oddBlocks") or {}
+    if not (players or blocks):
+        return
+    print("\n== Left out, or kept to be looked at")
+    if players:
+        print(f"  {players} blows of a player on you, left out (no crushing blow, its own hit and crit)")
+    for k in sorted(blocks, key=lambda k: int(k) if str(k).isdigit() else 0):
+        print(f"  a block with no shield read: {blocks[k]}")
 
 
 def spells(db):
@@ -306,6 +336,7 @@ def main():
     print("\n== The blows on you, by the enemy's level and its weapon skill over your defence")
     struck(db)
     print("\n== Your spells on your target: their misses (« RESIST »), by level and school")
+    odd(db)
     spells(db)
     print("\n== What each thing changed, measured (an average of each time it came alone)")
     effects(db)

@@ -1861,6 +1861,18 @@ end
 function UnitCanAttack(_, unit)
     return unit == "target" and F.target ~= nil
 end
+-- A shield, for the off hand of a test that wants one (F.items[1017] = F.SHIELD): the probe counts the blows taken
+-- with one apart.
+F.SHIELD = { class = 4, subclass = 6, equip = "INVTYPE_SHIELD" }
+-- The target a player (F.targetPlayer): the probe leaves a player's blows out.
+function UnitIsPlayer(unit)
+    return unit == "player" or (unit == "target" and F.targetPlayer == true)
+end
+-- The sheath state (PlayerScriptDocumentation's GetSheathState): 2 the melee weapons drawn, 1 none (on the back, a
+-- cast's too), 3 the ranged one; F.sheath, drawn else.
+function GetSheathState()
+    return F.sheath or 2
+end
 function UnitRace()
     return "Humaine", "Human", 1
 end

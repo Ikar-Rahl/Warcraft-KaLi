@@ -3925,3 +3925,23 @@ wand); sixteen breaks « wand: », five older ones moved onto the lines as they 
   a fight that keeps them secret; four breaks. Still open: the hit and critical strike cards leave the wand out for the
   classes that wield one (`RANGED_CLASS`: their « Distance » rows); which, the ranged or the spells', is a wand's is the
   probe's to say.
+
+**The probe in a party, 2026-11-29.** Ikar, playing: "Can you enhance the probe so it work if I am alone doing damage
+in a group ?" Your blows on your target count in a party too where no one else nor their pet has your target as
+theirs (`yoursAlone`: seen at each blow, or by their `UNIT_TARGET`), nor had since you took it (`shared`, let go at a
+new target of yours: a damage over time of theirs may still tick on it); none in a raid, none with a pet of yours.
+Unseen: a groupmate's strike on it from another target (a cleave, an area's). Held: the smoke's block « The probe's
+measures in play » (a groupmate elsewhere, on yours by its event and at a blow, a new target, a raid); five breaks
+« probe party: », the older « probe: blows in a group counted as yours » onto the new check.
+- The same day, of combat with a two-handed weapon and with a one-handed one and a shield ("See if the data is
+  usable."): one block, the game telling it two ways: `BLOCK` where the block value took the whole blow, a wound's
+  `BLOCK_REDUCED` where the rest got through (its combat text's « 12 (Block) », most blocks; Ikar: "A block is a
+  reduction in incoming damage. We have no partial block stat."). The report had counted `BLOCK` alone: it counts
+  both now (3 on Ikar's shaman, 7 on his blows, of 2,126 and 218). The blows on
+  you are counted apart while a shield is worn (`shieldN`, `shieldBlocks`), the report saying the block with one and
+  without; the earlier blows have no such split. So the « none of 806 blows blocked without a shield » of 2026-11-28
+  counted only the blows stopped whole: the rule it backed (no block without a shield) is the game's own, to be seen in
+  the split. Seen too: the game's own glancing chance against Ikar's one-handed mace 10 and 16 points short (30 and
+  42 %) as it went (14 of 44, 5 of 12); the shield's block value by the rule, 15 (13, the strength's 3, less 1); 1/14
+  a second a point of spirit again, at five readings of level 29. Held: the smoke's probe block (a partial block, the
+  shield's counts); two breaks.

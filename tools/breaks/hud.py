@@ -2634,7 +2634,7 @@ BREAKS = [
     ("skill: a weapon's card says not what its skill does", STATS, '        skill(lines, 16)\n        Tried.SkillLines(lines, 16)\n', '        skill(lines, 16)\n', 'test:rows'),
     ('skill: its glancing blows left out', STATS, '    if type(glancing) == "number" and type(less) == "number" then\n        text = say(G("WEAPON_SKILL_DETAIL_BOSS")', '    if false then\n        text = say(G("WEAPON_SKILL_DETAIL_BOSS")', 'test:rows'),
     # Ikar 2026-11-27: "Add probes. For everything that you are still unsure." (the probe's measures in play)
-    ('probe: blows in a group counted as yours', PROBE, '        if truly(call(IsInGroup)) or truly(call(UnitExists, "pet")) then\n            return\n        end\n', ''),
+    ('probe: blows in a group counted as yours', PROBE, '        if not yoursAlone() then\n            return\n        end\n', ''),
     ("probe: a spell's outcome counted as a blow", PROBE, '        if school == 1 then\n            local skill = weaponSkill()\n', '        if true then\n            local skill = weaponSkill()\n'),
     ('probe: the blows on you counted whoever strikes', PROBE, '    elseif school == 1 and truly(call(UnitIsUnit, "targettarget", "player")) then\n', '    elseif school == 1 then\n'),
     ('probe: an aura gone kept as if it came', PROBE, '                local d = was and (v - was) * sign\n', '                local d = was and (v - was)\n'),
@@ -2676,4 +2676,25 @@ BREAKS = [
     ("wand: the probe without the wand's school", STATS, 'Stats.WandSchool = Tried.WornWandSchool\n', '', "test:smoke@the probe doesn't count combat"),
     ("wand: the probe's ranged critical strike not read before a fight", PROBE, ', block = GetBlockChance, rangedCrit = GetRangedCritChance }) do\n', ', block = GetBlockChance }) do\n', "test:smoke@the probe doesn't count combat"),
     ("wand: the probe's schools' spell critical strikes not read before a fight", PROBE, '        reading("spellCrit " .. index, GetSpellCritChance, index)\n', '', "test:smoke@the probe doesn't count combat"),
+    # The probe in a party (Ikar 2026-11-29: "Can you enhance the probe so it work if I am alone doing damage in a
+    # group ?"): your blows counted where none else has your target
+    ("probe party: your blows in a party never counted", PROBE, '            return false\n        end\n    end\n    return true\nend\nlocal function combat(', '            return false\n        end\n    end\n    return false\nend\nlocal function combat(', "test:smoke@the probe doesn't count combat"),
+    ("probe party: a groupmate on your target unseen at a blow", PROBE, '        if truly(call(UnitExists, who)) and truly(call(UnitIsUnit, PARTY_TARGET[who], "target")) then\n', '        if false then\n', "test:smoke@the probe doesn't count combat"),
+    ("probe party: a groupmate's taking your target unheard", PROBE, '        if PARTY_TARGET[unit] and truly(call(UnitIsUnit, PARTY_TARGET[unit], "target")) then\n', '        if false then\n', "test:smoke@the probe doesn't count combat"),
+    ("probe party: a target shared still once you take another", PROBE, '        shared = false\n        local ok, err = pcall(steadyRead)\n', '        local ok, err = pcall(steadyRead)\n', "test:smoke@the probe doesn't count combat"),
+    ("probe party: your blows in a raid counted", PROBE, '    elseif shared or truly(call(IsInRaid)) then\n', '    elseif shared then\n', "test:smoke@the probe doesn't count combat"),
+    # (of combat with a shield and without, Ikar 2026-11-29: "See if the data is usable.")
+    ("probe: the blows on you with a shield not counted apart", PROBE, '        if shieldWorn() then\n            add(bucket, "shieldN", 1)\n', '        if false then\n            add(bucket, "shieldN", 1)\n', "test:smoke@the probe doesn't count combat"),
+    ("probe: a partial block not counted a shield's", PROBE,
+     '        local blocked = (event == "BLOCK" or flag == "BLOCK_REDUCED") and 1 or nil\n',
+     '        local blocked = (event == "BLOCK") and 1 or nil\n', "test:smoke@the probe doesn't count combat"),
+    ("rules 2026-11-30: a player's blows counted as a creature's by the probe", PROBE,
+     '        if truly(call(UnitIsPlayer, "target")) then\n            add(t, "playerBlows", 1)\n            return\n        end\n',
+     "", "test:smoke@the probe doesn't count combat"),
+    ("rules 2026-11-30: the shield on the back not told from one drawn by the probe", PROBE,
+     "            if sheath ~= 2 then\n",
+     "            if false then\n", "test:smoke@the probe doesn't count combat"),
+    ("rules 2026-11-30: a block with no shield read not kept by the probe", PROBE,
+     "        elseif blocked then\n",
+     "        elseif false then\n", "test:smoke@the probe doesn't count combat"),
 ]
