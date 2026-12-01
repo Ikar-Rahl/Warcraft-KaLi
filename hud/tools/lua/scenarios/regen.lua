@@ -1,4 +1,4 @@
--- KaLi HUD's regenerations as tables (UI/Hub/Infos/Stats.lua's RegenTable; Ikar 2026-11-23: "A, a table, and
+-- KaLi HUD's regenerations as tables (UI/Hub/Infos/Stats/Regen.lua's RegenTable; Ikar 2026-11-23: "A, a table, and
 -- everything per 5s"): a figure a state, the mana out of casting and in it, the health standing, seated and in a
 -- fight; what an aura gives by itself every few seconds under « En plus du chiffre du jeu », its rhythm under it; a
 -- share kept while casting in that column alone, Innervate's two apart; the totals, on the line too, the game's own
@@ -251,14 +251,15 @@ under = row(lines, plain(Stats.PartSum(ns.G("DEFENSE", "Defense"), 113, 115)), p
 local block = hover("BLOCK")
 UnitDefenseSkill = defenseSkill
 refresh()
-local crit = hover("CRITCHANCE")
+local crit = hover("MELEE_CRIT")
 expect(over and under and not block:find(ns.G("DEFENSE", "Defense") .. " (", 1, true)
     and crit:find(plain(Stats.PartSum(string.format(L.STAT_SKILL_PART, "Épées"), 125, 115)), 1, true),
     "a part worked out of a skill doesn't write its sum, or the defence's is on a block at 0: " .. t .. " / " .. block
     .. " / " .. crit)
 
 -- the defence's column's four, against an enemy of the character's level (the fake's defence 143 of 115): each its
--- sum, nothing left; the miss 5 % and 28 points' 1.12 %, the critical strike 5 % less them
+-- sum, nothing left; the miss 5 % and 28 points' 1.12 %; the critical strike what was seen in play, 0.3 %, no share
+-- of the defence's (2026-11-30)
 local four = {}
 for _, key in ipairs({ "ARMORCUT", "MISSED", "AVOIDANCE", "CRITTAKEN" }) do
     four[key] = hover(key)
@@ -268,9 +269,9 @@ local fine = true
 for _, card in pairs(four) do
     fine = fine and not card:find(L.STAT_OTHER, 1, true) and not card:find(L.STAT_ADDON_ERROR, 1, true)
 end
-expect(fine and four.MISSED:find(defenseSum, 1, true) and four.CRITTAKEN:find(defenseSum, 1, true)
+expect(fine and four.MISSED:find(defenseSum, 1, true) and not four.CRITTAKEN:find(defenseSum, 1, true)
     and four.MISSED:find(plain(ns.Format.PercentOf(6.1)), 1, true)
-    and four.CRITTAKEN:find(plain(ns.Format.PercentOf(3.9)), 1, true)
+    and four.CRITTAKEN:find(L.STAT_SEEN .. "\n" .. plain(ns.Format.PercentOf(0.3, 1)), 1, true)
     and four.AVOIDANCE:find(L.STAT_MISSED, 1, true) and four.ARMORCUT:find(ns.G("STAT_ARMOR", "Armor"), 1, true),
     "the defence's four aren't their sums: " .. table.concat({ four.ARMORCUT, four.MISSED, four.AVOIDANCE,
         four.CRITTAKEN }, " / "))

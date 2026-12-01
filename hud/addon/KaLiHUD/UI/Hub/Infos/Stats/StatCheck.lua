@@ -1,4 +1,4 @@
--- KaLi HUD's check of its own stat cards (UI/Hub/Infos/Stats.lua). Ikar 2026-11-22, of the cards' mistakes found in
+-- KaLi HUD's check of its own stat cards (UI/Hub/Infos/Stats/). Ikar 2026-11-22, of the cards' mistakes found in
 -- game one at a time: "why didn't you catch them on your numerous reviews ? Is there a better way to do it ?", then
 -- "ok, go, and add that to the error report". The game is what says whether a card is right, so a card that can't
 -- account for all of the game's figure keeps what it saw, to be read again offline from that alone
@@ -114,7 +114,7 @@ function StatCheck.Literal(v)
 end
 
 -- A card's rows as kept: their names plain, their figures, what each is (`keep`: a regeneration's share kept while
--- casting or in a fight, Stats.lua's RegenTable).
+-- casting or in a fight, Regen.lua's RegenTable).
 function StatCheck.Rows(list)
     local rows = {}
     for i, e in ipairs(list) do
@@ -169,7 +169,7 @@ local function prune(kept)
     end
 end
 
--- A card drawn (Stats.lua's cardSources, its sources `list` at the kind of attack `channel`): kept when it can't
+-- A card drawn (CardShow.lua's cardSources, its sources `list` at the kind of attack `channel`): kept when it can't
 -- account for all of the game's figure, or when asked (`asked`: the number of the /kh stats asking); seen again,
 -- counted, but for the card kept open drawn again (`again`: the values changed under it, the pointer went over
 -- something to try), which is no new look (the review of 2026-11-23: each of its redraws counted). `state`: the one

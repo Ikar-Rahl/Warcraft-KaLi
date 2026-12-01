@@ -1,7 +1,7 @@
--- What would be on the attributes' lines (UI/Hub/Infos/Stats.lua's Tried; Ikar 2026-11-25: "when hovering, it seems
--- you turn blue only the individual cards, not the whole stat lists", then "go for an implementation"). No card kept
--- open: the attributes' folder shut, an item under the pointer works nothing out; open, each line it changes says what
--- it would be, its figure alone in the blue, its name and the others as they are; the game refreshing its tooltip
+-- What would be on the attributes' lines (UI/Hub/Infos/Stats/Changes.lua's Tried; Ikar 2026-11-25: "when hovering, it
+-- seems you turn blue only the individual cards, not the whole stat lists", then "go for an implementation"). No card
+-- kept open: the attributes' folder shut, an item under the pointer works nothing out; open, each line it changes says
+-- what it would be, its figure alone in the blue, its name and the others as they are; the game refreshing its tooltip
 -- works nothing out again; the lines as they are once it has gone. A copy on the bar follows, the folder shut. The
 -- speed's line, read each second with no event of the game's, is worked out again in the water. A buff of no known
 -- figure asks its question on the lines that stand on what it changes, no other; a value its sources alone make (the
@@ -97,17 +97,20 @@ expect(text("STRENGTH") == blue("STRENGTH", strength + 10) and text("STAMINA") =
     and text("AGILITY") == before.AGILITY and text("FIRE") == before.FIRE,
     "the lines don't say what an item under the pointer would make of them: " .. changed(before))
 -- what is worked out of the defence follows its 10 (Ikar 2026-11-25: "it doesn't seems to update everything"): the
--- misses and critical strikes taken, the dodge's and the parry's share of it, all they don't land; the block, at 0,
--- has none of it, and the armour's damage reduction stays
+-- misses, the dodge's and the parry's share of it, all they don't land (the critical strikes taken a figure seen in
+-- play since 2026-11-30, which the defence leaves as it is); the block's chance,
+-- at 0, has none of it, its value the chest's strength's (since 2026-11-30 the block's line says both: « 0 % · 1 »,
+-- 10 points a twentieth each, rounded as the block value's own line did), and the armour's damage reduction stays
 local function chance(v)
     return ns.Format.PercentOf(v, 1)
 end
 local past = (base + mod + 10 - UnitLevel("player") * 5) * 0.04
-expect(text("MISSED") == blue("MISSED", chance(5 + past)) and text("CRITTAKEN") == blue("CRITTAKEN", chance(5 - past))
+expect(text("MISSED") == blue("MISSED", chance(5 + past)) and text("CRITTAKEN") == before.CRITTAKEN
     and text("DODGE") == blue("DODGE", chance(GetDodgeChance() + 0.4))
     and text("PARRY") == blue("PARRY", chance(GetParryChance() + 0.4))
     and text("AVOIDANCE") == blue("AVOIDANCE", chance(5 + past + GetDodgeChance() + GetParryChance() + 0.8))
-    and text("BLOCK") == before.BLOCK and text("ARMORCUT") == before.ARMORCUT,
+    and text("BLOCK") == blue("BLOCK", chance(0) .. " · " .. ns.Format.Number(1))
+    and text("ARMORCUT") == before.ARMORCUT,
     "what is worked out of the defence doesn't follow an item's: " .. changed(before))
 -- the game refreshing its tooltip: nothing worked out again
 local again = readings(function()
@@ -213,7 +216,7 @@ expect(shown:find(became("+" .. strength * 2, "+" .. (strength + 10) * 2) .. "\n
     and shown:find(became("+" .. math.floor(strength / 20), "+" .. math.floor((strength + 10) / 20)), 1, true),
     "the strength's card kept open doesn't say what it would give: " .. shown)
 -- the damage reduction's card: its row the armour's, by the armour it would be, its figure changing (not a row gone
--- and another come, its name holding the armour: Stats.lua's `match`)
+-- and another come, its name holding the armour: UI/Hub/Infos/Stats/Parts.lua's `match`)
 shown = card("ARMORCUT", 2007, 46)
 expect(shown:find(ns.G("STAT_ARMOR", "Armor") .. " " .. ns.Format.Number(armor + 200) .. "\n"
     .. became(chance(cut(armor)), chance(cut(armor + 200))), 1, true)
@@ -225,15 +228,15 @@ F.items[2007], F.itemStats[46] = nil, nil
 F.items[2009] = { class = 2, subclass = 0, equip = "INVTYPE_WEAPON" }
 F.itemStats[48] = {}
 hover(2009, 48)
-local axe = text("CRITCHANCE")
+local axe = text("MELEE_CRIT")
 gone()
--- its card kept open: each kind of attack's, the melee's alone changing (the kind's own sources read)
-shown = card("CRITCHANCE", 2009, 48)
+-- its card kept open, the melee's own since 2026-11-30: its skill's row changing, no other kind's figure
+shown = card("MELEE_CRIT", 2009, 48)
 F.items[2009], F.itemStats[48] = nil, nil
-expect(axe == blue("CRITCHANCE", chance(GetCritChance() - 0.4)),
+expect(axe == blue("MELEE_CRIT", chance(GetCritChance() - 0.4)),
     "the critical strike doesn't follow the skill of a weapon tried: " .. axe)
-expect(shown:find(became(chance(GetCritChance()), chance(GetCritChance() - 0.4)) .. "\n" .. ns.G("MELEE", "Melee"), 1,
-    true) and shown:find("\n" .. chance(GetSpellCritChance()) .. "\n" .. ns.G("SPELLS", "Spells"), 1, true),
+expect(shown:find(became(ns.Format.PercentOf(0.4, 1), "0"), 1, true)
+    and not shown:find(ns.G("SPELLS", "Spells"), 1, true),
     "the critical strike's card kept open doesn't say each kind's: " .. shown)
 
 -- a change smaller than the line's tenth (1 agility, 0.01 % of critical strike): the line as it is, the agility's
@@ -247,11 +250,11 @@ GetCritChanceFromStat = function(i, v)
 end
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
-local crit = text("CRITCHANCE")
+local crit = text("MELEE_CRIT")
 F.items[2006] = { class = 4, subclass = 4, equip = "INVTYPE_WAIST" }
 F.itemStats[45] = { ITEM_MOD_AGILITY_SHORT = 1 }
 hover(2006, 45)
-expect(text("CRITCHANCE") == crit and text("AGILITY"):find(BLUE, 1, true),
+expect(text("MELEE_CRIT") == crit and text("AGILITY"):find(BLUE, 1, true),
     "a change smaller than the line writes is said in the blue: " .. changed(before))
 gone()
 GetCritChance, GetCritChanceFromStat = critChance, critFromStat
@@ -273,7 +276,7 @@ ns.Hub.DeleteCopy(copy)
 ns.Folders.SetOpen(stats, true)
 F.RunTimers()
 
--- the speed's line, read each second with no event of the game's (UI/Hub/Infos/Stats.lua's MOVE): a potion of
+-- the speed's line, read each second with no event of the game's (UI/Hub/Infos/Stats/Lines.lua's MOVE): a potion of
 -- swiftness tried (its buff half as fast again, running), it says what it would be running; in the water, where the
 -- buff wouldn't count, as it is; out of it, what it would be again
 ns.EFFECTS[999009] = "1,1;31:0:0:0:50"
@@ -373,6 +376,23 @@ expect(shown:find(became("+" .. share(spirit), "+" .. share(spirit + 10)) .. "\n
     and shown:find(became("+" .. standing(0), "+" .. standing(10) .. " " .. ns.Stats.UNKNOWN) .. "\n"
         .. ns.G("ITEM_MOD_HEALTH_REGEN_SHORT", "Health per 5 sec."), 1, true),
     "the spirit's card kept open doesn't say what a helm's spirit would give: " .. shown)
+-- the same helm on a shaman, whose slope the probe measured in play (Tried.SPIRIT_MEASURED, 2026-11-28: 1/14 of a
+-- point a second, the game's own at six spirits of levels 28 and 29, half the original server's 0.28 a tick): the
+-- health's said by it, with no question
+local unitClass = UnitClass
+UnitClass = function()
+    return "Chaman", "SHAMAN", 7
+end
+local function shaman(more)
+    return math.floor((1.5 + more / 14) * 0.75 * 5 + 1e-6)
+end
+hover(2008, 47)
+local shamanLine = text("HEALTH_REGEN")
+gone()
+UnitClass = unitClass
+expect(shamanLine == blue("HEALTH_REGEN", ns.Stats.RegenText("HEALTH_REGEN", hr.states, { stand = hr.totals.stand
+    + shaman(10) - shaman(0), fight = hr.totals.fight })),
+    "a shaman's health doesn't follow a helm's spirit by the slope measured, with no question: " .. shamanLine)
 F.items[2008], F.itemStats[47] = nil, nil
 -- a buff of no known figure on the spirit: the question on both regenerations (their spirit's share the game's figure,
 -- which no reading of the attribute's says)

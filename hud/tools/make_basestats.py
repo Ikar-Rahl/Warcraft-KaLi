@@ -1,4 +1,4 @@
-"""Each race and class's base attributes at each level, for the attributes' cards (UI/Hub/Infos/Stats.lua; Ikar
+"""Each race and class's base attributes at each level, for the attributes' cards (UI/Hub/Infos/Stats/; Ikar
 2026-11-23: "what each level give ?", "crawl the internet, download all stat for each class, for each race, level by
 level", then "go"). Writes Data/BaseStats.lua.
 

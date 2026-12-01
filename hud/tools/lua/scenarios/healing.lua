@@ -1,6 +1,7 @@
--- KaLi HUD's healing taken (UI/Hub/Infos/Stats.lua's HealTaken; Ikar 2026-11-24: "add the healing taken"): the effects
--- on the character, a share of each heal (aura 118), several multiplying each other, and points on each heal (115),
--- each named on its card; 0 with none. Mortal Strike's -50 %, Tree of Life's +10 % with it (-45 %), Amplify Magic's +45.
+-- KaLi HUD's healing taken (UI/Hub/Infos/Stats/Base.lua's HealTaken; Ikar 2026-11-24: "add the healing taken"): the
+-- effects on the character, a share of each heal (aura 118), several multiplying each other, and points on each heal
+-- (115), each named on its card; 0 with none. Mortal Strike's -50 %, Tree of Life's +10 % with it (-45 %), Amplify
+-- Magic's +45.
 local F = FakeWoW
 login()
 local L = ns.L

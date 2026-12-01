@@ -1,7 +1,7 @@
--- KaLi HUD's stat cards kept open, several at once (UI/Hub/Infos/StatCard.lua; Ikar 2026-11-23: "when clicking againt
--- on a stat, it shoudl close the popup, and when clickinkg, it should show it on top of the stat menu. Also add a
--- possibility to add multiple (stacking bottom uo, left to right, then right to left"): each apart, from the bottom up
--- then the next column, right then left; over the folders' lists; a click again shuts its own alone. What their rows
+-- KaLi HUD's stat cards kept open, several at once (UI/Hub/Infos/Stats/StatCard.lua; Ikar 2026-11-23: "when clicking
+-- againt on a stat, it shoudl close the popup, and when clickinkg, it should show it on top of the stat menu. Also add
+-- a possibility to add multiple (stacking bottom uo, left to right, then right to left"): each apart, from the bottom
+-- up then the next column, right then left; over the folders' lists; a click again shuts its own alone. What their rows
 -- show on hover ("On hover, we shoudl show the item/spell/talent tooltip"): an item's, a buff's, a talent's tooltip,
 -- how a base is worked out; none on the hover's card. The bases the cards work out, said ("I told you to mark any
 -- formulas no ?"). The sheet's French full stops at their line's end ("some lines start with a '.'"). The XP bar's

@@ -1,8 +1,8 @@
--- KaLi HUD's check of its stat cards (UI/Hub/Infos/StatCheck.lua): what a card reads of the game, read here from the
--- game itself in game (offline, from the fake): whatever the character, a level, a race and a class, five attributes,
--- the auras and the gear, each item by its item string with its stats; every value's own calls read; the whole written
--- as Lua that reads back the same, as the bug report gives it. Writes nothing. Not in a fight, the game hiding the
--- values then.
+-- KaLi HUD's check of its stat cards (UI/Hub/Infos/Stats/StatCheck.lua): what a card reads of the game, read here from
+-- the game itself in game (offline, from the fake): whatever the character, a level, a race and a class, five
+-- attributes, the auras and the gear, each item by its item string with its stats; every value's own calls read; the
+-- whole written as Lua that reads back the same, as the bug report gives it. Writes nothing. Not in a fight, the game
+-- hiding the values then.
 local T = KaLiHUDTests
 local ns = KaLiHUDDev.ns
 
@@ -29,7 +29,7 @@ T.Add("cards", "what a card reads of the game, written as the bug report gives i
     for _, s in ipairs(ns.Stats.LIST) do
         if s.sources then
             values = values + 1
-            local channel = s.sources.channel and s.sources.channel() or nil
+            local channel = s.sources.channel and s.channel or nil
             read = read + (pcall(ns.Stats.ReadValue, s, channel) and 1 or 0)
         end
     end

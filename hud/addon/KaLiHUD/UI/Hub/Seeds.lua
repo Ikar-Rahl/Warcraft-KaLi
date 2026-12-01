@@ -83,7 +83,7 @@ local FOLDERS = {
 -- Those whose items are a name and a value: the values aligned on the list's right; those that say nothing in grey
 -- but a reagent's 0, red for a warning (Ikar 2026-11-20: "fais un tour sur tous nos menus et vois comment les
 -- améliorer avec ce système"). The attributes' a column for each of the sheet's three parts, under its titles: what
--- the character is, how it attacks, how it stands (UI/Hub/Infos/Stats.lua), fourteen in the second.
+-- the character is, how it attacks, how it stands (UI/Hub/Infos/Stats/), fourteen in the second.
 local VALUES = { stats = "dim", statistics = "dim", reputations = "align", weapons = "align", professions = "align",
     reagents = "align" }
 Seeds.STATS_PER_LINE = 16

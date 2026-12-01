@@ -178,18 +178,6 @@
    "part": "smoke"
   }
  },
- "at hand: a target further than the game's tables taken as one two levels above": {
-  "hud": {
-   "at": "a target further above than the game's tables go isn't left to its own level's rows: Hit",
-   "part": "smoke"
-  }
- },
- "at hand: a weapon's skill short of its most not counted": {
-  "hud": {
-   "at": "a weapon's skill short of its most isn't counted in the thresholds, or not said:",
-   "part": "smoke"
-  }
- },
  "at hand: never missing said against a raid boss alone": {
   "hud": {
    "at": "the card doesn't say what never missing an enemy of the character's level takes: Hit",
@@ -211,18 +199,6 @@
  "at hand: the expertise said against a raid boss alone": {
   "hud": {
    "at": "the card doesn't say the expertise an enemy of the character's level never dodges at: Expertise",
-   "part": "smoke"
-  }
- },
- "at hand: the target not looked at": {
-  "hud": {
-   "at": "the target two levels above isn't said among the levels:",
-   "part": "smoke"
-  }
- },
- "at hand: the weapons' hit against a raid boss given as one figure": {
-  "hud": {
-   "at": "the card doesn't say what never missing a raid boss takes, reached or not, or each kind's hit: Hit",
    "part": "smoke"
   }
  },
@@ -304,15 +280,15 @@
    "part": "smoke"
   }
  },
+ "block: the block value's line kept in the folder": {
+  "hud": {
+   "at": "the attributes' folder:",
+   "part": "smoke"
+  }
+ },
  "blows: a figure row said as a threshold": {
   "hud": {
    "part": "pins"
-  }
- },
- "blows: a level above taking nothing of the dodge, parry and block": {
-  "hud": {
-   "at": "the card doesn't say the enemy's blows avoided or blocked, or a raid boss's crushing blows, level by",
-   "part": "smoke"
   }
  },
  "blows: no crushing blow said": {
@@ -341,7 +317,8 @@
  },
  "blows: the enemy's misses left out of what's avoided": {
   "hud": {
-   "part": "regen"
+   "at": "the card doesn't say the enemy's blows avoided or blocked, or a raid boss's crushing blows, level by",
+   "part": "smoke"
   }
  },
  "blows: the glancing blows not said": {
@@ -777,7 +754,7 @@
  },
  "fishing here: the zone's base not read": {
   "hud": {
-   "at": "|A:UI-LFG-PendingMark:0:0|a",
+   "at": "local fishing = Buttons.Get(\"KaLiHUD_Skill_356\")",
    "part": "smoke"
   }
  },
@@ -1531,12 +1508,6 @@
    "part": "smoke"
   }
  },
- "levels: the hit's numeral by melee, not the kind the line shows": {
-  "hud": {
-   "at": "the hit chance isn't the sheet's:",
-   "part": "smoke"
-  }
- },
  "levels: the line wears no numeral": {
   "hud": {
    "at": "the hit chance isn't the sheet's:",
@@ -2075,12 +2046,6 @@
  "outside: each school's spell power not given": {
   "hud": {
    "at": "an elixir's spell damage isn't named on each school's card, or one of fire on the fire's alone:",
-   "part": "smoke"
-  }
- },
- "outside: the spells' miss no hit takes away left out": {
-  "hud": {
-   "at": "the card doesn't say what never missing takes, level by level, each kind's:",
    "part": "smoke"
   }
  },
@@ -2874,18 +2839,6 @@
    "part": "smoke"
   }
  },
- "review: the hit one or two levels above the sheet's table's alone": {
-  "hud": {
-   "at": "the card doesn't say what never missing takes, level by level, each kind's:",
-   "part": "smoke"
-  }
- },
- "review: the hit one or two levels above without its question": {
-  "hud": {
-   "at": "the card doesn't say what never missing takes, level by level, each kind's:",
-   "part": "smoke"
-  }
- },
  "review: the items' own shares left in what's left": {
   "hud": {
    "at": "Forme d'ours redoutable",
@@ -3349,6 +3302,11 @@
   "hud": {
    "at": "a secret speed errors or changes the speed shown",
    "part": "smoke"
+  }
+ },
+ "spells: a line for a warrior or a rogue": {
+  "hud": {
+   "part": "follow"
   }
  },
  "status: the info bar read with the saved data refused": {

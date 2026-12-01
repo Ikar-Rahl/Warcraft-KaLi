@@ -99,9 +99,10 @@ function Skills.FishingBase()
     end)
 end
 
--- Not known: the ready check's « waiting » mark, as the attributes' (UI/Hub/Infos/Stats.lua's UNKNOWN), the font's
--- height (Ikar 2026-11-19, of the one before: "she is ugly, isn't there a betetr one ?")
-local QUESTION = "|A:UI-LFG-PendingMark:0:0|a"
+-- Not known: the attributes' asterisk in the titles' bronze (UI/Hub/Infos/Stats/Sources.lua's UNKNOWN; Ikar 2026-11-30:
+-- "The question mark is a bit too oblivious. Let's have a asterisk."), after the ready check's « waiting » mark of
+-- 2026-11-19
+local QUESTION = "|cffc9a359*|r"
 
 -- Where a cast lands at a base: from the base, (skill - base + 5)% of the time, every time from base + 95 (the server's
 -- rule); green once every one does, red while none can, as the character sheet's.
@@ -111,54 +112,51 @@ local function fishingRange(base, skill)
     return skill >= high and Infos.Color(text, Infos.GOOD) or skill < low and Infos.Color(text, Infos.BAD) or text
 end
 
--- What the Skills tab says of a weapon skill (Camelot's SkillsFrame.lua, SkillDetailFrameMixin:AddWeaponSkillRows;
--- its WEAPON_SKILL_LINES, a local of it: ranged or not): the chance to hit, and not to be dodged or parried, and to
--- strike critically, against an enemy of the character's level and a raid boss (level 63 whatever the character's),
--- 0.04 % a point of the enemy's defence over the skill, five a level; a raid boss's glancing blows, how often and how
--- much less, by the game's own calls (GetGlancingBlowChance, GetGlancingBlowPenalty). In its words, after the skill's
--- description (the review of 2026-11-21: the folder had none of it).
+-- What a weapon skill does, level by level as the attributes' cards say theirs (Ikar 2026-11-30, of the Skills tab's
+-- raid boss at level 63 whatever the character's: "yes, always, 63 is useless, even at level 60"): an enemy of the
+-- character's level (I), one and two above (II, III), a raid boss three above (IV), then the target, its own rows
+-- whatever its level (Ikar 2026-12-01: "I expect a row, bellow raid boss, specific to that target"; a creature's
+-- sums: none for a player; a skull's ten levels above, said); each how many of its blows are missed, dodged and
+-- parried, what its critical strike gains or loses, and with
+-- a weapon that strikes in melee its glancing blows, how often and what each takes off (Stats.SkillRows: the attack
+-- tables' own sums, the original game's by the enemy's defence against the skill, where the Skills tab counts 0.04 %
+-- a point for all, Camelot's SkillsFrame.lua; its WEAPON_SKILL_LINES, a local of it: ranged or not). After the
+-- skill's description (the review of 2026-11-21: the folder had none of it).
 local WEAPON_LINES = { [43] = false, [44] = false, [45] = true, [46] = true, [54] = false, [55] = false,
     [136] = false, [160] = false, [172] = false, [173] = false, [176] = true, [226] = true, [228] = true,
     [229] = false, [162] = false, [3014] = false }
-local RAID_BOSS_LEVEL = 63
-local function say(key, ...)
-    local text = ns.G(key)
-    if type(text) ~= "string" then
-        return nil
-    end
-    local ok, out = pcall(string.format, text, ...)
-    return ok and out or nil
-end
 local function weaponRows(tt, s, ranged)
     local level = ns.Plain(UnitLevel("player"))
-    if type(level) ~= "number" or level <= 0 then
+    if type(level) ~= "number" or level <= 0 or not ns.Stats then
         return
     end
     local skill = s.rank + (s.modifier or 0)
-    local function chance(at)
-        local v = (at * 5 - skill) * -0.04
-        return (v > 0.004 and "+" or v < -0.004 and "-" or "") .. ns.Format.PercentOf(math.abs(v), 2)
-    end
     local gold = Infos.GOLD
-    local function add(header, text)
-        if header and text then
-            tt:AddLine(" ")
-            Infos.Text(tt, header)
-            tt:AddLine(text, gold[1], gold[2], gold[3], true)
+    local function level_(header, at, boss)
+        tt:AddLine(" ")
+        Infos.Text(tt, header)
+        for _, row in ipairs(ns.Stats.SkillRows(skill, level, at, boss, ranged)) do
+            tt:AddLine(row, gold[1], gold[2], gold[3], true)
         end
     end
-    local same = chance(level)
-    add(ns.G("WEAPON_SKILL_DETAIL_SAME_LEVEL_HEADER"),
-        say(ranged and "WEAPON_SKILL_DETAIL_SAME_LEVEL_RANGED" or "WEAPON_SKILL_DETAIL_SAME_LEVEL", same, same))
-    local boss = chance(RAID_BOSS_LEVEL)
-    local glancing = not ranged and ns.Plain(ns.Call(GetGlancingBlowChance, skill, RAID_BOSS_LEVEL * 5))
-    local less = not ranged and ns.Plain(ns.Call(GetGlancingBlowPenalty, skill, RAID_BOSS_LEVEL * 5))
-    local text
-    if type(glancing) == "number" and type(less) == "number" then
-        text = say("WEAPON_SKILL_DETAIL_BOSS", boss, boss, ns.Format.Percent(glancing), ns.Format.Percent(less))
+    -- (what the rows are, above them; what the crit's is compared with, under them: Ikar 2026-12-01, of figures
+    -- with no name)
+    tt:AddLine(" ")
+    Infos.Text(tt, L.SKILL_TIERS_LEAD, true)
+    for n = 1, #ns.Stats.ROMAN do
+        local at = level + n - 1
+        local who = string.format(n == #ns.Stats.ROMAN and L.STAT_TIER_BOSS or L.STAT_TIER_LEVEL, at)
+        level_(Infos.Color(ns.Stats.ROMAN[n], ns.Stats.TIER) .. " " .. who, at, n == #ns.Stats.ROMAN)
     end
-    -- (its glancing blows hidden, or none to read: the chances alone, as the tab has them for a ranged weapon)
-    add(ns.G("WEAPON_SKILL_DETAIL_BOSS_HEADER"), text or say("WEAPON_SKILL_DETAIL_BOSS_RANGED", boss, boss))
+    local above, boss, skull, player = ns.Stats.TargetAbove(level)
+    if above and not player then
+        level_(string.format(L.STAT_CAP_TARGET, skull and "??" or tostring(level + above)), level + above, boss)
+        if skull then
+            tt:AddLine(L.ROLL_ASK_SKULL, Infos.GREY[1], Infos.GREY[2], Infos.GREY[3], true)
+        end
+    end
+    tt:AddLine(" ")
+    tt:AddLine(L.STAT_SKILL_CRIT_NOTE, Infos.GREY[1], Infos.GREY[2], Infos.GREY[3], true)
 end
 
 local function tooltip(id)
@@ -181,7 +179,7 @@ local function tooltip(id)
                 Infos.Line(tt, string.format(L.ZONE_LEVELS_OF, GetZoneText() or ""), low == high and tostring(low)
                     or string.format("%d-%d", low, high))
             end
-            -- a question mark where it isn't known, never a dash
+            -- the asterisk where it isn't known, never a dash
             local base = Skills.FishingBase()
             Infos.Line(tt, L.FISHING_HERE, base and fishingRange(base, s.rank + (s.modifier or 0)) or QUESTION)
             if not base then

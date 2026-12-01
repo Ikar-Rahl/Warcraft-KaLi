@@ -1,4 +1,4 @@
-"""The stat cards KaLi HUD kept in game (UI/Hub/Infos/StatCheck.lua: each card that couldn't account for all of the
+"""The stat cards KaLi HUD kept in game (UI/Hub/Infos/Stats/StatCheck.lua: each card that couldn't account for all of the
 game's figure, with what it read; every card on /kh stats), as cases for hud/tools/lua/scenarios/cards.lua. Ikar
 2026-11-22: "ok, go, and add that to the error report".
 
@@ -20,7 +20,7 @@ use_pylib()
 sys.stdout.reconfigure(encoding="utf-8")
 from lupa.lua51 import LuaRuntime  # noqa: E402
 
-STATCHECK = ROOT / "hud/addon/KaLiHUD/UI/Hub/Infos/StatCheck.lua"
+STATCHECK = ROOT / "hud/addon/KaLiHUD/UI/Hub/Infos/Stats/StatCheck.lua"
 # What StatCheck.lua needs of the addon to load and to write: the saved table, finite numbers, the errors' clear.
 LOAD = """
 return function(code, saved)

@@ -1,8 +1,8 @@
--- What a value would be with the item under the pointer, on a card kept open (UI/Hub/Infos/Stats.lua's WOULD): the
--- attack power's, a chest of strength tried. Its base rows are the level's and the class's as without it, « Base » once:
--- the rest of its parts worked out again from what would be had come as one more (found 2026-11-25, when every
--- deliberate break was run against its link: the smoke's case of it tried the armour, which has no parts' rest since
--- its sources come from its whole, 2026-11-19).
+-- What a value would be with the item under the pointer, on a card kept open (UI/Hub/Infos/Stats/Changes.lua's
+-- Tried.would): the attack power's, a chest of strength tried. Its base rows are the level's and the class's as without
+-- it, « Base » once: the rest of its parts worked out again from what would be had come as one more (found 2026-11-25,
+-- when every deliberate break was run against its link: the smoke's case of it tried the armour, which has no parts'
+-- rest since its sources come from its whole, 2026-11-19).
 local F = FakeWoW
 local L = ns.L
 login()

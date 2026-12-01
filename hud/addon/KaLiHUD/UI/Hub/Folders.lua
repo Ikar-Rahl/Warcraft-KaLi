@@ -1098,7 +1098,7 @@ function Folders.Panel(id)
 end
 
 -- The open list a button stands in (its parent while there), nil for one on the bar: what a stat's card kept open
--- stacks over (UI/Hub/Infos/StatCard.lua).
+-- stacks over (UI/Hub/Infos/Stats/StatCard.lua).
 function Folders.ListOf(button)
     local parent = button and button.GetParent and button:GetParent()
     for _, p in pairs(panels) do

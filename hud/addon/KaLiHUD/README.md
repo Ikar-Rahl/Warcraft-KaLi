@@ -47,9 +47,10 @@ Install it and the plate is there. Shape it in **Edit Mode**: click the KaLi HUD
 
 - **Every attribute on the bar,** its hover a card: its value, where it comes from (the base, each worn item and its enchantment, sets, buffs, talents, your race and class) and what it gives, each source with its icon.
 - **What's worth reaching:** hit, defense, expertise, armor and resistances against an enemy of your level, one or two above, and a raid boss, with what's missing.
+- **Attack tables:** an « Application » line for each kind of attack, named for it (« Application, melee », « Application, special attacks », « Application, ranged », « Application, wand », « Application, spells »), and one for the blows you take, its card a bar per enemy: your level, one and two above, a raid boss and your target. Each bar is an attack's outcomes in turn: missed, dodged, parried, glancing and blocked, then hit, crit and crushing, and what it comes to on average, 100 % being a plain hit.
 - **Try before you wear it:** with a card kept open, hover an item, a talent, an elixir or a meal to see what the value would become.
 - **Mana and health regeneration** as tables: casting or not, standing, seated or in a fight, with what the game's own figure doesn't count.
-- **Honest figures:** what a card works out rather than reads from the game wears a question mark, and its foot says why.
+- **Honest figures:** what a card works out rather than reads from the game wears an asterisk. On a card kept open, hover it: a panel opens on the sum with your own figures, then says what the game says, the rule used, what was measured in play and the special cases.
 
 ![Attribute cards kept open over the character sheet's folder](https://github.com/Ikar-Rahl/Warcraft-KaLi/raw/main/hud/docs/images/04-attribute-cards.jpg)
 

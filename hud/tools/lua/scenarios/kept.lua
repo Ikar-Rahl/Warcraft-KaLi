@@ -1,6 +1,6 @@
--- What the character is, kept from one reading to the next (UI/Hub/Infos/Stats.lua's Tried.world; the profile of
--- 2026-11-27: each of the sheet's events read its gear, its links, its auras and the sources of every line again, 160
--- KB, most of them changing none of it; Ikar: "Don't let the garbage collector make you careless"), let go on the
+-- What the character is, kept from one reading to the next (UI/Hub/Infos/Stats/Changes.lua's Tried.world; the profile
+-- of 2026-11-27: each of the sheet's events read its gear, its links, its auras and the sources of every line again,
+-- 160 KB, most of them changing none of it; Ikar: "Don't let the garbage collector make you careless"), let go on the
 -- events that change it, each the game's own: an aura come, renewed stronger or gone (UNIT_AURA's updateInfo), a
 -- talent learnt, a stance taken, a level gained, a quiver put in a bag, an enchantment on a worn item, an item's info
 -- arrived; the lines follow each. An event that changes nothing reads no source again (Stats.readings) and works no
@@ -153,8 +153,8 @@ fire("SKILL_LINES_CHANGED")
 expect(professionNumerals == 0 and weaponNumerals > 0, "a skill risen isn't followed on the numerals, or a "
     .. "profession's works them out: " .. professionNumerals .. " / " .. weaponNumerals)
 
--- the hit's figure the same, the kind of attack it shows another (the melee's 5 %, then the spells'): its numeral the
--- kind's, melee « I », spells « II » (CAPS.HITCHANCE: the spells' 5 % reached one level above)
+-- the hit's line the melee's alone, the spells' their own since 2026-11-30 (Ikar: "if they are separate, separate
+-- them"): its figure and its numeral the melee's (5 %, « I »), the spells' hit rising past it changing neither
 local hitModifier, spellModifier = GetHitModifier, GetSpellHitModifier
 GetHitModifier, GetSpellHitModifier = function()
     return 4
@@ -162,17 +162,15 @@ end, function()
     return 3.9999
 end
 fire("COMBAT_RATING_UPDATE")
-local melee = text("HITCHANCE")
-GetHitModifier, GetSpellHitModifier = function()
-    return 3.9999
-end, function()
-    return 4
+local melee = text("MELEE_HIT")
+GetSpellHitModifier = function()
+    return 9
 end
 fire("COMBAT_RATING_UPDATE")
-local spells = text("HITCHANCE")
+local spells = text("MELEE_HIT")
 GetHitModifier, GetSpellHitModifier = hitModifier, spellModifier
 fire("COMBAT_RATING_UPDATE")
-expect(figureOf(melee) == figureOf(spells) and numeralOf(melee) == "I" and numeralOf(spells) == "II",
+expect(melee == spells and numeralOf(melee) == "III",
     "the hit's numeral isn't the kind's it shows, its figure the same: " .. melee .. " / " .. spells)
 
 -- a bag's event, no quiver then nor now: nothing read again
@@ -180,20 +178,20 @@ local bagReadings = counted(function()
     fire("BAG_UPDATE", 1)
 end)
 expect(bagReadings == 0, "a bag's event, no quiver then nor now, reads sources again: " .. bagReadings)
--- a quiver put in a bag's slot (the Light Quiver, +10 % of ranged haste with a bow), the bag's event alone: the haste
--- names it; taken out, no more
+-- a quiver put in a bag's slot (the Light Quiver, +10 % of ranged haste with a bow), the bag's event alone: the ranged
+-- weapon's haste names it; taken out, no more
 local rangedHaste = GetRangedHaste
 GetRangedHaste = function()
     return 10, 0
 end
 F.items[2101] = { class = 11, subclass = 2, equip = "INVTYPE_BAG" }
-local noQuiver = rows("HASTE")
+local noQuiver = rows("RANGED_HASTE")
 F.itemIDs[31] = 2101
 fire("BAG_UPDATE", 1)
-local quiver = rows("HASTE")
+local quiver = rows("RANGED_HASTE")
 F.itemIDs[31] = nil
 fire("BAG_UPDATE", 1)
-local outOfIt = rows("HASTE")
+local outOfIt = rows("RANGED_HASTE")
 GetRangedHaste, F.items[2101] = rangedHaste, nil
 expect(not noQuiver:find("Objet 31", 1, true) and quiver:find("Objet 31", 1, true)
     and not outOfIt:find("Objet 31", 1, true),

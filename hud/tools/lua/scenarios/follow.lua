@@ -1,8 +1,8 @@
 -- Every line of the attributes' folder follows what is under the pointer (Ikar 2026-11-26: "Everything should follow,
 -- every, single, line. Not a single exception. Under no cisrcumstances"): for each, something that changes it, and
 -- the line says what it would be, in the blue; at the end, a line none of them turned blue fails, a new line too.
--- The hands' figures checked (UI/Hub/Infos/Stats.lua's Tried.Hand), and the health's regeneration by the spirit,
--- an estimate, the game's question after it (Tried.HealthFromSpirit).
+-- The hands' figures checked (UI/Hub/Infos/Stats/Weapons.lua's Tried.Hand), and the health's regeneration by the
+-- spirit, an estimate, the game's question after it (Tried.HealthFromSpirit).
 local F = FakeWoW
 login()
 local BLUE = "|c" .. ns.Stats.WOULD_HEX
@@ -91,6 +91,28 @@ expect(wouldBlock and wouldBlock:find(ns.L.DECIMAL, 1, true), "the block's chanc
 expect(spirited:find(BLUE, 1, true) and spirited:sub(-#ns.Stats.UNKNOWN) == ns.Stats.UNKNOWN,
     "the health's regeneration doesn't follow the chest's spirit, an estimate asked: " .. spirited)
 
+-- a mage's spells, every school at once (a warrior casts none: no line of theirs), 1 % of spell hit (the fake's 4.5 %
+-- would leave them at the 1 % no hit takes, which nothing moves): the chest's hit, what they land in the blue
+do
+    local unitClass, spellHit = UnitClass, GetSpellHitModifier
+    UnitClass = function()
+        return "Mage", "MAGE", 8
+    end
+    GetSpellHitModifier = function()
+        return 0
+    end
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    hover(3001, 61)
+    seen()
+    local spells = object("SPELL_ROLL") and text("SPELL_ROLL") or ""
+    gone()
+    UnitClass, GetSpellHitModifier = unitClass, spellHit
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    expect(spells:find(BLUE, 1, true), "a mage's spells don't follow the chest's hit: " .. spells)
+end
+
 -- a helm of 10 spirit, the health's regeneration's card kept open: its spirit's row standing an estimate, asked; its
 -- total seated by the whole spirit's share (standing three quarters of it), the game's figures cut to a whole first
 F.items[3006] = { class = 4, subclass = 4, equip = "INVTYPE_HEAD" }
@@ -123,8 +145,8 @@ UnitClass = unitClass
 expect(monk == object("HEALTH_REGEN").label .. " " .. ns.Stats.UNKNOWN,
     "a class with no known slope says its health's regeneration under a helm's spirit: " .. monk)
 
--- the hands (UI/Hub/Infos/Stats.lua's Tried.Hand): the sword worn, 30 - 45 at 2,60, its hits the game's with the
--- attack power's 289 (a point a second for 14 a hit); one of 50 - 80 at 2,80 tried in its place
+-- the hands (UI/Hub/Infos/Stats/Weapons.lua's Tried.Hand): the sword worn, 30 - 45 at 2,60, its hits the game's with
+-- the attack power's 289 (a point a second for 14 a hit); one of 50 - 80 at 2,80 tried in its place
 local power = 289 * 2.6 / 14
 F.itemLines[16] = { { "Dégâts\194\160: 30 - 45", "Vitesse 2,60" } }
 local unitDamage, attackSpeed, rangedDamage = UnitDamage, UnitAttackSpeed, UnitRangedDamage
@@ -270,11 +292,11 @@ local shielded = text("OFFHAND_DAMAGE")
 gone()
 expect(shielded == object("OFFHAND_DAMAGE").label .. " " .. BLUE .. ns.G("NONE", "None") .. "|r",
     "the off hand isn't left empty by a shield tried: " .. shielded)
-F.items[1017] = nil
+F.items[1017] = F.SHIELD
 equipped()
 -- a two-handed weapon worn, its 10 strength, a shield tried: the weapon comes off with it (the game's comparison shows
 -- both; Ikar 2026-11-26: "when hovering a shield, does it also take into account the new main weapon ?"), the
--- strength without its 10, the main hand its fists, asked
+-- strength without its 10, the main hand its fists, measured (Forever's 1 - 1 at 2,00: the probe, 2026-11-28)
 UnitAttackSpeed = function()
     return 2.6, nil
 end
@@ -290,14 +312,15 @@ local bare, weaker = text("MAINHAND_DAMAGE"), text("STRENGTH")
 local twoHand = object("MAINHAND_DAMAGE").label
 gone()
 expect(twoHand == ns.G("INVTYPE_2HWEAPON", "Two-Hand"), "a two-handed weapon's line isn't named so: " .. twoHand)
--- (its card kept open: the fists' own and what the power adds at their speed asked, the original server's; the hand
--- named by the fists' own skill, as the card's skill line)
+-- (its card kept open: the fists' own, 1 - 1, and what the power adds at their speed, unasked, Forever's as the probe
+-- measured them; the hand named by the fists' own skill, as the card's skill line)
 table.insert(F.skills, { skillID = 162, name = "Mains nues", rank = 140, maxRank = 140, cat = 6 })
 local fistsCard = pinned("MAINHAND_DAMAGE", 3007, 67)
 table.remove(F.skills)
-expect(fistsCard:find("Mains nues\n" .. ns.Stats.Became("30 - 45", "1 - 2") .. " " .. ns.Stats.UNKNOWN, 1, true)
-    and fistsCard:find(ns.Stats.Became("+54", "+38") .. " " .. ns.Stats.UNKNOWN, 1, true),
-    "the main hand's card kept open doesn't ask the fists a shield tried leaves it: " .. fistsCard)
+expect(fistsCard:find("Mains nues\n" .. ns.Stats.Became("30 - 45", "1 - 1") .. "\n", 1, true)
+    and fistsCard:find(ns.Stats.Became("+54", "+38") .. "\n", 1, true)
+    and not fistsCard:find(ns.Stats.UNKNOWN, 1, true),
+    "the main hand's card kept open doesn't say the fists a shield tried leaves it as measured: " .. fistsCard)
 -- (a one-handed weapon tried in its place: the two-handed one's strength gone with it, the main hand the sword's)
 hover(3002, 62)
 local swapped, swappedStrength = text("MAINHAND_DAMAGE"), text("STRENGTH")
@@ -351,7 +374,7 @@ F.RunTimers()
 hover(3004, 64)
 local bothArmor, bothStamina = text("ARMOR"), text("STAMINA")
 gone()
-F.items[1017], F.itemStats[17] = nil, nil
+F.items[1017], F.itemStats[17] = F.SHIELD, nil
 F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.RunTimers()
 expect(bothArmor == armour(-642) and bothStamina == stamina(-8),
@@ -359,7 +382,7 @@ expect(bothArmor == armour(-642) and bothStamina == stamina(-8),
 expect(swapped:find(BLUE, 1, true) and swappedStrength == object("STRENGTH").label .. " " .. BLUE
     .. (select(2, UnitStat("player", 1)) - 10) .. "|r",
     "a one-handed weapon tried over a two-handed one isn't followed: " .. swapped .. " / " .. swappedStrength)
-expect(bare:find(BLUE, 1, true) and bare:sub(-#ns.Stats.UNKNOWN) == ns.Stats.UNKNOWN
+expect(bare:find(BLUE, 1, true) and bare:sub(-#ns.Stats.UNKNOWN) ~= ns.Stats.UNKNOWN
     and weaker == object("STRENGTH").label .. " " .. BLUE .. (select(2, UnitStat("player", 1)) - 10) .. "|r",
     "a shield tried doesn't take the two-handed weapon worn off with it: " .. bare .. " / " .. weaker)
 UnitAttackSpeed, UnitDamage = attackSpeed, unitDamage
@@ -481,7 +504,7 @@ ring(3013, 73, { ITEM_MOD_SPELL_RESISTANCE_ALL_SCHOOLS_SHORT = 10 })
 local resisted = text("FIRE"):find(BLUE, 1, true) and text("SHADOW"):find(BLUE, 1, true)
 gone()
 ring(3014, 74, { ITEM_MOD_SWORDS_SHORT = 5 })
-local skilled = text("CRITCHANCE")
+local skilled = text("MELEE_CRIT")
 gone()
 local mainLow, mainHigh = UnitDamage("player")
 expect(fire:find(BLUE, 1, true) and not frost:find(BLUE, 1, true)
@@ -520,7 +543,7 @@ F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 F.Hover("Item", { id = 8217, hyperlink = link(8217, 76) })
 F.RunTimers()
-local quick = text("HASTE")
+local quick = text("RANGED_HASTE")
 gone()
 -- the bow's card kept open, its speed 3,00 with the 10 %: 3,00 x 110 / 113 with the 13 %
 UnitRangedDamage = function()
@@ -553,10 +576,31 @@ gone()
 F.talents[#F.talents] = nil
 expect(ignored == object("ARMORPEN").label .. " " .. ns.Stats.UNKNOWN,
     "a talent ignoring a share of the armour isn't asked on the armour penetration: " .. ignored)
+-- Elemental Weapons hovered at its first rank of three, Rockbiter on the main hand (Tried.AddShares; Ikar 2026-11-28:
+-- "Check talents. Some raise rockbitter values."): the attack power by the second rank's share, 13 % of Rockbiter's
+-- 129 at the level's least, 24, 16 where the first's 7 % gave 9: 7 more
+do
+    F.weaponEnchants[0] = { { hasEnchant = true, enchantType = Enum.ItemEnchantType.Imbue, enchantID = 503 } }
+    F.talents[#F.talents + 1] = { spell = 16266, rank = 1, ranks = 3 }
+    F.Fire("WEAPON_ENCHANT_CHANGED")
+    F.Fire("CHARACTER_POINTS_CHANGED")
+    F.RunTimers()
+    local base, pos, neg = UnitAttackPower("player")
+    F.Hover("Spell", { id = 16266 })
+    F.RunTimers()
+    local raised = text("ATTACK_AP")
+    gone()
+    F.weaponEnchants[0], F.talents[#F.talents] = nil, nil
+    F.Fire("WEAPON_ENCHANT_CHANGED")
+    F.Fire("CHARACTER_POINTS_CHANGED")
+    F.RunTimers()
+    expect(raised == object("ATTACK_AP").label .. " " .. BLUE .. ns.Format.Number(base + pos + neg + 7) .. "|r",
+        "Elemental Weapons' next rank hovered doesn't raise Rockbiter's attack power by its share: " .. raised)
+end
 
--- the panel of 2026-11-26's lines (UI/Hub/Infos/Stats.lua's), a consumable each made for it: the threat, the thorns,
--- the damage taken's share and points; the stealth and its detection, and the creature types, shown once the character
--- has some (a buff), then followed
+-- the panel of 2026-11-26's lines (UI/Hub/Infos/Stats/Shares.lua's), a consumable each made for it: the threat, the
+-- thorns, the damage taken's share and points; the stealth and its detection, and the creature types, shown once the
+-- character has some (a buff), then followed
 local function made(id, effects)
     ns.EFFECTS[900000 + id] = effects
     ns.ITEM_USES[id] = tostring(900000 + id)
@@ -576,16 +620,16 @@ F.auras.HELPFUL[#F.auras.HELPFUL + 1] = { name = "Sombre", spellId = 900034, ico
     auraInstanceID = 9201 }
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
-local shown = object("STEALTH") and object("STEALTH_DETECT") and object("VS_UNDEAD") and object("VS_BEAST")
+local shown = object("STEALTH") and object("STEALTH_DETECT") and object("VS_AP_UNDEAD") and object("VS_AP_BEAST")
 made(3035, "4,4;154:0:0:0:10;17:0:1:1:10;102:511:2:2:20;180:511:3:3:20")
 drunk(3035)
 seen()
-local undead = shown and text("VS_UNDEAD")
+local undead = shown and text("VS_AP_UNDEAD")
 gone()
 F.auras.HELPFUL[#F.auras.HELPFUL] = nil
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
-expect(shown and undead:find(BLUE, 1, true) and not inFolder("STEALTH") and not inFolder("VS_UNDEAD"),
+expect(shown and undead:find(BLUE, 1, true) and not inFolder("STEALTH") and not inFolder("VS_AP_UNDEAD"),
     "the stealth, its detection or a creature type isn't shown with some, followed, or hidden with none: "
     .. tostring(undead))
 -- the item level: the game's average, 60 over sixteen slots; a chest of level 76 tried, 61
@@ -615,15 +659,20 @@ local function refresh()
     F.Fire("UNIT_AURA", "player")
     F.RunTimers()
 end
--- the spells' critical strike by school on its card, where a talent sets one apart (fire 9 %, the rest 1,5 %); none
--- where all are the same
+-- the spells' critical strike by school on their own crit's card, where a talent sets one apart (fire 9 %, the rest
+-- 1,5 %); none where all are the same (a class that casts: the fake's warrior has no line of the spells')
+F.casts, ns.Stats.Casts = ns.Stats.Casts, function()
+    return true
+end
+equipped()
 local critOf = GetSpellCritChance
-local same = card("CRITCHANCE")
+local same = card("SPELL_CRIT")
 GetSpellCritChance = function(school)
     return school == 3 and 9 or 1.5
 end
-local apart = card("CRITCHANCE")
-GetSpellCritChance = critOf
+local apart = card("SPELL_CRIT")
+GetSpellCritChance, ns.Stats.Casts, F.casts = critOf, F.casts, nil
+equipped()
 local schools = ns.L.STAT_CRIT_SCHOOLS:match("^(.-)%%s")
 expect(not same:find(schools, 1, true) and apart:find(schools, 1, true)
     and apart:find(ns.G("DAMAGE_SCHOOL3", "Fire") .. " " .. ns.Format.PercentOf(9, 1), 1, true),
@@ -641,18 +690,26 @@ expect(blocking == evaded, "the avoidance counts the block: " .. evaded .. " / "
 -- a worn ring's attack power against the undead (Forever's item stat 128): its line shows; a ring of more tried
 F.itemStats[11] = { ITEM_MOD_ATTACK_POWER_VS_UNDEAD_SHORT = 30 }
 equipped()
-local undeadShown = inFolder("VS_UNDEAD") and text("VS_UNDEAD")
-local undeadLabel = undeadShown and object("VS_UNDEAD").label
+local undeadShown = inFolder("VS_AP_UNDEAD") and text("VS_AP_UNDEAD")
+local undeadLabel = undeadShown and object("VS_AP_UNDEAD").label
 ring(3016, 77, { ITEM_MOD_ATTACK_POWER_VS_UNDEAD_SHORT = 50 })
-local undeadTried = text("VS_UNDEAD")
+local undeadTried = text("VS_AP_UNDEAD")
 gone()
 F.itemStats[11] = nil
 equipped()
-expect(undeadShown == tostring(undeadLabel) .. " "
-    .. ns.Infos.Color(string.format(ns.L.STAT_VS_POWER, "30"), ns.Infos.GOOD)
-    and undeadTried:find(BLUE .. string.format(ns.L.STAT_VS_POWER, "50"), 1, true) and not inFolder("VS_UNDEAD"),
+expect(undeadShown == tostring(undeadLabel) .. " " .. ns.Infos.Color("+30", ns.Infos.GOOD)
+    and undeadTried:find(BLUE .. "+50", 1, true) and not inFolder("VS_AP_UNDEAD"),
     "an item's attack power against the undead isn't its line's, followed, or the line stays without it: "
     .. tostring(undeadShown) .. " / " .. tostring(undeadTried))
+-- the old key of a creature type, its copies on the bar kept (Ikar 2026-11-30, "fix the 6"): its attack power, or its
+-- spells' bonus where it has no attack power, under the creature's name
+F.itemStats[11] = { ITEM_MOD_SPELL_DAMAGE_VS_UNDEAD_SHORT = 25 }
+equipped()
+local spellsOnly = text("VS_UNDEAD")
+F.itemStats[11] = nil
+equipped()
+expect(spellsOnly == ns.L.CREATURE_UNDEAD .. " " .. ns.Infos.Color("+25", ns.Infos.GOOD),
+    "the old creature type's copy doesn't show its spells' bonus alone: " .. tostring(spellsOnly))
 -- the item level, a two-handed weapon of 76 worn, the off hand empty: counted for both hands (the game's 62 over
 -- sixteen slots); a chest of 76 tried, 63
 local linkOf, levelOf, average = GetInventoryItemLink, C_Item.GetDetailedItemLevelInfo, GetAverageItemLevel
@@ -756,10 +813,12 @@ expect(dodgeLow == object("DODGE").label .. " " .. ns.Infos.Color(ns.Format.Perc
     "a lowered line isn't red, or stays so: " .. dodgeLow .. " / " .. armorLow .. " / " .. text("DODGE"))
 
 -- which way, after the figure (Ikar 2026-11-26: "Show up or down icon, and a third for when the stat is not strictly
--- superior or inferior", "Give the arrows"): the chest's strength up, a green arrow up; its defence's critical strikes
--- taken down, better, a green arrow down; a consumable of +10 % of fire and 5 points less, both ways, the yellow ±
+-- superior or inferior", "Give the arrows"): the chest's strength up, a green arrow up; with its defence, what of an
+-- enemy's blows is taken down (more of them missed), better, a green arrow down (the crit taken's line had been the
+-- example: a figure seen in play since 2026-11-30, which no gear changes); a consumable of +10 % of fire and 5 points
+-- less, both ways, the yellow ±
 hover(3001, 61)
-local upStrength, downTaken = raw("STRENGTH"), raw("CRITTAKEN")
+local upStrength, downTaken = raw("STRENGTH"), raw("TAKEN_ROLL")
 gone()
 made(3037, "2,2;79:4:0:0:10;13:4:1:1:-5")
 drunk(3037)
@@ -883,21 +942,22 @@ expect(strongCard:find(string.format(ns.G("STAT_FORMAT", "%s:"), ns.G("ATTACK_SP
     .. " " .. ns.Infos.Color(ns.Format.Decimal(2.6, 2), ns.Stats.WAS_HEX) .. " " .. ns.Stats.ARROW .. " "
     .. ns.Stats.UNKNOWN, 1, true),
     "a hand's card kept open says its speed where the strength it stands on can't be said: " .. strongCard)
--- a worn ring's spell damage against the undead (Forever's item stat 138): on the line, and on its card in the spells'
--- column, its total under it (the card had the attack power's sources alone)
+-- a worn ring's spell damage against the undead (Forever's item stat 138): its own line, the spells' at the foot of
+-- the magical offense's column (Ikar 2026-11-30: "if they are separate, separate them"), the attack power's none; its
+-- card titled with its kind, the ring its source (the card had had the attack power's sources alone)
 F.itemStats[11] = { ITEM_MOD_SPELL_DAMAGE_VS_UNDEAD_SHORT = 40 }
 equipped()
-local undeadCard = inFolder("VS_UNDEAD") and card("VS_UNDEAD") or ""
+local undeadCard = inFolder("VS_SPELLS_UNDEAD") and not inFolder("VS_AP_UNDEAD") and card("VS_SPELLS_UNDEAD") or ""
 F.itemStats[11] = nil
 equipped()
-expect(undeadCard:find(ns.G("SPELLS", "Spells"), 1, true) and select(2, undeadCard:gsub("%+40", "")) >= 3,
+expect(undeadCard:find(ns.G("STAT_SPELLPOWER", "Spell Power"), 1, true) and select(2, undeadCard:gsub("%+40", "")) >= 2,
     "a creature type's spell damage isn't on its card: " .. undeadCard)
 -- the retired lines in no menu of the bar's, their copies alone left (the « Attributs » of its menu had listed them)
 F.RunScript(ns.InfoBar.frame, "OnMouseUp", "RightButton")
 expect(F.MenuItem(object("SPELLHEALING").label) == nil and F.MenuItem(object("HEALTAKEN_FLAT").label) == nil,
     "a retired line is listed in the bar's menu")
 -- a spell power its sources don't all name (« Autres », the fire's 40): its card seen, kept for the bug report as any
--- card's (UI/Hub/Infos/StatCheck.lua); kept open, « Autres » stays as it is under the pointer, as on any card
+-- card's (UI/Hub/Infos/Stats/StatCheck.lua); kept open, « Autres » stays as it is under the pointer, as on any card
 local bonusOf = GetSpellBonusDamage
 GetSpellBonusDamage = function(school)
     if school == 3 then
@@ -971,8 +1031,10 @@ do
     seen()
     local wand = text("WAND_DAMAGE")
     gone()
+    -- (the chest's hit rating: the wand's shots, missed less)
     hover(3001, 61)
     local powered = text("WAND_DAMAGE")
+    seen()
     gone()
     ring(3012, 72, { ITEM_MOD_PHYSICAL_DAMAGE_DONE_SHORT = 5 })
     local physical = text("WAND_DAMAGE")
@@ -989,7 +1051,7 @@ do
     DAMAGE_SCHOOL5, DAMAGE_SCHOOL6 = frost, shadow
     equipped()
     expect(table.concat(shown, " ") == "WAND_DAMAGE WAND_DPS" and titles[ns.L.STAT_WAND] == true
-        and order:find(" KaLiHUD_Attr_SPELLPOWER_HOLY #" .. ns.L.STAT_WAND .. " KaLiHUD_Attr_WAND_DAMAGE "
+        and order:find(" KaLiHUD_Attr_HEALDONE #" .. ns.L.STAT_WAND .. " KaLiHUD_Attr_WAND_DAMAGE "
             .. "KaLiHUD_Attr_WAND_DPS ", 1, true)
         and titles[ns.G("STAT_CATEGORY_RANGED", "Ranged")] == false
         and label == "Givre" and icon == "Interface\\PaperDollInfoFrame\\SpellSchoolIcon5",
@@ -1003,10 +1065,74 @@ do
         "another school's wand tried under a share of the damage isn't asked: " .. shared)
 end
 
--- every line, not one left (a retired one, out of the folder, aside)
+-- No block without a shield (the probe in play, 2026-11-28: none of 806 blows on a shaman without one, the sheet's
+-- 5.32 % beside; Ikar: "You can hide blocks when there is no shield."): a held item in the off hand, Block's line out
+-- of the folder, the enemy's blows avoided or blocked without the sheet's 5 % of blocks; the shield worn again, its
+-- line and its blocks back (the Defense card's table follows no hover: what is worn alone counts)
+do
+    local blockChance = GetBlockChance
+    GetBlockChance = function()
+        return 5
+    end
+    local function avoided()
+        local name = "KaLiHUD_Attr_DEFENSE"
+        ns.Hub.Object(name).OnEnter(ns.HubButtons.Get(name) or UIParent)
+        local lines = table.concat((ns.StatCard.Lines()), "\n")
+        ns.Hub.Object(name).OnLeave()
+        local at = lines:find(ns.L.STAT_TIER_AVOID, 1, true)
+        local figure = at and lines:match("(%d+[,.]?%d*)", at + #ns.L.STAT_TIER_AVOID)
+        return figure and tonumber((figure:gsub(",", "."))), lines
+    end
+    equipped()
+    local shielded, withLine = avoided(), inFolder("BLOCK")
+    F.items[1017] = { class = 4, subclass = 0, equip = "INVTYPE_HOLDABLE" }
+    equipped()
+    local bare, bareLines = avoided()
+    local withoutLine = inFolder("BLOCK")
+    F.items[1017] = F.SHIELD
+    equipped()
+    local back, again = inFolder("BLOCK"), avoided()
+    GetBlockChance = blockChance
+    equipped()
+    expect(withLine and not withoutLine and back and shielded and bare and again
+        and math.abs(shielded - bare - 5) < 0.05 and math.abs(again - shielded) < 0.05,
+        "Block isn't hidden without a shield, or the enemy's blows count its blocks without one: line "
+        .. tostring(withLine) .. " / " .. tostring(withoutLine) .. " / " .. tostring(back) .. ", avoided "
+        .. tostring(shielded) .. " / " .. tostring(bare) .. " / " .. tostring(again) .. " / " .. bareLines)
+end
+
+-- the white hits' glancing blows follow a weapon of another skill tried in the main hand: a mace, its skill 80 against
+-- the swords' 125 (the game's glancing calls here by the figures the probe read from them in play, 2026-11-30: 10 % and
+-- 2 % a point of the enemy's defence over the skill; its cut 4 % a point less 25, 5 % at least)
+do
+    local chanceOf, penaltyOf = GetGlancingBlowChance, GetGlancingBlowPenalty
+    GetGlancingBlowChance = function(skill, defense)
+        return math.max(0, math.min(1, 0.1 + 0.02 * (defense - (skill or 125))))
+    end
+    GetGlancingBlowPenalty = function(skill, defense)
+        return math.max(0.05, 0.04 * (defense - (skill or 125)) - 0.25)
+    end
+    table.insert(F.skills, { skillID = 54, name = "Masses", rank = 80, maxRank = 150, cat = 6 })
+    F.Fire("SKILL_LINES_CHANGED")
+    F.RunTimers()
+    F.items[3099] = { class = 2, subclass = 4, equip = "INVTYPE_WEAPON" }
+    F.linkLines[link(3099, 60)] = { { "Dégâts\194\160: 30 - 45", "Vitesse 2,60" } }
+    hover(3099, 60)
+    local glancing = text("GLANCING")
+    seen()
+    gone()
+    table.remove(F.skills)
+    F.Fire("SKILL_LINES_CHANGED")
+    GetGlancingBlowChance, GetGlancingBlowPenalty = chanceOf, penaltyOf
+    F.RunTimers()
+    expect(glancing:find(BLUE, 1, true), "the glancing blows don't follow a weapon of another skill tried: " .. glancing)
+end
+
+-- every line, not one left (a retired one, out of the folder, aside; and one that says what was seen in play, which
+-- nothing worn changes: the crit taken's)
 local left = {}
 for _, s in ipairs(ns.Stats.LIST) do
-    if not followed[s.key] and not s.retired then
+    if not followed[s.key] and not s.retired and not s.seen then
         left[#left + 1] = s.key
     end
 end

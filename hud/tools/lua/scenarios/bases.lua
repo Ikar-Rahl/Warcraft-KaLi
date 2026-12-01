@@ -1,5 +1,5 @@
--- KaLi HUD's health and mana bases split as the attributes' (UI/Hub/Infos/Stats.lua's baseRows; Ikar 2026-11-24: "why
--- mana and health are not broken by race, class and profession like the rest"): the class's at level 1, then what
+-- KaLi HUD's health and mana bases split as the attributes' (UI/Hub/Infos/Stats/Base.lua's baseRows; Ikar 2026-11-24:
+-- "why mana and health are not broken by race, class and profession like the rest"): the class's at level 1, then what
 -- levels 2 to N have given, the health's from the original game's table (Data/BaseStats.lua's health), the mana's
 -- from Forever's own (BASE_MANA); no race's; what the game's figure leaves, « Autres ». The fake's level 23 human
 -- warrior: 1013 health, 243 the table's and 770 its stamina's; as a mage, 431 the table's mana at 23, 100 at 1.

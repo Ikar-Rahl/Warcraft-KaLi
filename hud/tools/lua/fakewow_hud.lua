@@ -248,7 +248,7 @@ end
 function GameTooltip:ClearLines()
     F.tooltip.lines = {}
 end
--- The game's own tooltips a stat card's row shows on hover (UI/Hub/Infos/StatCard.lua), each recorded as a line
+-- The game's own tooltips a stat card's row shows on hover (UI/Hub/Infos/Stats/StatCard.lua), each recorded as a line
 -- "<kind>:<what>"; nothing for an empty slot or an aura instance not a number, as the game shows nothing then.
 function GameTooltip:SetInventoryItem(unit, slot)
     local link = GetInventoryItemLink(unit, slot)
@@ -1861,10 +1861,8 @@ end
 function UnitCanAttack(_, unit)
     return unit == "target" and F.target ~= nil
 end
--- A shield, for the off hand of a test that wants one (F.items[1017] = F.SHIELD): the probe counts the blows taken
--- with one apart.
-F.SHIELD = { class = 4, subclass = 6, equip = "INVTYPE_SHIELD" }
--- The target a player (F.targetPlayer): the probe leaves a player's blows out.
+-- The target a player (F.targetPlayer), its rank (F.targetClass, « normal » else: « worldboss » a world boss's); the
+-- level's cap, Forever's 60 (the attack tables' target row).
 function UnitIsPlayer(unit)
     return unit == "player" or (unit == "target" and F.targetPlayer == true)
 end
@@ -1872,6 +1870,12 @@ end
 -- cast's too), 3 the ranged one; F.sheath, drawn else.
 function GetSheathState()
     return F.sheath or 2
+end
+function UnitClassification(unit)
+    return unit == "target" and F.targetClass or "normal"
+end
+function GetMaxPlayerLevel()
+    return 60
 end
 function UnitRace()
     return "Humaine", "Human", 1
@@ -2001,8 +2005,11 @@ end
 -- { class, subclass, set, equip, quality }; armour, cloth, no set, no slot, uncommon by default), its returns in the
 -- documentation's order.
 F.items = {}
--- (a bow in the ranged slot: the attributes' Distance shows, as it does with a ranged weapon alone)
+-- (a bow in the ranged slot: the attributes' Distance shows, as it does with a ranged weapon alone; a shield in the
+-- off hand, F.SHIELD: Block shows, as it does with one alone)
 F.items[1018] = { class = 2, subclass = 2, equip = "INVTYPE_RANGED" }
+F.SHIELD = { class = 4, subclass = 6, equip = "INVTYPE_SHIELD" }
+F.items[1017] = F.SHIELD
 C_Item.GetItemInfo = function(id)
     if type(id) == "string" then
         local item, slot = tonumber(id:match("item:(%d+)")), id:match("%[Objet (%d+)%]")

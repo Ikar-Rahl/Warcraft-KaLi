@@ -539,8 +539,9 @@ local function tooltip(bar)
             pair(L.XP_TO_LEVEL, Format.Duration(toLevel))
         end
         -- what raises the experience gained now, each its share, of the creatures' or the quests' where they differ,
-        -- then their sum with the game's question mark: the game doesn't say how they add up (UI/Hub/Infos/Stats.lua's
-        -- XPBonuses; Ikar 2026-11-23: "the xp bar shoudl also have all the bonuses listed (and the total)")
+        -- then their sum with the game's question mark: the game doesn't say how they add up
+        -- (UI/Hub/Infos/Stats/Regen.lua's XPBonuses; Ikar 2026-11-23: "the xp bar shoudl also have all the bonuses
+        -- listed (and the total)")
         local bonuses = ns.Stats and ns.Stats.XPBonuses and ns.Stats.XPBonuses() or {}
         if #bonuses > 0 then
             local function share(kills, quests)
@@ -580,8 +581,8 @@ local function tooltip(bar)
             pair(ns.G("REPUTATION", L.STATUS_rep), counted(info.value, info.max))
         end
         -- what raises the reputation gained with it now (Ikar 2026-11-23: "Reputation bonuses to the rep bar"), their
-        -- sum with the game's question mark where there are several, as the experience's (UI/Hub/Infos/Stats.lua's
-        -- RepBonuses)
+        -- sum with the game's question mark where there are several, as the experience's
+        -- (UI/Hub/Infos/Stats/Regen.lua's RepBonuses)
         local raises = info.id and ns.Stats and ns.Stats.RepBonuses and ns.Stats.RepBonuses(info.id) or {}
         if #raises > 0 then
             GameTooltip:AddLine(" ")

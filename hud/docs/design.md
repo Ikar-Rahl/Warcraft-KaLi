@@ -3926,6 +3926,59 @@ wand); sixteen breaks « wand: », five older ones moved onto the lines as they 
   classes that wield one (`RANGED_CLASS`: their « Distance » rows); which, the ranged or the spells', is a wand's is the
   probe's to say.
 
+**What the probe settled in play, 2026-11-28.** Ikar enabled the probe, played (grouped), `/reload` at 20:54 and 22:00:
+92 fights, 806 blows on his shaman (levels 28 and 29), no error of the probe's or KaLi HUD's. Then: "Check talents. Some
+raise rockbitter values.", "You can hide blocks when there is no shield.", "What question marks for resolved now ?"
+- **A fight hides the sheet**, every one of the 92 a second in: the critical strike, dodge, armour, attack power,
+  damage, attributes, spell damage, block value, mana regeneration and health secret; the health's regeneration, the
+  most health and the target's level plain (the open question of 2026-11-26; the attributes kept their last text, no
+  error).
+- **No shield, no block**: none of 806 blows, the sheet's 5.32 % beside. Block shows with a shield alone
+  (`Stats.HasShield`, the line's `available`); the enemy's blows count none without one (`ENEMY.blows`, the shield worn
+  kept till the gear changes: `Tried.Kept("shield")`; the Defense card's table follows no hover, so the one worn alone
+  counts). The fake's off hand is a shield by default (`F.SHIELD`), as its ranged slot a bow.
+- **Rockbiter's « Autres 32 »** (the Attack Power cards of 2026-11-26 to 28): Elemental Weapons, 7, 13 and 20 % of
+  Rockbiter's points by rank (aura 108 on the first effect's points, the talent's class codes taking in the seven
+  Rockbiter spells), which the data's generator kept for the heals alone. Measured: 193 at level 28 and 203 at 29, the
+  data's 161.4 and 169.5 by 1.2, cut to a whole after (169 by 1.2 would be 202). `make_effects.py` writes
+  `SPELL_SHARES` and the talent's shares by rank in `TALENT_POINTS`; the card names the talent at its rank after the
+  enchantment's row, its share the rest (`Tried.AddShares`); its next rank hovered in the talents' window raises the
+  attack power by its share (`talentTried`, `Tried.RAISERS`). The case of Ikar's card is in the scenario `cards`, the
+  talent put in its state by hand (the state was kept before KaLi HUD read such a talent).
+- **The fists**: 39.14 at 2,00 with 267 attack power, its 38.14: Forever's are 1 - 1 at 2,00 (the original server's
+  1 - 2), no longer asked where a main hand is emptied (`Tried.FISTS`).
+- **The shaman's spirit**: the game's health from it in a line with the spirit at six readings of levels 28 and 29, 1/14
+  of a point a second (to the fifth decimal), half the original server's 0.28 a tick: `Tried.SPIRIT_HEALTH.SHAMAN` is
+  1/7 a tick, and an item's spirit tried is no longer asked for a shaman (`Tried.SPIRIT_MEASURED`); the other classes'
+  are the original server's still, asked.
+- Confirmed, nothing to change: the block value's rule, the game's figure at seven strengths (42 to 83, no shield); the
+  shaman's 1.7 % at levels 28 and 29; the dodge against the blows, 6.6 % against the sheet's 6.0 to 6.7 %.
+- **Asked, not built**: the enemies struck critically 2 times in 806 blows (0.25 %), the Defense card's 5 % (about 38
+  expected) proposed to wear a question mark; the probe's « bases by level » read with the gear in them (83, then 74
+  strength at level 28 after a change of gear), proposed read without it. Unmeasured still: his own blows, spells and
+  wand shots (the probe counts them alone, and he played grouped), the health regained seated, a rating point's worth.
+- Held: scenarios `cards` (Ikar's card, level 29's 169 and 34, none at rank 0), `follow` (Block without a shield and
+  back, the avoided figure, the talent hovered, the fists), `lines` (a shaman's helm of spirit); twelve breaks
+  « probe 2026-11-28 », three older ones on the fists' line set right (one gone, its fault now the rule). Offline
+  only.
+
+**The rules in one file, 2026-11-29.** Ikar, of the proposal to gather what the game tells no addon, spread through
+`Stats.lua` and asked by hand where it was used: "Yes", with "regenerate" (the game's data at 71139, its own commit).
+`Data/Rules.lua` holds them, `ns.RULES`: each its figures, where they come from (`from`) and what is known of it in
+Forever (`known`: the game's own code or texts, Blizzard's word, the probe's measure, the original game's, unknown).
+A rule of two figures (`figures`: one or two levels above, a raid boss's hit, two weapons', a raid boss's parry) gives
+the one `use` names once it is no longer unknown, both while it is (`ns.Rule`), and its question follows
+(`ns.RuleAsked`: the hit's raid boss and its one or two levels above). `Stats.lua` reads them once, at load; what it
+does with them is as it was. A Blizzard change or a measure is a line there; a raid boss's parry, decided, needs its
+one-figure row in `CAPS.EXPERTISE` too (it takes two now).
+- The hit one or two levels above by Blizzard's word (Ikar 2026-11-28, of the proposal: "Ok"): "Weapon skill still
+  works as it always has" (its Deep Dive of 2026-09-13, as RankedBoost quotes it), so the original game's 5.5 and 6 %,
+  unasked; the sheet's own table's 5.2 and 5.4 % kept in the rule. A raid boss's 8 or 9 %, its 27 or 28 % with two
+  weapons and its parry stay asked till the raids (2026-12-09); the white hits' ceiling too (the critical strike's
+  suppression is still two rules, and Blizzard lists the glancing blows' chance and penalty as known issues).
+- Held: the scenarios and the smoke as they were, then the smoke's hit card with the one figure; four breaks
+  « rules: », two older ones gone (their fault now the rule), three of the probe's moved onto the rules' lines.
+
 **The probe in a party, 2026-11-29.** Ikar, playing: "Can you enhance the probe so it work if I am alone doing damage
 in a group ?" Your blows on your target count in a party too where no one else nor their pet has your target as
 theirs (`yoursAlone`: seen at each blow, or by their `UNIT_TARGET`), nor had since you took it (`shared`, let go at a
@@ -3945,3 +3998,450 @@ measures in play » (a groupmate elsewhere, on yours by its event and at a blow,
   42 %) as it went (14 of 44, 5 of 12); the shield's block value by the rule, 15 (13, the strength's 3, less 1); 1/14
   a second a point of spirit again, at five readings of level 29. Held: the smoke's probe block (a partial block, the
   shield's counts); two breaks.
+
+**The attack tables, 2026-11-30.** Ikar, of the sketches: "Option 1, bars. But not mega table, per type table, opened
+separatly, and still the source column. Also, critical after hit, and crushing even after."; of the colours, "cold
+color for negative output, warmer for positive, not too bright, the saturation was good", then "good, but keep hit
+neutral white / pearl / soft yellow"; then "Implement the first version, we will iterate on the game after. Do not
+butcher the task. Do carefull analysis of all the cases." Each kind of attack a line, its card the bars
+(`UI/Hub/Infos/Rolls.lua` the rolls, pure; `Stats.lua`'s « The attack tables » the lines; `StatCard.lua`'s `bars`):
+« Coups » and « Techniques » under Mêlée, « Coups, main gauche » with two weapons, « Tirs » under Distance and under
+Baguette, « Coups reçus » under Défense; each school's spell power and each resistance its bars on its card. A row an
+enemy level (I to IV, the thresholds' tiers) and the target (◎, a gold frame), each outcome's share in the roll's
+order, Ikar's (missed, dodged, parried, glancing, blocked, hit, crit, crushing), its figure on it where it fits, all of
+them in the bar's tooltip on the card kept open (with the stretch of the roll for a kind that rolls once, the crit a
+white hit loses, the level's resistance). The line says what lands against an enemy of the character's level. Sources
+the hit and the crit of the kind with what makes each, the weapon's skill, the expertise (the defence, dodge, parry
+and block against blows); « Effets » what lands and the crits at the level and on the target. Every case and its rule:
+the research's « The first version, case by case ».
+- Colours (StatCard.lua's `ROLL_COLORS`): what the enemy takes off cold, iron for what never lands, verdigris for what
+  lands less; pearl the hit, gold the crit, the enemies' red the crushing; neighbours apart by 16 at least, 13 for the
+  colour-blind, no item quality's hue (an orange glancing read « légendaire »: Ikar, "le erafler couleur legendaire
+  parrait bizzard").
+- New rules (`Data/Rules.lua`): the parry one and two levels above, the original sums past three, an enemy's shield's
+  5 %, the enemy's spells' misses, the resistance a level adds, a skull's ten levels, the PvP spell table.
+- **The asterisk** (Ikar the same day: "The question mark is a bit too oblivious. Let's have a asterisk. Then, when the
+  asterisk is cliked (hoverable), a separate panel with all the details, extensive alternative cases and rational in
+  it."; of the sketch's foot, "Remove the line on the bottom, unclear anyway."): `Stats.UNKNOWN` a bronze « * » in
+  place of the ready check's mark, everywhere; on a card kept open each is a link (`ask`, `data.questions`): its hover
+  shows the panel beside the card, its title the question, then what more it says (`_MORE`: what is known, the
+  possibilities, the cases, what the card shows, what will tell), a click keeps it. A row's or the legend's asterisk
+  holds all their questions in one panel. The card's foot no longer lists them; the hover's card, which the pointer
+  can't reach, says to keep it open. A tooltip's foot still says each, its marks unreachable. The rolls' questions and
+  the rules' (a raid boss's hit and parry, the spells' floor, the avoidance above, the resistance's most) have their
+  panels written in the four languages; the older questions of a source (a caster's buff, a talent's rank, a rating)
+  theirs since the follow-through below.
+- Held: the smoke's block « the attack tables » (each kind's roll by hand, the target's row, the cards' bars, the
+  panel's hover and click, no question at the foot), the folder's order and the follow scenario (the tables follow
+  nothing tried yet); fourteen breaks « attack tables: », four older ones onto the code as it is. Offline only: the bars
+  have not been seen in the game.
+- Followed through the same day (Ikar: "Continue, and bring everything to perfection. Take all your time."): the lines
+  and their cards kept open follow what is under the pointer as every other line does (`s.would`, `Tried.RollTried`:
+  the rows as they would be, a changed row's numeral in the blue, its tooltip each figure as it is and would be);
+  two weapons read from the off hand's slot as the off hand's damage is, emptied by a two-handed weapon tried
+  (« Aucune » in the blue); the kind's question on « À savoir », no longer after the legend's last word, where it read
+  as that outcome's; every older question its panel too, its title holding a name or not (`Tried.MORE_NAMES`,
+  `Tried.MoreOf` by the title's form), the would-be question's « question mark » its asterisk. Drawn from the fake game
+  with the game's font (each text measured by it, laid out as the code lays it, in HTML: a look at each card and at
+  the panel): the hit's sources under « Coups » had said « Autres +4,5 % », the spells' hit, the best of three on the
+  sheet, where the melee's is 3 %; the whole of the hit, the crit and the haste is now the kind asked's
+  (`Tried.channel`), what the sources leave that kind's. The row's room for its label 92 (Schlachtzugsboss, 83 in
+  German), a combined panel's questions apart. Held: the smoke's block (the hit's sources, an older question's panel by
+  its form, an item under the pointer on the lines and the card, the kind's question on the title), the follow
+  scenario with no line left out (the wand's shots seen under the chest's hit), seven breaks more, 21 « attack
+  tables: ».
+- A bar's hover says where each figure comes from, after it in grey (the sketch's « chaque chiffre et sa source »):
+  the game, Blizzard's word, the original game, measured in play, two figures, its rule's `known`
+  (`Rolls.KnownOf`, a roll's `from`); the plain hits none, what the others leave. The panels speak of measures in
+  play, not of the probe, which no player gets, nor of « your shaman ». A card's tooltips (a row's, a bar's) go to
+  the other side than its question's panel kept beside it, which they had covered (`besideRight`). Three breaks
+  more, two onto the rolls as they are: 24 « attack tables: ».
+- Reviewed the same day (Ikar: "Now do a full review of your latest changes. Be extensive. Check that all useful data
+  is displayed, all calculation played out, all phrasing understandable, and all logic correct, solid, maintainable,
+  resilient to game updates."). Each figure checked against Blizzard's code of this build and the original server's
+  sums. What changed:
+  - A roll's outcomes each within what those before it leave: two weapons against a « ?? » had drawn 107 %, the
+    glancing blows' 40 % past the roll's end. The same for the blows taken.
+  - A player target three levels above had asked a raid boss's hit and parry, four above the far enemies' question:
+    a player now goes straight to its own sums (`weaponBase`), never a raid boss (`Rolls.Foes`).
+  - Past the game's tables (+4 and more, a « ?? »), the first point of the hit counts for nothing, the original
+    server's, as the raid boss's 9 % already said (`FAR.suppress`); the parry there is the raid boss's pair, its
+    question asked.
+  - The blows of a lower enemy: your dodge, parry and block 0.04 % a point higher, as the original server (none
+    where the sheet gives none); `AVOID_LEVEL` asked both ways, its text now « d'un autre niveau ».
+  - A wand's shots resisted by the target's level as a spell's (its school read for its bars alone: lean.lua had
+    caught 43 bytes an event when the lines read it); an enemy caster far below no longer asks the far enemies'
+    question (the card's own says its table).
+  - Where a figure comes from: at the character's level the game's (its texts' 5 %, the Skills tab's sums), no longer
+    « Blizzard » and « le jeu d'origine »; the dodge one and two above the game's own table, Camelot's
+    `BASE_ENEMY_DODGE_CHANCE` {5, 5.5, 6, 6.5}, which the sheet's last file sets.
+  - A bar's tooltip in the game's order for a kind that rolls once, the crits before the plain hits: its stretches had
+    run « jet 30,7 à 100 » before « jet 20 à 30,7 ». « jet de 0 à 5 ».
+  - « Coups » says two weapons' 19 % more misses among its sources (`ROLL_SOURCE_DUAL`), which the bars held and
+    nothing said.
+  - « Techniques » for a paladin with Holy Strike at any of its eight ranks (679 the first), or Crusader Strike's
+    ability (407676): the list had held the second rank alone.
+  - The crushing blows' panel: a defence short of its most brings them nearer, from an enemy of your level too; the
+    far enemies' panel the suppressed point and the parry's two figures; the wand's the level's resistance. Spanish
+    « de refilón », the game's word and the addon's own elsewhere, for « rozado ».
+  - An asterisk's panel kept open shuts on its second click after the card is drawn again (the same question by its
+    title); a fault in a spell's hit rows no longer hides that card's own sources (their own flag); the unused
+    exports gone; the comments that still said « question mark » say the asterisk; `Data/Rules.lua` says the panels
+    quote its figures.
+  Held: the smoke's block (the full roll against a « ?? », a player three above, a lower enemy's blows, a wand's
+  shots, a far caster below, the tooltip's order and the sources at the character's level, two weapons' row, the
+  panel's click after a redraw), lean.lua; thirteen breaks more, four onto the code as it is: 37 « attack tables: ».
+  Left as it was: the skill short of its most at the Skills tab's 0.04 % a point (the thresholds' ruling); the
+  original game's level-based resistance counted against a player too (its rule says nothing either way).
+- Reviewed again the same day (Ikar: "Redo a full review of the changes"), against Camelot's code once more:
+  - The crushing blows are the game's own sum (`GetEnemyCrushingBlowChance`, which the sheet doesn't call, as its
+    miss and crit), as the defence's thresholds already said: their source « le jeu », no longer « le jeu
+    d'origine », and no question of theirs, whose title had said « ce jeu-ci n'en donne aucune ».
+  - A player's crits on « Coups reçus » none counted, as its question said (« la carte n'en compte pas »), where
+    the bars had drawn a creature's 5 %; the question's panel says its hit and crits uncounted there.
+  - « Tirs » asks an enemy's shield, which its question's panel named and the card didn't ask.
+  - A dodge's rule given two figures one day is drawn at the higher, as the miss's and the parry's are, where it would
+    have stopped the bars; the research's far miss 0.4 % a point past 10, as its rule and its own 8 % at +3.
+  Held: the smoke's block (the raid boss's crushing blows the game's and unasked, a player's crits, the shots'
+  shield). Left as it was: a weapon skill above the level's most (a race's, an item's) counts for nothing in the
+  bars, as in the thresholds, where the Skills tab counts it 0.04 % a point: the thresholds' code, to change
+  with them.
+- A third review the same day (Ikar: "Do another round of full review on the stats changes"), the probe's
+  measures (block, Rockbiter's talent, fists, the shaman's spirit) and the rules' file with the tables: each rule
+  read where it was used gives the figure it gave; the four languages' 108 texts of the stats say the same
+  figures, none missing. What changed:
+  - « Coups, main gauche »: its crit is the sheet's moved by the two hands' skills' gap, and its sources came to
+    the sheet's; the gap a row of its own under them (`ROLL_SOURCE_SKILL_GAP`, `skillCrit`).
+  - A row's notes as they would be with what is under the pointer, « 3 % → 4,5 % de critique perdus »: a crit
+    item's crit lost to a raid boss's table had been said with no word that it was the item's (`Tried.RollNotes`).
+  - The enemies' spells on a resistance past the original game's 75 % wear its question (`RESIST`, the
+    thresholds' own), which the rolls' titles named and nothing asked; the unused `WHITE_CAP` gone.
+  - A failure in the bars leaves them out alone (`Tried.brokenBars`), the card's thresholds and sentences kept:
+    it had taken a resistance's or a spell power's whole « À savoir »; no effects of another pass then.
+  Held: the smoke's block (the off hand's gap, the notes, the 75 %, a failure on purpose); four breaks more.
+  Not done: the sources of a roll's card stay as they are under a hovered item, the bars and the head moving.
+- A weapon skill past the level's most counted (Ikar the same day, of the third review's question, whether to: "Yes,
+  fix."): a race's or an item's skill lowers each miss, dodge and parry 0.04 % a point, as the Skills tab counts it
+  either way (`GetHitDodgeParryChance`), where only a skill short had counted: the thresholds of the hit, the expertise
+  and the white hits' ceiling (`weaponShort`, its note `STAT_SKILL_OVER`), the attack tables (`Rolls.Weapon`'s `short`).
+  The fake's sword, 125 of 115, had hidden it: six of the smoke's thresholds 0.4 % lower now. The original game gave a
+  skill past its most far more against a raid boss (0.1 % a point within 10 of its defence); the Skills tab's 0.04 %
+  stays, the thresholds' ruling.
+- A bar's hover in the bar's order (Ikar the same day: "touche on hover of the bar is out of order"): the plain hits
+  before the crits, as the bar draws them; each stretch still where the game's roll has it, the crits' before the
+  plain hits' (« touché … jet de 35 à 100 », then « critique … jet de 25 à 35 »). The changelog and the README say
+  the outcomes « in turn », no longer « in the roll's order », which the bar's isn't.
+  Held: the smoke (a skill past its most in the bars, its note under the hit's levels, the hover's order, the
+  stretches'); six breaks, one older onto the code as it is.
+- The spells, every school at once (Ikar the same day, of their bars on each school's card: "Do we really have hit
+  chance and being hit chance by school of magic in wow ? Isn't it just damage bonus and résistance ?", then "let's
+  ignore school crit chances, or add them in the bar chart as note"). The sheet has one spell hit, and an enemy's
+  spells miss by the level alone, whatever their school: « Sorts » under the spell power (`SPELL_ROLL`, not for a
+  warrior nor a rogue), its bars missed and landed, each school's crit a note under them, one figure where all
+  are the same (`Tried.SpellCritNote`, the bars' `notes`). The enemies' spells no bars: they land on the
+  character by the levels alone, no gear moving it (a « Sorts reçus » line, proposed, would have said « 96 %
+  touchent » for ever); each resistance's card says, level by level after its threshold, what it takes off a
+  caster of that level's spells on average (« Dégâts résistés en moyenne », `Rolls.Resisted`), its question past
+  75 % (`Rolls.TakenSpell` gone). The schools' cards draw no bars now, the spell hit and the school's crit gone
+  from their sources; the guard of the bars with them (no roll card has other texts). Two talents give one school's
+  spells hit in this build's data (Focalisation des arcanes, 11222; Focalisation de l'ombre, 15260: aura 107, misc
+  16), not on the sheet: not counted. Held: the smoke (a mage's spells, the fake's fire resistance's 16.3 % at
+  its level, the schools' cards bare), the follow scenario (a mage's spells under the chest's hit); four breaks,
+  two older onto the code as it is, two gone with their code.
+- A damage rating (Ikar the same day: "Can we have a damage application rating instead ? same for reduction. An
+  average of the damage, taking into account everything. One number, 100 percent mean that on average, you will
+  do 100% of your blow, even if split between parry, crit etc. Same for spell and everything."; of the block,
+  "I feel like blocked is different [...] it should stay it own separate value"; of the proposals, each the one
+  recommended: on the line and after each bar, the armour in, a share taken, one block line). What a blow comes to
+  on average, a plain hit's damage the 100 (Rolls' `damage`): misses, dodges and parries none, a glancing blow
+  less the game's own cut at that defence (`GetGlancingBlowPenalty`, the Skills tab's), crits 200 % with weapons,
+  150 % with spells (the sheet's one spell crit, now in the bars), less what the level resists of a spell or
+  a wand's shot; the enemy's shield, unknown, none. The blows taken: the share of an enemy's blow the character
+  takes, its crits 200 %, its crushing blows 150 %, a blocked blow whole (a block takes a fixed amount, whatever
+  the blow, and is never a crit nor a crushing blow: one roll), then the armour's cut against that level (the
+  game's `GetArmorEffectiveness`, with what is tried). The line says it in place of « X % touchent », each row
+  after its bar (in the blue where what is tried would change it, an armour's alone too), the card's effects at
+  the level and on the target (a raid boss's for the blows taken), each bar's tooltip its sum first (« 55 % +
+  20 % × 2 + 10 % × 0,95 = 104,5 % »), the legend's note what the figure is. The crits' damage the original
+  game's, asked on every card (`CRIT_DAMAGE`: talents raising it not counted; `Data/Rules.lua`'s CRIT_DAMAGE).
+- The block's chance and value one line (Ikar: "maybe merge the chance to block and block value, show it only
+  when you have a shield, and show it as 2 numbers, 5% and a value. with explanation etc.", then "Yes, one
+  line"): « Blocage 5 % · 45 », with a shield alone, what it would be with what is tried both its figures; its
+  card the chance's sources, then the block value's as a group (`afterSources`: its « Force » and « Base -1 »
+  rows kept, the ruling of 2026-11-28), and what a block does (`knows`, `STAT_BLOCK_WHAT`). The block value's
+  line retired: out of the folder, an older folder's at the next login, a copy on the bar kept.
+  Held: the smoke (the rolls' ratings by hand, a bar's sum, the cards' effects, the block's line and card, an
+  older folder with the block value), the scenarios lines and rows (the block's line); eleven breaks, one gone.
+- The spells' crits in their bars (Ikar, of « Sorts » at 103,4 % over bars of 99 % landing: "how spell hit can
+  reach more than 100 percent where I don't see crit chance on the line ?", then "why not show crit as for
+  phisical ?"): the sheet's one spell crit, a second roll on what lands, its share of the casts in each bar
+  (« critique », 99 % × 9 % = 8,9 %, « touché » the rest), its sources a group under the spell hit's (« Critique
+  des sorts »), as the blows'; each row's sum « 90,1 % + 8,9 % × 1,5 = 103,4 % »; each school's crit still under
+  the bars. No spells' card without the sheet's crit, as the blows' (a fight hides it).
+- No block among the blows taken's sources without a shield (Ikar: "we still see blockage in the source, does it
+  affect somehow ?"; it didn't, no blow being blocked without one: the ruling of 2026-11-28, "You can hide
+  blocks when there is no shield.", which the row had missed): the row « Blocage sans bouclier » gone, and the
+  note that a blocked blow counts whole said under the bars with a shield alone (`Tried.BlockedNote`).
+  Held: the smoke (a mage's spells: a bar's crit, its sum at 150 %, the crit's sources; the blows taken with a
+  shield and with a dagger); eight breaks.
+- The folder in Ikar's five groups (2026-11-30: "I would like to split magical from physical stats more
+  cleanly"; over sketches of the folder as it was and of five ways: "General. Physical offense, Physical
+  defense, magical offense, magical defense", of the threat and the health's regeneration "general"; of the hit,
+  crit and haste in one side or doubled, "I don't like that", then, told the three figures differ, "if they are
+  separate, separate them", "Yes"). Général gains the health's regeneration, the healing taken, the mana's
+  regeneration and the threat; « Modificateurs » gone: the hit, the crit and the haste a line each kind of attack
+  (`channel`, `of`: the melee's the old keys, « · Mêlée » on their cards; RANGED_HIT, _CRIT, _HASTE with a ranged
+  weapon; SPELL_HIT, _CRIT, _HASTE for a class that casts, Stats.Casts), each its own figure, sources (sourcesOf's
+  kind the line's, one asked over it), texts (Tried.KIND_TEXTS: the game's sentence of its kind, at 0 too),
+  thresholds (Tried.HitCaps; the white hits' ceiling the melee crit's alone), the schools' crits on the spells'
+  crit's card; no effects of each kind's on one card any more (GIVES.HITCHANCE, Tried.ByKind gone). The armour
+  penetration under « Physique », the expertise under « Mêlée », the spell penetration with the spells' own under
+  « Sorts », the healing done the magical offense's, the resistances a column of their own; a creature type's two
+  bonuses a line each (`VS_` its attack power, `VS_SPELLS_` its spell damage, Tried.SumLine, each card titled with
+  its kind). Corrected to Ikar: this client's sheet shows one figure, the best of three (Camelot's
+  PaperDollFrame_SetCritChance), not one a category, as the sketch's note had said.
+  Held: the smoke (the folder's order, each kind's sources, texts, thresholds and numeral, the white hits'
+  ceiling on the melee's alone, the spells' hit group's « Autres » their own figure), the scenarios follow, kept,
+  lines and rows; eleven breaks onto the code as it is, one gone with its code, five new.
+- The review of the eighteen commits not pushed (Ikar 2026-11-30: "Do a full review of the unpished changes, are they
+  cohérent ? Should they be rewritten ?"; on its findings: "fix the 6, communitize the enemy blow, single piece of
+  code per loic, split stats, maybe put the whole stats related in it own folder").
+  - The attributes a folder of their own, UI/Hub/Infos/Stats/: the rules, the rolls, the card's drawing and its check,
+    and Stats.lua's 9,300 lines cut along its own sections into 21 files in its order (Base, Lines, Changes,
+    OtherSources, Parts, Sources, Texts, Gives, Caps, CardTexts, Would, Regen, CardShow, Weapons, Shares,
+    AttackTables, Extras, Hover, SkillBonus, Update, State), its main chunk no longer at Lua's 200 locals. Each file's
+    head takes what it uses of those before it, its foot gives what those after it use (ns.StatsShared); the two locals
+    set from everywhere fields (Tried.would, Tried.questions). Cut by the game's own compiler (Lua 5.1's bytecode:
+    each piece reads no name but the game's or one its head takes). tools/breaks/hud.py's STATS the folder: a break
+    goes to the one piece that holds its text (in_stats).
+  - The bar's copies kept (the review's first finding, the addon's own way since Block Value and Spell Healing): the
+    melee's hit, crit and haste under keys of their own (MELEE_HIT, MELEE_CRIT, MELEE_HASTE), a creature type's attack
+    power too (VS_AP_*); the old keys retired lines whose items show the line `resolve` gives, under their own names
+    (Tried.ALIASES: the hit, the crit and the haste the sheet's best of the three; a creature type's its attack power,
+    its spells' where it has none; written again only where their figure changes, the lean budget). Each kind's
+    sources its line's: the kind asked (Tried.channel) gone.
+  - The enemy's blows one sum: the Défense lines and thresholds read Rolls.Taken, the blows taken's bars' own
+    (Tried.Blows; its chances before the roll's room cuts them, `critChance`, `crushChance`, and `evaded`), ENEMY.blows
+    gone; « Critiques subis » asks the enemies' crits as the bars do (ENEMY_CRIT, the question of 2026-11-28 answered by
+    the bars already). Its readings while something is tried one scratch table (Rolls' tables are larger: the lean
+    scenario's 94 KB against its 91).
+  - One piece of code a rule: the hit's, the white hits' and the expertise's thresholds on the rolls' own sums
+    (Rolls.WeaponBase, SpellMiss, CritTaken), Caps.lua's copies of the rules gone. Two differences it settles the
+    bars' way: the Expertise card says the parry one and two levels above (5.5 and 6 %, the original game's, asked),
+    where it had said none; the white hits' ceiling at the character's level no longer counts the original game's
+    suppression for a skill short of its most (the bars never had). Each school's crit one sum for the spells' crit's
+    card and its bars (Tried.SchoolCrits), the schools' order one list (SCHOOL_ORDER), a roll's question's panel
+    wherever its title is asked.
+  - The rest of the six: the 0.9.4 changelog written as it ships (the spells under Sorts; one Block entry, without
+    « none of 806 blows », which counted the blows stopped whole alone: the rule is the game's); the README's bars of
+    the spells taken gone (there are none); the spells' card « Sorts » alone (its section the same word); `capsOn`
+    gone with the best of three, the questions' map without what no roll asks, ENEMY_BLOCK marked as said by its
+    question alone.
+  Held: the full suite; each change's breaks (fourteen for the copies, twelve for the one sum, ten for the
+  thresholds, three for the rest), all caught, one linked anew (« the enemy's misses left out of what's avoided »,
+  the regenerations' scenario's no more: the smoke's Défense card); two gone with their code, two the same fault as
+  a roll's.
+- Glancing blows a line of their own and a weapon skill's tooltip level by level (Ikar 2026-11-30, in play at 30
+  against a 32, his hits of 80 often 30 to 40; of the tooltip's « 100 % of the time, reduced by 89 % »: "what is this
+  crap ?", the Skills tab's raid boss being level 63 whatever the character's; then "yes, always, 63 is useless, even at
+  level 60", and of glancing: "give glancing blow same format independant as blocked, chance and reduction", "your
+  understanding is correct"). The probe's readings settled the figures (no guess): the game's own calls take the weapon
+  skill and the target's defence alone (PlayerScriptDocumentation), and gave, at 7 to 20 points of defence over his
+  mace's 140, 24 to 50 % of white hits glancing (10 % and 2 % a point) and 5 to 55 % taken off (4 % a point less 25,
+  5 % at least); the glancing rates seen in play matched them at every gap; the hits' amounts hidden in a fight, the
+  cut unmeasured, the game's word alone. I had said 15 % at most, his skill taken at its most, then a caster's rule of
+  the original game's from memory: both withdrawn to him.
+  - « Éraflures 30 % · -15 % » under Mêlée (GLANCING): the main hand's skill (Tried.RollSkill, with what is tried) at the
+    character's level, its card each level and the target (CAPS.GLANCING, facts), its source the weapon's skill; one
+    writing everywhere (Tried.GlancingFigure, Stats.GlancingFigure): the crit card's glancing rows, a bar's hover
+    (« 50 % · -55 % » after the glancing blows' chance), the tooltip; the old sentence STAT_GLANCING_FIGURE gone. The
+    word the bars' and the combat text's (« érafle »), not the Skills tab's « coups déviés ».
+  - A weapon skill's tooltip (UI/Hub/Infos/Skills.lua) the cards' four levels and the target, each its chances (the
+    tab's 0.04 % a point) and its glancing blows; Blizzard's level-63 raid boss gone.
+  - Measured too, not changed (too few blows): against a 32 with 20 points short, 5 misses and 7 parries in 41 where
+    the bars give some 0 and 6 %; against a 31 with 13 short, 6 parries in 25.
+  Held: the smoke (the line, its card's four levels, a bar's hover, the tooltip's levels, the crit card's rows), the
+  scenarios follow (a mace of another skill tried, the game's calls modelled there on the probe's readings) and lean
+  (the line's text kept while its figures stay); seven breaks.
+- The rules after a research of the web, and « Application » (Ikar 2026-11-30, the probe's blows pooled and sorted in
+  three lists, solved, not yet, in conflict: "the enemy miss me also seems suspicious. Could you do a more in depth
+  reasearch on the web about theses numbers 8 cases ? or 10 if you find anything. Take your time."; on the ten cases and
+  the four changes they proposed: "Ok, update everything with all theses informations. Also, coups still not renamed to
+  Application"; the name his of the same day: "let's rename the cout recu and cout donenr, let's call it simply
+  Application. It is damage applicatiom."). The ten cases, each source and what it proves:
+  research-2026-11-29-attack-tables.md, section 7.
+  - What I had wrong, said to him: the Skills tab's 0.04 % a point taken for the game's own rule. It is the interface's
+    Lua (SkillsFrame.lua's GetHitDodgeParryChance and GetCriticalHitChance, as PaperDollFrameStats.lua's GetEnemy*):
+    sums written in the interface, no call of the game's; the glancing blows' two calls alone are the game's, and return
+    the original game's sums. And the crits one and two levels above filed as solved, each range read alone: pooled, a
+    conflict.
+  - A weapon's blows by the original game's sums, from the real skill (Rules.lua's WEAPON; Rolls.WeaponBase,
+    Rolls.CritTaken): by the points of the enemy's defence past the skill, missed 5 % and 0.1 % a point, 0.2 % a point
+    once past 10, 0.2 % of hit a point past 10 counting for nothing (asked, HIT_IGNORED, where it had been the raid
+    boss's question alone: two figures on the hit's card and the white hits' ceiling, the bars the higher); dodged 5 %
+    and 0.1 % a point; parried 5 % and 0.1 % a point, 0.6 % a point once past 10, the skill counted to its most there;
+    the crit 0.2 % less a point, 0.04 % more a point of skill past the defence. Each level and the raid boss one sum:
+    NEAR_HIT, NEAR_DODGE, NEAR_PARRY, NEAR_PARRY_ABOVE, BOSS_HIT, BOSS_HIT_DUAL, BOSS_DODGE and the far enemy's misses
+    and dodges gone, the game's texts the sums at 0 and at 15 points (TEXTS). The Skills tab's 0.04 % a point either
+    way, the cards' since the morning, gone: 7 missed and 56 parried of the probe's 890 blows, its 0.2 and 46.8, the
+    sums' 4.6 and 59.9.
+  - Two levels above, Forever's own parry (PARRY_FOREVER: 10.8 %, Magey's 413 of 3,835 at a full skill, forever-bugs
+    #192) where the sums give less, asked (PARRY_NEAR, its panel the rule and both measures).
+  - The enemies' crits as seen (ENEMY.critSeen, 0.3 %: forever-bugs #620's 0.1 to 0.9 % of 196,769 blows, the probe's 6
+    of 3,781), on « Critiques subis », its card one row, « Vu en jeu », and the enemy's bars; no gear changes the line
+    (`seen`: the one line that follows no hover). The rule's 5 % (ENEMY.crit) kept for the Défense card's thresholds,
+    asked (ENEMY_CRIT): a fix of Blizzard's would bring it back.
+  - No floor under the spells' misses (SPELL_FLOOR gone; the game's own text, « To never miss » 4 % and 17 %; none of
+    the probe's 570 spells missed at 6 % of hit): the spells' hit one figure a level.
+  - « Application » the name of every attack table's line (ROLL_NAME_*: « Application » under Mêlée, Distance, Baguette,
+    Sorts and Défense, « Application, techniques », « Application, main gauche »), the card's title its section's with
+    it (« Application · Sorts »). A copy on the bar reads « Application » whatever its section.
+  - A weapon skill's rows one sum (Stats.SkillRows: missed, dodged, parried, the crit gained or lost, the glancing
+    blows), its tooltip's levels and its hand's damage card; the Skills tab's sentences gone from both.
+  - The probe: a player's blows left out (counted alone, `playerBlows`); the blows taken with the shield on the back
+    apart (`sheathedN`, `sheathedBlocks`: the original game blocked none then till its patch 2.1.0, and the probe's
+    blocks run short of the sheet's, 60 of 1,519 for its 5.4 %); a block with no shield read kept whole (`oddBlocks`,
+    twenty at most: 3 of 815 blows). The report says them.
+  - Not counted, each said in its rule's comment or its panel: a creature under level 10's misses, the original game's
+    1.8 % more off the crit against a raid boss, a skill past its most taking nothing off the crit's 0.2 % a point
+    (Magey's), the block with the shield on the back (measured first).
+  Held: the smoke (the hit's, the white hits', the expertise's and the Défense's cards, the rolls, the tooltip, the
+  probe's counts), the scenarios follow, kept, lines, regen and rows; forty breaks, twenty-nine of them the older ones
+  set on the code as it is (the floor's and the crit taken's turned round with their rule), eleven new; six links gone
+  with their breaks' names.
+- The target's own rows on every card of thresholds (Ikar 2026-12-01, in play after the rules of the night before: "I
+  don't a selected level, when selecting a target"). Read as: a target of another level than the four marks none of them
+  and has no rows of its own. Tried in the offline game first, a target at each level on every card, bar and tooltip:
+  one of the four marked its level everywhere (« · votre cible », the bars' ◎ row); one below the character's level, or
+  past a raid boss's, had its own rows on the glancing blows', the armour's and the resistances' cards and in a weapon
+  skill's tooltip, and none on the hit's, the expertise's, the white hits' and the defence's. That was the ruling of
+  2026-11-19 (« a lower target is no harder, a higher one is the raid boss's rows or further than the game's tables go
+  »), their figures being the four levels' alone then; the sums of 2026-11-30 go to any level, and most of what he
+  fights is a level or two below him (the probe: 1,523 of 3,781 blows). The game's own calls checked against its
+  documentation (UnitExists, UnitCanAttack, UnitLevel: plain returns; the probe: the target's level plain in a fight
+  too); no error kept in his saved file.
+  - One helper for all seven (Caps.lua's targetTier): the level's own fill at the target's level, `above` its level less
+    the character's, never a raid boss's figures; none for a line's numeral (`quick`), none of a creature's sums for a
+    player (the armour's and a resistance's all the same), none for a skull. Past a raid boss's level the dodge and a
+    spell's miss asked (FAR), the hit's two figures and the parry as their rules ask them. The target's rows before the
+    notes (a weapon's skill's says « les chiffres ci-dessus »).
+  - Found on the way: the thresholds read a weapon's sums with no list of questions, and Rolls.weaponBase kept them in
+    the rolls' shared empty table (`asks or NONE`), which every roll for an enemy with no questions of its own then took
+    (the lines' ratings, the Défense's blows). Nothing read them there, no asterisk came of it; the table is left empty
+    now.
+  Held: the scenario rows (a target two below and five above on the four cards, the spells' sum, one of the four, a
+  player, a skull, the numeral's quick read, a roll's questions), the smoke's far target (the hit's rows with the
+  armour's); twelve new breaks and nine set on the helper, all caught. Not known: whether this is what he saw; asked.
+- The attributes' texts rewritten (Ikar 2026-12-01, in play: "Spell application is weird, why do i see resisted on the
+  tooltip of a +1 but not on the bar ? Also, a lot of the tooltip have formula, which is good, but they don't explain
+  how the formula is done, the readability is poor overall. You seems to struggle to make clear and concise tooltip. Can
+  you get a look of all the textes and all the tooltip, and evaluate them ? Look critically, wil la player understand
+  why the hell do we have a 0.97 here, and 50% there..."). Evaluated first, nothing rewritten: every card, hover and
+  panel dumped as the game shows them and the French file read whole (review-2026-12-01-texts.md: eight kinds of fault,
+  nine rules), four real examples sketched before and after. His answers: "Yes, go ahead."; of dropping a roll's
+  stretches and each figure's source from a bar's hover: "yes"; of the panels, short or long: "All the details, but
+  doesn't mean unreadable either. The probleme is clarity, not extend."; and of a spell two levels above: "you mena a
+  lelve +2 can never resist your spells ?" (by its level alone, with 6 % of spell hit: none, the game's own « To never
+  miss », none of his 570 spells resisted, 24 of them two levels above, too few to prove it there alone; its own
+  resistance and a spell with an effect resisted whole, which the card can't read, said to him).
+  - A bar's hover (Tried.Bars, StatCard.lua's barTip): what the hundred are (`ROLL_HEAD_*`), a line an outcome, its
+    word, what it does in grey (Tried.RollDoes: none, a share, the whole, a multiple) and its share alone; a miss the
+    hit covers whole said at none (`missBase` on the rolls: why the bar has no slice); an asterisk after a figure one of
+    the row's questions leaves open (Tried.ASK_MARKS); what takes a share off all that lands, no slice of the bar, a
+    line of its own (Tried.RollCuts: « atténué », what the target's level resists of a spell or a wand's shot, where «
+    résisté » is the spell that fails; the armour, of an enemy's blows); the result in gold (`sum`), then its sum
+    without a percent sign (Tried.RatingSum), each of its figures one of the lines above to the same tenth, its last
+    factor to three places beside its line's « -3,3 % ». The game's own tooltip, two columns: the sketch's three
+    (outcome, share, what it does) would have taken a frame of the card's own. Gone: a roll's stretches (`ROLL_ONCE`, «
+    jet de 12,5 à 26,5 »), each figure's source after it (`Tried.RollFrom`, `Rolls.KNOWN` and `KnownOf`; a roll's `from`
+    kept, a panel's first line reads it).
+  - The cards' rows: what they are, said once above the levels (`caps.lead`, `STAT_LEAD_*`); a ceiling's row no goal
+    (Caps.lua's `stands`: « Critique utile jusqu'à : 52,6 % · le vôtre : 6,2 % », the crushing blows' room « · vous :
+    19,2 % », reached in the green; « il manque » had contradicted the card's own foot); what's missing written short
+    and with its unit (`short`, « il manque 5 725 d'armure »); the glancing blows' two figures named on a card and in a
+    tooltip (Tried.GlancingRow, « 40 % des coups, -35 % de dégâts »; the line keeps « 40 % · -35 % », his of
+    2026-11-30); a source worked out of a skill its sum in words (Stats.PartSum, « Défense : 28 points au-dessus de 115
+    × 0,04 % »: his rule of 2026-11-23, formulas marked, kept); a weapon skill's rows with what they are above and what
+    the crit is compared with under; « éraflés », never « déviés ».
+  - The asterisks' panels, all thirty: a title of a line; where the figure asking is a row's or a level's, its sum with
+    the figures at hand first (Tried.Lead: the hit that may be worth less, the parry by the gentle or the steep rule or
+    Forever's own, the crit an enemy above takes, the avoidance against another level; `ask`'s third argument, a
+    threshold's `why` a list of the two: the same question of another row another panel); then every detail it had, in
+    labelled lines of short sentences (« Ce que dit le jeu », « La règle utilisée », « Mesuré dans Forever », « Cas
+    particuliers », « Pour en être sûr »), the counts and the dates kept (his "all the details"), the words of how the
+    card was made gone (a function's name, « le code de la fiche »). The hover of « Comment, pourquoi… » and some twenty
+    sentences under « À savoir » cut into short ones, a share and points said as two figures.
+  Held: the smoke (a bar's hover and its shown tooltip, the spells' two words, the armour's line, the cards' rows, a
+  weapon skill's tooltip), the scenario rows (the panels' first lines with a sword 15 points short, two levels' same
+  question two panels, a row's stacked questions, a source's sum in words, a sum's figures its lines'); thirty-three
+  breaks, ten set on the code as it is, twenty-three new, three gone with their code. One look at three cards drawn
+  offline: the longer rows wrap to two lines, as the old ones did. Not seen in game.
+- The application lines named for their kind (Ikar 2026-12-01, after "and what about the application of phisical
+  techniques ? I didn't see them. How does the game separate techniques from spells ? Are they even separate ?", "Again.
+  What is a technique ? How it is defined ?" and "so you should have techinique application, shot application, spell
+  application, right hand application, left hand application, ranged phisical application, wand application ?"; of the
+  shots on a line of their own, offered: "no, if they are the same data, keep them. But maybe let's name them
+  Application melee, main gauche, distance, baguette et sort ?", then "Application ... in each, we agree ?"). Each line
+  the word and its kind (`ROLL_NAME_*`): « Application, mêlée », « Application, main gauche », « Application, techniques
+  », « Application, distance », « Application, baguette » (its own name, `ROLL_NAME_WAND`: the ranged weapon's before),
+  « Application, sorts » (the section's plural for his "sort", as « techniques »), and by the same rule, unasked, the
+  enemy's blows', « Application, défense »; in each language the game's own words for its sections. A card's title its
+  line's name (Tried.RollCardTitle gone: the word and the section's, « Application · Mêlée », while the lines shared the
+  word; a copy on the bar had read « Application » whatever its kind). The automatic shot and the shots one line still.
+  - What a technique is, answered from the game's tables (research-2026-11-29-attack-tables.md, section 8): a spell its
+    target defends against as a blow, one field of the game's data, whatever its school, its cost or its cast; his
+    shaman's « Techniques » line hidden till Stormstrike, level 40, by the HUD's own list.
+  - Asked, unanswered, nothing changed for them: Lava Lash missing from the shaman's list; the line from Windfury on,
+    level 30, once he has seen in his combat log whether its extra hits are named; an asterisk on a technique's crit and
+    both sources in its panel, which says two rolls as settled.
+  Held: the smoke (a card's title its line's name; the seven names all different, each the word, a comma and its kind),
+  two breaks (a card titled by more than its name, the wand's name the ranged weapon's), one gone with its code (the
+  spells' card's section). Not seen in game.
+- The review of the round and its fixes (Ikar 2026-12-01: "Ok, do a ful lreview of the changes made this round. Be
+  extensive."; of its findings: "fix the defects", "2. yes", "3. yes", "4. no, I meant where I focus a target, click on
+  it basically, I expect a row, bellow raid boss, specific to that target.", and of the push: "after, they need to be
+  groupped semantically into fewer units."). Read: everything since the review of 2026-11-30, the split's 17,181 moved
+  lines apart from its 680 others, the rules and the rolls whole, every card's text as the offline game draws it for
+  seven characters and targets, the four languages key by key.
+  - A shot is never parried: its rows asked the enemy's parry all the same (Rolls.weaponBase raised PARRY_NEAR and
+    BOSS_PARRY for every kind of weapon), an asterisk on a hunter's rows one and two levels above for a question no shot
+    meets, « Ici, 10,8 % » on a wand's card. None for a ranged weapon or a wand now (`shots`).
+  - A roll as it is shown (Rolls.Shown; his "yes" to « round the shares so they total 100 and work the result out of
+    them »): each figure had been rounded on its own, « 40,4 + 40 × 0,65 + 4,7 × 2 » under « 75,7 % », a sum that comes
+    to 75,8, and shares that came to 100,1 (32 of 100 bars recomputed, 26 for the shares). The shares to a tenth by the
+    largest remainders, the later outcome among equals; what is taken off all that lands to a tenth of a percent; the
+    rating worked out of these, for the line, the bar, its hover and its sum, a glancing blow's factor written as its
+    line (« 65,3 % des dégâts », « × 0,653 »). A line's figure may differ by 0,1 from the unrounded one. The Défense
+    lines and the thresholds read the rolls unrounded, as before.
+  - The level's resistance two figures (his "yes"): Rules.lua had 5 points a level as the original game's, its panel «
+    Ce qu'on sait »; the page it cites (Warcraft Wiki, Resistance) has 5 in its formula and 8 in a note, « believed; the
+    exact number may have been higher », a raid boss's « 15-24 ». RESIST_PER_LEVEL unknown, { 5, 8 }: the roll the
+    higher (`resisted`), the lower beside it (`resistedLow`), asked row by row (LEVEL_RESIST: its panel, its sum with
+    the row's figures); the hover's line « atténué · … -3,3 % ou -5,2 % * »; a resistance's card against a caster below
+    the character both figures too (Rolls.Resisted's third).
+  - The target's own rows, whatever its level (his "no" to the reading of 2026-12-01's entry above: one of the four
+    levels had worn « · votre cible » and had no rows of its own): on every card of levels and in a weapon skill's
+    tooltip, under the raid boss's, « Votre cible (niveau 24) », the bars' own way (Stats.TargetAbove, over
+    Tried.RollTarget: three levels above a raid boss's figures, a skull's ten above with « ?? » and its question on the
+    header, a world boss at the cap a raid boss's). None of a creature's sums for a player, as before. The mark and its
+    text (STAT_TIER_TARGET) gone.
+  - The lines' names in the two panels that had kept the bare word (« Sur l'« Application » de la Défense », « d'«
+    Application », en Mêlée »), the four languages; held now for every language (no text holds a line's word alone in
+    its quotes).
+  - The small ones. A parry's sum says a skill past its most is counted to it (« votre compétence d'arme (115) » had
+    stood under a line saying 125); a raid boss's parry with a skill short opens on its sum too (the Expertise card's as
+    the bars'); a skill's source in words that hold for one point, its rate apart (« 28 points au-dessus de 115, à 0,04
+    % le point »: « × 0,04 % » read as 115's product, one point was « 1 points »); the hit that may count for nothing
+    said as a part of the hit (« jusqu'à 6 % de votre toucher », where a hit of 3 % « pourrait valoir 6 % de moins »); a
+    weapon skill's rows said to be before the hit and the expertise; the Défense card's figures written short (« 20 %
+    »), a target below asked as one above; the target's effect with the kind's asterisk where its row has none; a
+    resistance's effect its row's figure (« 16,3 % », not « 16 % »); the game's own words: the level-40 ability's French
+    name, « Courroux naturel » (17364; « Frappe-tempête » is the extra attack it fires, 410156), the hands' Spanish ones
+    (« mano principal », « mano secundaria »).
+  - Not done, his to say still: Lava Lash in the shaman's list, the line from Windfury on, the asterisk on a technique's
+    crit. Found on the way, not this round's: the break « would be: a card kept open worked out with the lines'
+    readings, an aura come since left out » goes unnoticed by its test, at the last push already.
+  Held: the smoke (a shot's questions, the resistance's two figures and their hover, a resistance's effect, the texts of
+  every language) and the scenario rows (the target's rows on the cards and in the tooltip, a roll shown and its sums,
+  the leads, the Défense card, a caster below); thirteen breaks set again on the code as it is, one gone with its
+  rule, twenty-eight new, all caught. Not seen in game.

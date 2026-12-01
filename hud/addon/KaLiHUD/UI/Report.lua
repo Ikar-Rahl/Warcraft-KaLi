@@ -14,7 +14,7 @@ function Report.StatusLines()
 end
 
 Report.Sections = {
-    -- what the stat cards couldn't account for, with what they read (UI/Hub/Infos/StatCheck.lua; Ikar 2026-11-22:
+    -- what the stat cards couldn't account for, with what they read (UI/Hub/Infos/Stats/StatCheck.lua; Ikar 2026-11-22:
     -- "add that to the error report")
     { "stat cards", function()
         return ns.StatCheck and ns.StatCheck.Text() or "(not loaded)"

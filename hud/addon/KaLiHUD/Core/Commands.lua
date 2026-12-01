@@ -77,8 +77,8 @@ Commands.Add("help", help, true)
 Commands.Add("status", function()
     ns.Debug.ShowText("status", fullStatus())
 end, true)
--- Every stat card as it is now, kept for the bug report (UI/Hub/Infos/StatCheck.lua): at a camp, after a level, in a
--- form. Not in a fight, the game hiding the values.
+-- Every stat card as it is now, kept for the bug report (UI/Hub/Infos/Stats/StatCheck.lua): at a camp, after a level,
+-- in a form. Not in a fight, the game hiding the values.
 Commands.Add("stats", function()
     local cards, gaps = ns.StatCheck.SaveAll()
     if cards then

@@ -2939,9 +2939,14 @@ do
     F.Fire("SKILL_LINES_CHANGED")
     F.RunTimers()
     expect(names(weapons) == "Skill_43 Skill_95" and not Hub.Entry("KaLiHUD_Skill_173"), "a skill unlearnt stays")
-    -- a weapon skill's chances as the Skills tab gives them (the review of 2026-11-21): against an enemy of the
-    -- character's level (23, a defence of 115 against the swords' 125: +0.40 %), against a raid boss (315: -7.60 %),
-    -- its glancing blows by the game's calls (40 %, 35 % less); the defence none
+    -- a weapon skill's chances level by level as the cards (the review of 2026-11-21; Ikar 2026-11-30: "yes, always,
+    -- 63 is useless, even at level 60"), the attack tables' own sums (the original game's, by the enemy's defence
+    -- against the skill): against an enemy of the character's level (23, a defence of 115 against the swords' 125),
+    -- missed and dodged 4 % (0.1 % a point less), parried 5 % (the skill past its most nothing off it), its crit
+    -- 0.4 % more; a raid boss three above (26, 130): 5.5 % each, its two parries, its crit 1 % less (0.2 % a point of
+    -- its 5 past the skill); two above (25, the skill's own 125), 5 % each, Forever's 10.8 % of parry, its crit as
+    -- it is; its glancing blows by the game's calls (40 %, 35 % less), as the attributes' line writes them; the
+    -- defence none
     do
         F.RunScript(Buttons.Get("KaLiHUD_Skill_43"), "OnEnter")
         local sword = table.concat(F.tooltip.lines, "\n")
@@ -2949,14 +2954,33 @@ do
         F.RunScript(Buttons.Get("KaLiHUD_Skill_95"), "OnEnter")
         local defense = table.concat(F.tooltip.lines, "\n")
         F.RunScript(Buttons.Get("KaLiHUD_Skill_95"), "OnLeave")
-        local same, boss = "+" .. ns.Format.PercentOf(0.4, 2), "-" .. ns.Format.PercentOf(7.6, 2)
-        expect(sword:find(WEAPON_SKILL_DETAIL_SAME_LEVEL_HEADER, 1, true)
-            and sword:find(string.format(WEAPON_SKILL_DETAIL_SAME_LEVEL, same, same), 1, true)
-            and sword:find(WEAPON_SKILL_DETAIL_BOSS_HEADER, 1, true)
-            and sword:find(string.format(WEAPON_SKILL_DETAIL_BOSS, boss, boss, ns.Format.Percent(0.4),
-                ns.Format.Percent(0.35)), 1, true)
-            and not defense:find(WEAPON_SKILL_DETAIL_BOSS_HEADER, 1, true),
-            "a weapon skill's tooltip doesn't give the Skills tab's chances: " .. sword .. " / " .. defense)
+        local function rows(...)
+            local list = {}
+            for i, figure in ipairs({ ... }) do
+                list[i] = string.format(L.STAT_TIER_ROW, ({ "Raté", "Esquivé", "Paré",
+                    ns.G("STAT_CRITICAL_STRIKE", "Critical Strike") })[i], figure)
+            end
+            return table.concat(list, "\n") .. "\n"
+        end
+        local P, PO = ns.Format.Percent, ns.Format.PercentOf
+        -- (what the rows are above them, the glancing blows' two figures named, what the crit is compared with
+        -- under them: Ikar 2026-12-01, of figures with no name)
+        local glancing = string.format(L.STAT_TIER_ROW, L.STAT_TIER_GLANCING,
+            string.format(L.STAT_GLANCING_ROW, P(0.4), "-" .. P(0.35)))
+        local _, glances = sword:gsub(glancing:gsub("%p", "%%%0"), "")
+        expect(sword:find(L.SKILL_TIERS_LEAD, 1, true) and sword:find(L.STAT_SKILL_CRIT_NOTE, 1, true)
+            and sword:find(L.SKILL_TIERS_LEAD, 1, true) < sword:find(string.format(L.STAT_TIER_LEVEL, 23), 1, true)
+            and not defense:find(L.SKILL_TIERS_LEAD, 1, true)
+            and sword:find(string.format(L.STAT_TIER_LEVEL, 23) .. "\n"
+                .. rows(P(0.04), P(0.04), P(0.05), ns.Infos.Color("+" .. PO(0.4, 1), ns.Infos.GOOD)), 1, true)
+            and sword:find(string.format(L.STAT_TIER_LEVEL, 25) .. "\n"
+                .. rows(P(0.05), P(0.05), PO(10.8, 1), P(0)), 1, true)
+            and sword:find(string.format(L.STAT_TIER_BOSS, 26) .. "\n"
+                .. rows(PO(5.5, 1), PO(5.5, 1), string.format(L.STAT_CAP_EITHER, P(0.14), PO(16.5, 1)),
+                    ns.Infos.Color("-" .. P(0.01), ns.Infos.BAD)), 1, true)
+            and glances == 4 and not sword:find("63", 1, true)
+            and not defense:find(string.format(L.STAT_TIER_BOSS, 26), 1, true),
+            "a weapon skill's tooltip doesn't give the Skills tab's chances level by level: " .. sword .. " / " .. defense)
     end
     click("KaLiHUD_Skill_356", "LeftButton")
     expect(F.toggled.professions == 1, "a profession's click doesn't open the professions book")
@@ -3002,10 +3026,10 @@ do
             "a sub-zone's own fishing isn't read, or read in another zone: " .. bay .. ", " .. azshara .. ", "
             .. elsewhere)
         expect(deadmines == "1-75", "a dungeon's fishing isn't its instance's: " .. deadmines)
-        expect(riverglades == "|A:UI-LFG-PendingMark:0:0|a"
+        expect(riverglades == ns.Stats.UNKNOWN
             and said[2548]:find(riverglades .. " " .. L.FISHING_WHY, 1, true) ~= nil
             and not said[1436]:find(L.FISHING_WHY, 1, true),
-            "an unknown zone's fishing isn't a question mark, or doesn't say what it asks: " .. said[2548])
+            "an unknown zone's fishing isn't the asterisk, or doesn't say what it asks: " .. said[2548])
     end)
     -- A skill's bonus says where it comes from, as an attribute's (Ikar 2026-11-18: "for fishing, I see only bonus +5,
     -- not the source"): the rod's own line, a lure on it for a while, the gloves' enchantment, by the game's data; what
@@ -3078,15 +3102,22 @@ do
     local before = errors()
     -- attributes: the sheet's, its categories apart; buffed green; hidden in a fight, they keep their last text
     local stats = Folders.ByRole("stats")
-    -- (five columns since 2026-11-26: the off hand's line with two weapons alone, the creature types' with a bonus; a
-    -- wand's section among the spells with a wand alone since 2026-11-28, its title kept, its lines left out)
-    local sheet = "^| Attr_ILVL Attr_HEALTH Attr_POWER Attr_MOVESPEED | Attr_STRENGTH Attr_AGILITY Attr_STAMINA "
-        .. "Attr_INTELLECT Attr_SPIRIT | Attr_PHYSICAL Attr_THORNS | Attr_MAINHAND_DAMAGE Attr_MELEE_DPS Attr_ATTACK_AP | "
-        .. "Attr_RANGED_DAMAGE Attr_RANGED_DPS Attr_RANGED_ATTACK_AP | | Attr_HITCHANCE"
-    local sheetEnd = "Attr_THREAT Attr_HEALTH_REGEN Attr_REGEN | Attr_HEALDONE Attr_HEALTAKEN | Attr_DEFENSE Attr_MISSED "
-        .. "Attr_DODGE Attr_PARRY Attr_AVOIDANCE Attr_CRITTAKEN | Attr_ARMOR Attr_ARMORCUT Attr_DAMAGETAKEN Attr_BLOCK "
-        .. "Attr_BLOCKVALUE | Attr_SPELLPOWER_ARCANE Attr_SPELLPOWER_FIRE Attr_SPELLPOWER_FROST Attr_SPELLPOWER_NATURE "
-        .. "Attr_SPELLPOWER_SHADOW Attr_SPELLPOWER_HOLY | | Attr_ARCANE Attr_FIRE Attr_FROST Attr_NATURE Attr_SHADOW$"
+    -- (five columns since 2026-11-30, Ikar's five groups: the general, the physical offense, its defence, the magical
+    -- offense, its defence; the off hand's line with two weapons alone, the creature types' with a bonus, the
+    -- ranged weapon's own hit, crit and haste with one; a wand's section with a wand alone, its title kept, its lines
+    -- left out; the attack tables under their kinds, the druid's techniques, the off hand's and the wand's left out;
+    -- the spells' table, hit, crit and haste none for a warrior)
+    local sheet = "^| Attr_ILVL Attr_HEALTH Attr_HEALTH_REGEN Attr_HEALTAKEN Attr_POWER Attr_REGEN Attr_MOVESPEED "
+        .. "Attr_THREAT | Attr_STRENGTH Attr_AGILITY Attr_STAMINA Attr_INTELLECT Attr_SPIRIT | Attr_PHYSICAL "
+        .. "Attr_ARMORPEN Attr_THORNS | Attr_MAINHAND_DAMAGE Attr_MELEE_DPS Attr_ATTACK_AP Attr_MELEE_HIT "
+        .. "Attr_MELEE_CRIT Attr_MELEE_HASTE Attr_EXPERTISE Attr_GLANCING Attr_MELEE_ROLL Attr_SPECIAL_ROLL | Attr_RANGED_DAMAGE "
+        .. "Attr_RANGED_DPS Attr_RANGED_ATTACK_AP Attr_RANGED_HIT Attr_RANGED_CRIT Attr_RANGED_HASTE Attr_RANGED_ROLL "
+        .. "| | Attr_DEFENSE"
+    local sheetEnd = "Attr_DEFENSE Attr_MISSED Attr_DODGE Attr_PARRY Attr_AVOIDANCE Attr_CRITTAKEN Attr_TAKEN_ROLL "
+        .. "| Attr_ARMOR Attr_ARMORCUT Attr_DAMAGETAKEN Attr_BLOCK "
+        .. "| Attr_SPELLPOWER_ARCANE Attr_SPELLPOWER_FIRE Attr_SPELLPOWER_FROST Attr_SPELLPOWER_NATURE "
+        .. "Attr_SPELLPOWER_SHADOW Attr_SPELLPOWER_HOLY | Attr_SPELLPENETRATION | Attr_HEALDONE | | "
+        .. "| Attr_ARCANE Attr_FIRE Attr_FROST Attr_NATURE Attr_SHADOW$"
     expect(names(stats):find(sheet) and names(stats):find(sheetEnd), "the attributes' folder: " .. names(stats))
     -- the sheet's: defence out of the level's most, a resistance raised green with its school's icon, its spell
     -- power's (Ikar 2026-11-23: "why spell damage and resistance have different icons ?"), the speed one can go
@@ -3113,9 +3144,10 @@ do
     F.Fire("UNIT_AURA", "player")
     F.RunTimers()
     -- an attributes' folder as an earlier build left it (the bar's speed in the sheet's place, a separator, the
-    -- resistances, two schools' spell power, the health's regeneration and the block value gone, an old single spell
-    -- power in it): the next login makes it as the code does, locked (UI/Hub/Seeds.lua), with no mark of its own; the
-    -- bar's speed, which isn't the folder's, goes where it goes with no place saved
+    -- resistances, two schools' spell power and the health's regeneration gone, an old single spell power in it, the
+    -- block value's line still there, retired since 2026-11-30 into the block's): the next login makes it as the
+    -- code does, locked (UI/Hub/Seeds.lua), with no mark of its own; the bar's speed, which isn't the folder's, goes
+    -- where it goes with no place saved
     local items = ns.db.items
     local made = names(stats)
     items.KaLiHUD_Speed = { side = "folder", folder = stats, order = items.KaLiHUD_Attr_MOVESPEED.order }
@@ -3128,9 +3160,10 @@ do
         end
     end
     for _, key in ipairs({ "MOVESPEED", "ARCANE", "FIRE", "FROST", "NATURE", "SHADOW", "SPELLPOWER_HOLY",
-        "SPELLPOWER_ARCANE", "HEALTH_REGEN", "BLOCKVALUE" }) do
+        "SPELLPOWER_ARCANE", "HEALTH_REGEN" }) do
         items["KaLiHUD_Attr_" .. key] = nil
     end
+    items.KaLiHUD_Attr_BLOCKVALUE = { side = "folder", folder = stats, order = items.KaLiHUD_Attr_BLOCK.order + 0.5 }
     Hub.Changed()
     local old = names(stats)
     ns.Seeds.Run()
@@ -3142,10 +3175,16 @@ do
     expect(strength and F.Shows(strength):find("110", 1, true) and F.Shows(strength):find(ns.Infos.GOOD, 1, true),
         "strength buffed isn't green: " .. tostring(strength and F.Shows(strength)))
     expect(text("KaLiHUD_Attr_MAINHAND_DAMAGE"):find("41 - 64", 1, true), "main hand: " .. tostring(text("KaLiHUD_Attr_MAINHAND_DAMAGE")))
-    -- the sheet's hit chance: the best of melee, off hand, ranged and spells, one decimal
-    -- (the numeral after it: its spells' 4.5 % never miss an enemy of the character's level, I)
-    expect(text("KaLiHUD_Attr_HITCHANCE") == ns.G("STAT_HIT_CHANCE", "Hit") .. " " .. ns.Format.PercentOf(4.5, 1) .. " I",
-        "the hit chance isn't the sheet's: " .. tostring(text("KaLiHUD_Attr_HITCHANCE")))
+    -- the melee's hit chance, the better hand's, one decimal, where the sheet shows the best of three (Ikar
+    -- 2026-11-30: "if they are separate, separate them"); its 3 % reaching no level (no numeral after it)
+    expect(text("KaLiHUD_Attr_MELEE_HIT") == ns.G("STAT_HIT_CHANCE", "Hit") .. " " .. ns.Format.PercentOf(3, 1),
+        "the hit chance isn't the sheet's: " .. tostring(text("KaLiHUD_Attr_MELEE_HIT")))
+    -- (the old key, its copies on the bar kept, Ikar 2026-11-30, "fix the 6": the sheet's best of the three, the
+    -- spells' 4.5 % here and their numeral, a warrior's spells as the sheet has them, under the hit's own name)
+    local old = ns.Hub.Object("KaLiHUD_Attr_HITCHANCE")
+    expect(old and old.text == ns.G("STAT_HIT_CHANCE", "Hit") .. " " .. ns.Format.PercentOf(4.5, 1) .. " "
+        .. ns.Infos.Color("I", "ffffd100"),
+        "the old hit chance's copy isn't the sheet's best of three: " .. tostring(old and old.text))
     -- a buff's change read at once: a chance changes with no other event than the auras'
     local critChance = GetCritChance
     GetCritChance = function()
@@ -3153,8 +3192,8 @@ do
     end
     F.Fire("UNIT_AURA", "player")
     F.RunTimers()
-    expect(text("KaLiHUD_Attr_CRITCHANCE") == ns.G("STAT_CRITICAL_STRIKE", "Critical Strike") .. " "
-        .. ns.Format.PercentOf(12.5, 1), "a buff's critical strike isn't read: " .. tostring(text("KaLiHUD_Attr_CRITCHANCE")))
+    expect(text("KaLiHUD_Attr_MELEE_CRIT") == ns.G("STAT_CRITICAL_STRIKE", "Critical Strike") .. " "
+        .. ns.Format.PercentOf(12.5, 1), "a buff's critical strike isn't read: " .. tostring(text("KaLiHUD_Attr_MELEE_CRIT")))
     GetCritChance = critChance
     F.Fire("UNIT_AURA", "player")
     F.RunTimers()
@@ -3200,9 +3239,9 @@ do
     expect(KaLiHUDStatCard:GetWidth() >= #table.concat((ns.StatCard.Lines()), "", 1, 3) * 6,
         "a weapon's card is narrower than its name, its damage and its changes: " .. tostring(KaLiHUDStatCard:GetWidth()))
     UnitDamage = unitDamage
-    -- A value's base, named after where it comes from (Stats.lua's baseName and levelAP; Ikar 2026-11-21: "each base
-    -- need to be explained", "lvl can be a source on it own, like intel"): the fake's level-23 human warrior's (on
-    -- F, the file's locals at their most).
+    -- A value's base, named after where it comes from (UI/Hub/Infos/Stats/Base.lua's baseName and levelAP; Ikar
+    -- 2026-11-21: "each base need to be explained", "lvl can be a source on it own, like intel"): the fake's level-23
+    -- human warrior's (on F, the file's locals at their most).
     -- What levels 2 to 23 have added, its sum beside it (Ikar 2026-11-23: "I told you to mark any formulas no ?"); a
     -- figure the card works out from what the game doesn't give, with the question mark (`asks`).
     F.BASE = {
@@ -3399,27 +3438,38 @@ do
         end
         F.auras.HELPFUL[1], F.auras.HELPFUL[2] = { name = "Toucher", spellId = hit }, nil
         F.itemStats[3], F.ratings[CR_HIT_MELEE] = { ITEM_MOD_HIT_RATING_SHORT = 10 }, 10
-        ok, t = has("HITCHANCE", "Objet 3", Color("+" .. ns.Format.Percent(0.01), GOOD), "Toucher",
+        ok, t = has("MELEE_HIT", "Objet 3", Color("+" .. ns.Format.Percent(0.01), GOOD), "Toucher",
             Color("+" .. ns.Format.Percent((hitPoints or 0) / 100), GOOD))
         expect(hit and ok, "a hit buff or an item's hit rating isn't named as a chance: " .. t)
         -- a rating an aura gives (1299734: hit, 5 points, its mask the three hit ratings): worth what an item's is
         F.auras.HELPFUL[1] = { name = "Toucher en points", spellId = 1299734 }
-        ok, t = has("HITCHANCE", "Toucher en points", Color("+" .. ns.Format.PercentOf(0.5, 1), GOOD))
+        ok, t = has("MELEE_HIT", "Toucher en points", Color("+" .. ns.Format.PercentOf(0.5, 1), GOOD))
         expect(ns.EFFECTS[1299734] == "1,1;189:224:0:0:5" and ok, "a rating an aura gives isn't named as a chance: " .. t)
-        -- Ikar 2026-11-19: "the haste value seems doubled". The hit chance, the critical strike and the haste are the
-        -- best of three, melee, ranged and spells, and a source counts for the one shown alone. With the spells' hit
-        -- the best (4.5 %), a buff of the weapons' hit isn't one of its sources; one of both (13705) counts once
+        -- Ikar 2026-11-19: "the haste value seems doubled". The hit chance, the critical strike and the haste are
+        -- three each, melee, ranged and spells, a line each since 2026-11-30, and a source counts for its own kind
+        -- alone: a buff of the weapons' hit is the melee's, not the spells'; one of both (13705) counts once on each
         GetSpellHitModifier = spellHit
         F.auras.HELPFUL[1] = { name = "Visée des armes", spellId = hit }
         F.auras.HELPFUL[2] = { name = "Précision", spellId = 13705, points = { 1, 1 } }
-        ok, t = has("HITCHANCE", "Précision", Color("+" .. ns.Format.Percent(0.01), GOOD))
-        expect(ns.EFFECTS[13705] == "2,2;54:0:0:0:1;55:0:1:1:1" and ok and not t:find("Visée des armes", 1, true)
-            and not t:find(Color("+" .. ns.Format.Percent(0.02), GOOD), 1, true),
-            "a source of the weapons' hit is named under the spells', or one of both counts twice: " .. t)
+        -- (a class that casts, for the spells' own lines, till their crit's: the fake's warrior casts none)
+        F.casts, ns.Stats.Casts = ns.Stats.Casts, function()
+            return true
+        end
+        F.Fire("PLAYER_EQUIPMENT_CHANGED")
+        F.RunTimers()
+        do
+            local once = "Précision\n" .. Color("+" .. ns.Format.Percent(0.01), GOOD)
+            local okMelee, melee = has("MELEE_HIT", "Visée des armes", once)
+            ok, t = has("SPELL_HIT", once)
+            expect(ns.EFFECTS[13705] == "2,2;54:0:0:0:1;55:0:1:1:1" and ok and okMelee
+                and not t:find("Visée des armes", 1, true),
+                "a source of the weapons' hit is named under the spells', or one of both counts twice: " .. t .. " / "
+                .. melee)
+        end
         F.ratings[CR_HIT_MELEE], F.itemStats[3] = nil, nil
         -- the haste: the troll's Berserker (20554) gives 10 % to melee, to ranged and to spells, three effects; 10 %
-        -- once under the melee haste shown, not 20 nor 30; under the spells' haste when that's the best, a curse on
-        -- casting alone (1714) too, which the melee haste doesn't name
+        -- once under the melee's haste, not 20 nor 30; under the spells' own, a curse on casting alone (1714) too,
+        -- which the melee's doesn't name
         local meleeHaste, rangedHaste, spellHaste = GetMeleeHaste, GetRangedHaste, UnitSpellHaste
         GetMeleeHaste = function()
             return 10
@@ -3429,7 +3479,7 @@ do
         end
         F.auras.HELPFUL[1], F.auras.HELPFUL[2] = { name = "Berserker", spellId = 20554 }, nil
         F.auras.HARMFUL[1] = { name = "Malédiction des langages", spellId = 1714 }
-        ok, t = has("HASTE", "Berserker", Color("+" .. ns.Format.Percent(0.1), GOOD),
+        ok, t = has("MELEE_HASTE", "Berserker", Color("+" .. ns.Format.Percent(0.1), GOOD),
             L.STAT_SOURCES .. " (" .. ns.G("MELEE", "Melee") .. ")")
         expect(ns.EFFECTS[20554] == "3,3;319:0:0:0:10;140:0:1:1:10;65:0:2:2:10" and ok
             and not t:find(ns.Format.Percent(0.2), 1, true) and not t:find(ns.Format.Percent(0.3), 1, true)
@@ -3438,19 +3488,19 @@ do
         UnitSpellHaste = function()
             return 15
         end
-        ok, t = has("HASTE", "Berserker", Color("+" .. ns.Format.Percent(0.1), GOOD), "Malédiction des langages",
-            Color("-" .. ns.Format.Percent(0.5), BAD), L.STAT_SOURCES .. " (" .. ns.G("SPELLS", "Spells") .. ")")
+        ok, t = has("SPELL_HASTE", "Berserker", Color("+" .. ns.Format.Percent(0.1), GOOD),
+            "Malédiction des langages", Color("-" .. ns.Format.Percent(0.5), BAD),
+            L.STAT_SOURCES .. " (" .. ns.G("SPELLS", "Spells") .. ")")
         expect(ok and not t:find(ns.Format.Percent(0.2), 1, true),
-            "the spells' haste, the best, doesn't name what changes it alone: " .. t)
-        -- what the haste gives, the sheet's own words, in the card's right column: each kind of attack's
-        -- (as figures, each over the game's word for its kind of attack: Ikar 2026-11-19, "What about the other
-        -- characteristics ?"); what it is in the middle one ("haste has no description"); and no rest beside its
-        -- sources, the haste's changes multiplying, not adding up (a curse's -50 % had left « Autres +55 % »)
+            "the spells' haste doesn't name what changes it alone: " .. t)
+        -- what the haste gives, the sheet's own words, its kind's in the card's right column, the spells' casting
+        -- speed 15 % ("haste has no description"; each kind its own line since 2026-11-30, no figure of the others);
+        -- and no rest beside its sources, the haste's changes multiplying, not adding up (a curse's -50 % had left
+        -- « Autres +55 % »)
         local _, columns = ns.StatCard.Lines()
-        expect(table.concat(columns, " ") == "sources about effects" and t:find(L.STAT_EFFECTS, 1, true)
+        expect(table.concat(columns, " ") == "sources effects" and t:find(L.STAT_EFFECTS, 1, true)
             and not t:find(L.STAT_OTHER, 1, true)
-            and t:find(ns.Format.PercentOf(10, 1) .. "\n" .. ns.G("MELEE", "Melee"), 1, true)
-            and t:find(ns.Format.PercentOf(15, 1) .. "\n" .. ns.G("SPELLS", "Spells"), 1, true),
+            and t:find((ns.G("CR_HASTE_SPELL_TOOLTIP"):match("^(.-)%%")), 1, true),
             "what the haste gives isn't said beside it: " .. t)
         GetMeleeHaste, GetRangedHaste, UnitSpellHaste = meleeHaste, rangedHaste, spellHaste
         F.auras.HARMFUL[1] = nil
@@ -3538,17 +3588,16 @@ do
             local cut = text:find("\n" .. L.STAT_ABOUT, 1, true) or text:find("\n" .. L.STAT_EFFECTS, 1, true)
             return cut and text:sub(1, cut) or text
         end
-        -- (the weapons' critical strike the best, 6.25 %: its agility's; the spells' the best: its intellect's)
-        ok, t = has("CRITCHANCE", stat(2), ns.Format.Percent(0.04))
-        local spellCrit = GetSpellCritChance
-        GetSpellCritChance = function()
-            return 20
-        end
-        local okSpells, spells = has("CRITCHANCE", stat(4), ns.Format.PercentOf(0.5, 1))
-        GetSpellCritChance = spellCrit
+        -- (the weapons' critical strike, 6.25 %: its agility's; the spells': their intellect's, each its own line)
+        ok, t = has("MELEE_CRIT", stat(2), ns.Format.Percent(0.04))
+        local okSpells, spells = has("SPELL_CRIT", stat(4), ns.Format.PercentOf(0.5, 1))
         expect(ok and t:find(F.BASE.class .. "\n", 1, true) and not sourcesPart(t):find(stat(4), 1, true) and okSpells
+            and t:find(ns.G("STAT_CRITICAL_STRIKE", "Critical Strike") .. " · " .. ns.G("MELEE", "Melee"), 1, true)
             and not sourcesPart(spells):find(stat(2), 1, true),
             "the critical strike isn't its agility's, its intellect's and the rest: " .. t .. " / " .. spells)
+        ns.Stats.Casts, F.casts = F.casts, nil
+        F.Fire("PLAYER_EQUIPMENT_CHANGED")
+        F.RunTimers()
         -- a value nothing changes still shows what it stands on: the ranged attack power 53, its agility's 40 and the
         -- level's 13, no rest, no mistake
         ok, t = has("RANGED_ATTACK_AP", stat(2), Number(40), (F.BASE.levelName .. " (x1)"), Number(23), L.STAT_BASE, Number(-10))
@@ -3573,7 +3622,7 @@ do
         -- description ?"): the haste what it is, in the game's words; the armour penetration its second sentence;
         -- the defence where its « / 115 » comes from, the skill's most at level 23, and what the skill lacks of it
         -- (Ikar: "defense I have 113 / 115, where the 115 come from ?")
-        ok, t = has("HASTE", L.STAT_ABOUT)
+        ok, t = has("MELEE_HASTE", L.STAT_ABOUT)
         expect(ok and (t:find(ns.G("STAT_HASTE_TOOLTIP", "?"), 1, true)
             or t:find(ns.G("STAT_HASTE_MELEE_TOOLTIP", "?"), 1, true)), "the haste says nothing of what it is: " .. t)
         ok, t = has("ARMORPEN", L.STAT_ABOUT)
@@ -3675,10 +3724,10 @@ do
         F.spellNames[12320] = "Spécialisation"
         changed()
         F.items[1016] = { class = 2, subclass = 2 }
-        ok, t = has("CRITCHANCE", "Spécialisation")
+        ok, t = has("MELEE_CRIT", "Spécialisation")
         expect(ns.EFFECT_NEEDS[12320] == "i:2:173555" and not ok, "a weapon's talent is named without its weapon: " .. t)
         F.items[1016] = { class = 2, subclass = 0 }
-        ok, t = has("CRITCHANCE", "Spécialisation", Color("+" .. ns.Format.Percent(0.05), GOOD))
+        ok, t = has("MELEE_CRIT", "Spécialisation", Color("+" .. ns.Format.Percent(0.05), GOOD))
         expect(ok, "a weapon's talent isn't named with its weapon: " .. t)
         F.items[1016] = nil
         -- a form's passive spell (1178, the bear's: attack power by the level, 30 and 3 a level from 10, 69 at 23):
@@ -3796,7 +3845,7 @@ do
             "the defence below its most isn't named on the dodge, or is on a block at 0: " .. t .. " / " .. block)
         -- the weapon skill on the weapons' critical strike, either way of the level's most: the fake's swords 125 of
         -- 115, +0.4 %; 110, -0.2 %
-        t = card("CRITCHANCE")
+        t = card("MELEE_CRIT")
         local swords = string.format(L.STAT_SKILL_PART, "Épées")
         local over = after(ns.Stats.PartSum(swords, 125, 115), ns.Format.PercentOf(0.4, 1))
         local sword
@@ -3804,7 +3853,7 @@ do
             sword = s.skillID == 43 and s or sword
         end
         sword.rank = 105
-        local short = card("CRITCHANCE")
+        local short = card("MELEE_CRIT")
         local under = after(ns.Stats.PartSum(swords, 110, 115), ns.Format.PercentOf(-0.2, 1))
         sword.rank = 120
         expect(over and under, "the weapon skill isn't named on the critical strike: " .. t .. " / " .. short)
@@ -3981,7 +4030,8 @@ do
             "a talent's value isn't held against the game's own words at its rank: " .. words .. " / " .. data .. " / "
             .. unsure)
         -- the expertise: a rating an aura gives (1301076, the tier 1 sets' four pieces of a tank: 12 points), worth
-        -- what the game makes of it (here 1 %); the enemy at hand's parry, 5 % at the character's level
+        -- what the game makes of it (here 1 %); the enemy at hand's parry, 5 % at the character's level, the sword's
+        -- 125 past its most's 115 nothing off it (the skill counted to its most there)
         local getExpertise = GetExpertise
         GetExpertise = function()
             return 1, 1, 1
@@ -4120,7 +4170,7 @@ do
             return 10, 0
         end
         F.auras.HELPFUL[1] = { name = "Hâte", spellId = 14824 }
-        local ranged = card("HASTE")
+        local ranged = card("RANGED_HASTE")
         GetMeleeHaste = function()
             return 3
         end
@@ -4128,7 +4178,7 @@ do
             return 0, 0
         end
         F.auras.HELPFUL[1] = { name = "Rafale de Juju", spellId = 16322 }
-        local melee = card("HASTE")
+        local melee = card("MELEE_HASTE")
         GetMeleeHaste, GetRangedHaste, UnitSpellHaste = meleeHaste, rangedHaste, spellHaste
         F.auras.HELPFUL[1] = nil
         F.auras.HARMFUL[1] = { name = "Brèche furieuse", spellId = 1270825 }
@@ -4144,7 +4194,7 @@ do
         -- at the level (here 14 points a percent: 1.5 %), not one percent a point (+21 %)
         F.items[1001], F.setNames[998], ns.ITEM_SETS[998] = { class = 4, subclass = 4, set = 998 }, "Tenue d'essai",
             "2:1299738"
-        t = card("CRITCHANCE")
+        t = card("MELEE_CRIT")
         F.items[1001], F.setNames[998], ns.ITEM_SETS[998] = nil, nil, nil
         expect(after(string.format(ns.G("ITEM_SET_NAME", "%s (%d/%d)"), "Tenue d'essai", 1, 2),
             "+" .. ns.Format.PercentOf(1.5, 1)), "a rating not had yet isn't what the game makes of it: " .. t)
@@ -4296,14 +4346,28 @@ do
             local function missing(what)
                 return Color(string.format(L.STAT_CAP_MISSING, what), "ffffffff")
             end
+            -- (what's missing written short since 2026-12-01: « 3 % », no « 3,0 % »)
+            local function S(v)
+                return v == math.floor(v) and P(v / 100) or PO(v, 1)
+            end
+            -- (a ceiling's row, or what else is no goal within reach: its figure, then where the character stands, in
+            -- the titles' bronze, or reached in the green: no « il manque »)
+            local function stood(what, figure, tail, asked, good)
+                return string.format(L.STAT_TIER_ROW, what, figure) .. (asked and (" " .. mark) or "")
+                    .. Color(" · " .. tail, good and GOOD or "ffc9a359")
+            end
             local reached = Color(L.STAT_CAP_REACHED, GOOD)
             -- the armour's most, 75 %, by the game's own sum at each level (5 725 more at 23, 6 490 against a raid boss),
             -- how and why after
             local armour = tip("KaLiHUD_Attr_ARMOR")
-            expect(under(armour, 1, level(1), capped(L.STAT_TIER_ARMOR, P(0.75), missing(Number(5725))))
+            local function armourShort(n)
+                return missing(string.format(L.STAT_ARMOR_POINTS, Number(n)))
+            end
+            expect(armour:find(L.STAT_ABOUT .. "\n" .. L.STAT_LEAD_ARMOR .. "\n", 1, true)
+                and under(armour, 1, level(1), capped(L.STAT_TIER_ARMOR, P(0.75), armourShort(5725)))
                 and under(armour, 2, level(2), string.format(L.STAT_TIER_ROW, L.STAT_TIER_ARMOR, P(0.75)))
                 and under(armour, 3, level(3), string.format(L.STAT_TIER_ROW, L.STAT_TIER_ARMOR, P(0.75)))
-                and under(armour, 4, level(4), capped(L.STAT_TIER_ARMOR, P(0.75), missing(Number(6490)))),
+                and under(armour, 4, level(4), capped(L.STAT_TIER_ARMOR, P(0.75), armourShort(6490))),
                 "the card doesn't say the armour's most level by level, I to IV, and what's short of it: " .. armour)
             -- (how and why: a line after the levels, their text on its hover alone)
             local said = details("KaLiHUD_Attr_ARMOR")
@@ -4313,75 +4377,99 @@ do
                 and said:find(Color(L.STAT_TIER_WHY, GOLD) .. " " .. L.STAT_GOAL_ARMOR, 1, true),
                 "the card doesn't say, on its line's hover after the levels, how the armour's thresholds are had, what "
                 .. "the numerals are, or why: " .. armour .. "\n/\n" .. said)
-            -- the hit, a row a kind: never missed with 5 % of melee (2 short) at the character's level, its spells' 4 %
-            -- reached; one or two above, the weapons' two figures (5.2 % or 5.5 %, 5.4 % or 6 %) and the question; a
-            -- raid boss's 8 % or 9 %, marked (5 or 6 short), its spells' 17 % reached once they have it; the foot
-            -- says what each mark asks, the sword's skill read (none said unread)
-            local hit = tip("KaLiHUD_Attr_HITCHANCE")
+            -- the hit, each kind's card its own rows (Ikar 2026-11-30: "if they are separate, separate them"): the
+            -- melee's by the enemy's defence against the sword's skill, 125 past its most's 115, the original game's
+            -- sums: 4 % at the character's level (10 points under the skill, 0.1 % a point; 1 short), 4.5 and 5 % one
+            -- and two above, a raid boss's 5.5 % (5 points past it), none asked, the skill said under the levels; the
+            -- spells' on their own card, their 4 % reached (none missing once had: the game's own word, no floor), a
+            -- raid boss's 17 % once they have it; no foot asks anything, the sword's skill read (none said unread)
+            local hit = tip("KaLiHUD_Attr_MELEE_HIT")
             local foot = table.concat((ns.StatCard.Lines(true)), "\n")
+            -- (a class that casts, for the spells' own line)
+            F.casts, ns.Stats.Casts = ns.Stats.Casts, function()
+                return true
+            end
+            F.Fire("PLAYER_EQUIPMENT_CHANGED")
+            F.RunTimers()
+            local spells = tip("KaLiHUD_Attr_SPELL_HIT")
+            foot = foot .. "\n/\n" .. table.concat((ns.StatCard.Lines(true)), "\n")
             local spellHit = GetSpellHitModifier
             GetSpellHitModifier = function()
                 return 16
             end
-            local all = tip("KaLiHUD_Attr_HITCHANCE")
+            local all = tip("KaLiHUD_Attr_SPELL_HIT")
             GetSpellHitModifier = spellHit
-            expect(under(hit, 1, level(1), capped(MELEE, P(0.05), missing(PO(2, 1))))
-                and under(hit, 1, level(1), capped(SPELLS, string.format(EITHER, P(0.03), P(0.04)), reached, true))
-                and under(hit, 2, level(2), capped(MELEE, string.format(EITHER, PO(5.2, 1), PO(5.5, 1)),
-                    missing(string.format(EITHER, PO(2.2, 1), PO(2.5, 1))), true))
-                and under(hit, 3, level(3), capped(MELEE, string.format(EITHER, PO(5.4, 1), P(0.06)),
-                    missing(string.format(EITHER, PO(2.4, 1), PO(3, 1))), true))
-                and under(hit, 4, level(4), capped(MELEE, string.format(EITHER, P(0.08), P(0.09)),
-                    missing(string.format(EITHER, PO(5, 1), PO(6, 1))), true))
-                and under(all, 4, level(4), capped(SPELLS, string.format(EITHER, P(0.16), P(0.17)), reached, true)),
-                "the card doesn't say what never missing takes, level by level, each kind's: " .. hit .. " / " .. all)
-            expect(foot:find(mark .. " " .. L.STAT_WHY_BOSS_HIT, 1, true) and foot:find(mark .. " " .. L.STAT_WHY_NEAR_HIT,
-                1, true) and foot:find(mark .. " " .. L.STAT_WHY_SPELL_FLOOR, 1, true)
-                and not foot:find(L.STAT_WHY_SKILL_UNREAD, 1, true),
-                "a level's question isn't said at the foot, or a skill read is said unread: " .. foot)
-            -- the line: after its value, in gold, the numeral of the highest level reached, each under it too, for the
-            -- kind of attack it shows: the spells' 4.5 % an enemy of the character's level (I, not II's 5 %); with
-            -- 20.5 %, a raid boss's 17 % (IV)
+            ns.Stats.Casts, F.casts = F.casts, nil
+            F.Fire("PLAYER_EQUIPMENT_CHANGED")
+            F.RunTimers()
+            expect(under(hit, 1, level(1), capped(MELEE, P(0.04), missing(S(1))))
+                and not under(hit, 1, level(1), capped(SPELLS, P(0.04), reached))
+                and not under(spells, 1, level(1), capped(MELEE, P(0.04), missing(S(1))))
+                and under(spells, 1, level(1), capped(SPELLS, P(0.04), reached))
+                and under(hit, 2, level(2), capped(MELEE, PO(4.5, 1), missing(S(1.5))))
+                and under(hit, 3, level(3), capped(MELEE, P(0.05), missing(S(2))))
+                and under(hit, 4, level(4), capped(MELEE, PO(5.5, 1), missing(S(2.5))))
+                and under(all, 4, level(4), capped(SPELLS, P(0.17), reached))
+                and hit:find(string.format(L.STAT_SKILL_OVER, "Épées", Number(125), Number(115)), 1, true),
+                "the card doesn't say what never missing takes, level by level, each kind's: " .. hit .. " / " .. spells
+                .. " / " .. all)
+            expect(not foot:find(mark, 1, true) and not foot:find(L.STAT_WHY_SKILL_UNREAD, 1, true),
+                "a level's question is said at the foot with none to ask, or a skill read is said unread: " .. foot)
+            -- the line: after its value, in gold, the numeral of the highest level reached, each under it too, for its
+            -- kind of attack: the melee's 4.2 % an enemy of the character's level (I, not II's 4.5 %); with 9 %, a raid
+            -- boss's 5.5 % (IV); its own 3 % none (its rating's 1 % under the modifier)
             local function shown()
-                local b = ns.HubButtons.Get("KaLiHUD_Attr_HITCHANCE")
+                local b = ns.HubButtons.Get("KaLiHUD_Attr_MELEE_HIT")
                 return F.Shows(b)
             end
-            local one = shown()
-            GetSpellHitModifier = function()
-                return 16
+            local none, meleeHit = shown(), GetHitModifier
+            local function melee(v)
+                GetHitModifier = function()
+                    return v
+                end
+                F.Fire("UNIT_STATS", "player")
+                F.RunTimers()
+                return shown()
             end
-            F.Fire("UNIT_STATS", "player")
-            F.RunTimers()
-            local four = shown()
-            GetSpellHitModifier = spellHit
+            local one, four = melee(3.2), melee(8)
+            GetHitModifier = meleeHit
             F.Fire("UNIT_STATS", "player")
             F.RunTimers()
             expect(one:sub(-#(" " .. Color("I", GOLD))) == " " .. Color("I", GOLD)
                 and four:sub(-#(" " .. Color("IV", GOLD))) == " " .. Color("IV", GOLD)
-                and shown() == one, "the line doesn't wear the highest level it reaches, in gold: " .. one .. " / " .. four)
-            -- a sword's skill short of its most (100 of 115): 0.04 % a point on top, as the Skills tab works it out,
-            -- 5.6 % (2.6 short), said as an answer under the levels
+                and not none:find(GOLD, 1, true) and shown() == none,
+                "the line doesn't wear the highest level it reaches, in gold: " .. one .. " / " .. four)
+            -- a sword's skill short of its most (100 of 115): the enemy of the character's level 15 points past it, the
+            -- original game's 0.2 % a point past 10 (8 %), and its hit's first point perhaps for nothing (9 %): both,
+            -- asked (5 and 6 short), the skill said as an answer under the levels
             local sword = F.skills[2]
             local rank, modifier = sword.rank, sword.modifier
             sword.rank, sword.modifier = 100, 0
-            local short = tip("KaLiHUD_Attr_HITCHANCE")
+            local short = tip("KaLiHUD_Attr_MELEE_HIT")
+            local shortFoot = table.concat((ns.StatCard.Lines(true)), "\n")
             sword.rank, sword.modifier = rank, modifier
-            expect(under(short, 1, level(1), capped(MELEE, PO(5.6, 1), missing(PO(2.6, 1))))
-                and short:find(string.format(L.STAT_SKILL_SHORT, "Épées", Number(100), Number(115),
-                    "+" .. PO(0.6, 1)), 1, true),
+            expect(under(short, 1, level(1), capped(MELEE, string.format(EITHER, P(0.08), P(0.09)),
+                    missing(string.format(EITHER, S(5), S(6))), true))
+                and shortFoot:find(mark .. " " .. L.STAT_WHY_HIT_IGNORED, 1, true)
+                and short:find(string.format(L.STAT_SKILL_SHORT, "Épées", Number(100), Number(115)), 1, true),
                 "a weapon's skill short of its most isn't counted in the thresholds, or not said: " .. short)
             -- the defence: none of its critical strikes from 240 at the character's level (97 short), 255 a raid boss's
-            -- (112 short); the game states them: unmarked
+            -- (112 short): the game's rule, asked, the enemies hardly striking critically in Forever
             local defence = tip("KaLiHUD_Attr_DEFENSE")
-            expect(under(defence, 1, level(1), capped(L.STAT_TIER_NO_CRIT, Number(240), missing(Number(97))))
-                and under(defence, 4, level(4), capped(L.STAT_TIER_NO_CRIT, Number(255), missing(Number(112)))),
-                "the card doesn't say the defence each level's critical strikes stop at, or marks it unknown: " .. defence)
+            local defenceFoot = table.concat((ns.StatCard.Lines(true)), "\n")
+            local function ofDefence(n)
+                return string.format(L.STAT_DEFENSE_FIGURE, Number(n))
+            end
+            expect(under(defence, 1, level(1), capped(L.STAT_TIER_NO_CRIT, ofDefence(240), missing(Number(97)), true))
+                and under(defence, 4, level(4), capped(L.STAT_TIER_NO_CRIT, ofDefence(255), missing(Number(112)), true))
+                and defenceFoot:find(mark .. " " .. L.ROLL_ASK_ENEMY_CRIT, 1, true),
+                "the card doesn't say the defence each level's critical strikes stop at, or leaves it unasked: " .. defence)
             -- the tank's figures (Ikar 2026-11-21: "go for the glancing and crushing, tank figure"), level by level: the
             -- enemy's blows avoided or blocked, its 5 % of misses 0.04 % more a point of the defence's 143 past its
             -- skill, with the dodge's 5.1 % and the parry's 5 %: the game's sums alone at the character's level (16.2 %),
             -- 0.2 % less of each a level above (15.6 %, a raid boss's 14.4 %), asked; a raid boss's crushing blows, 15 %
-            -- of them, and what leaves them no room, its 4.5 % of critical strikes the rest: 95.5 % avoided or blocked,
-            -- 81.1 % short, asked; none below
+            -- of them, and what leaves them no room, its 0.3 % of critical strikes seen in Forever the rest: 99.7 %
+            -- avoided or blocked, 85.3 % short, asked; none below
             do
                 local function said(what, figure, asked)
                     return string.format(L.STAT_TIER_ROW, what, figure) .. (asked and (" " .. mark) or "") .. "\n"
@@ -4391,15 +4479,18 @@ do
                 expect(under(tank, 1, level(1), said(L.STAT_TIER_AVOID, PO(16.2, 1)))
                     and under(tank, 2, level(2), said(L.STAT_TIER_AVOID, PO(15.6, 1), true))
                     and under(tank, 4, level(4), said(L.STAT_TIER_AVOID, PO(14.4, 1), true))
-                    and under(tank, 4, level(4), said(L.STAT_TIER_CRUSHING, P(0.15)))
-                    and under(tank, 4, level(4), capped(L.STAT_TIER_NO_CRUSHING,
-                        string.format(L.STAT_NO_CRUSHING_FIGURE, PO(95.5, 1)), missing(PO(81.1, 1)), true))
+                    and under(tank, 4, level(4), said(L.STAT_TIER_CRUSHING, string.format(L.STAT_CRUSHING_FIGURE, P(0.15))))
+                    -- (what leaves them no room, and where the character stands, 14.4 %: no goal's « il manque »)
+                    and under(tank, 4, level(4), stood(L.STAT_TIER_NO_CRUSHING,
+                        string.format(L.STAT_NO_CRUSHING_FIGURE, PO(99.7, 1)), string.format(L.STAT_YOU, PO(14.4, 1)),
+                        true))
+                    and not tank:find(L.STAT_CAP_MISSING:match("^(.-)%%s") .. PO(85.3, 1), 1, true)
                     and not under(tank, 3, level(3), L.STAT_TIER_NO_CRUSHING)
                     and tankFoot:find(mark .. " " .. L.STAT_WHY_AVOID_LEVEL, 1, true),
                     "the card doesn't say the enemy's blows avoided or blocked, or a raid boss's crushing blows, level by "
                     .. "level: " .. tank)
-                -- dodging and parrying near all of them (50 % and 40 %): what the roll leaves the crushing blows, 1.2 %,
-                -- asked, 1.2 % short; past it (52 %), none land, the threshold reached
+                -- dodging and parrying near all of them (50 % and 40 %): what the roll leaves the crushing blows, 5.4 %,
+                -- asked, 5.4 % short; past it (56 %), none land, the threshold reached
                 local dodge, parry = GetDodgeChance, GetParryChance
                 GetDodgeChance, GetParryChance = function()
                     return 50
@@ -4408,95 +4499,137 @@ do
                 end
                 local near = tip("KaLiHUD_Attr_DEFENSE")
                 GetDodgeChance = function()
-                    return 52
+                    return 56
                 end
                 local full = tip("KaLiHUD_Attr_DEFENSE")
                 GetDodgeChance, GetParryChance = dodge, parry
-                local room = string.format(L.STAT_NO_CRUSHING_FIGURE, PO(95.5, 1))
-                expect(under(near, 4, level(4), said(L.STAT_TIER_CRUSHING, PO(1.2, 1), true))
-                    and under(near, 4, level(4), capped(L.STAT_TIER_NO_CRUSHING, room, missing(PO(1.2, 1)), true))
-                    and under(full, 4, level(4), said(L.STAT_TIER_CRUSHING, P(0), true))
-                    and under(full, 4, level(4), capped(L.STAT_TIER_NO_CRUSHING, room, reached, true)),
+                local room = string.format(L.STAT_NO_CRUSHING_FIGURE, PO(99.7, 1))
+                local function ofBlows(figure)
+                    return string.format(L.STAT_CRUSHING_FIGURE, figure)
+                end
+                expect(under(near, 4, level(4), said(L.STAT_TIER_CRUSHING, ofBlows(PO(5.4, 1)), true))
+                    and under(near, 4, level(4), stood(L.STAT_TIER_NO_CRUSHING, room,
+                        string.format(L.STAT_YOU, PO(94.3, 1)), true))
+                    and under(full, 4, level(4), said(L.STAT_TIER_CRUSHING, ofBlows(P(0)), true))
+                    and under(full, 4, level(4), stood(L.STAT_TIER_NO_CRUSHING, room, L.STAT_CAP_REACHED, true, true)),
                     "the crushing blows aren't what the roll leaves them, or no room isn't reached past it: " .. near
                     .. " / " .. full)
             end
             -- the white hits' ceiling (Ikar: "go for the glancing"), level by level, the line showing the melee's: 100 %
-            -- less the misses the hit's 3 % leaves (5 %, a raid boss's 8 % or 9 %), the dodges (5 %, 6.5 %) and the
-            -- glancing blows the game gives (40 %, 35 % less damage), plus what an enemy above takes of the critical
-            -- strikes, the sheet's holding the sword's 125 against the most's 115 already: 53 % at the character's level
-            -- (10 % of crit, 43 % short), unmarked; a raid boss's 48.1 % or 49.9 %, the Skills tab taking 0.6 % of the
-            -- sheet's, the original server 1.4 % (the skill's 0.4 % back, 0.2 % a point of its 5 past it), asked; two
-            -- weapons 19 % more missed, 29.1 % or 30.9 %; none where the line shows the spells'
+            -- less the misses the hit's 3 % leaves and the dodges, each by the enemy's defence against the sword's 125
+            -- past its most's 115 (4 % and 4 % at the character's level, a raid boss's 5.5 % and 5.5 %), and the
+            -- glancing blows the game gives (40 %, 35 % less damage), plus what an enemy whose defence passes the skill
+            -- takes of the critical strikes, the sheet's holding the sword's skill already: 55 % at the character's
+            -- level (10 % of crit, 45 % short); a raid boss's 53.4 %, the original game's 1.4 % taken (the skill's
+            -- 0.4 % back, 0.2 % a point of its 5 past it), neither asked; two weapons 19 % more missed, 34.4 %; with a
+            -- skill short of its most (100), the enemy of the character's level 15 points past it, the hit's first
+            -- point perhaps for nothing: 49.9 % or 50.9 %, asked; none on the spells' own crit's card
             do
                 local critChance, dual, spellCrit = GetCritChance, IsDualWielding, GetSpellCritChance
                 GetCritChance = function()
                     return 10
                 end
-                local white = tip("KaLiHUD_Attr_CRITCHANCE")
+                local white = tip("KaLiHUD_Attr_MELEE_CRIT")
                 local whiteFoot = table.concat((ns.StatCard.Lines(true)), "\n")
                 IsDualWielding = function()
                     return true
                 end
-                local both = tip("KaLiHUD_Attr_CRITCHANCE")
-                IsDualWielding, GetSpellCritChance = dual, function()
+                local both = tip("KaLiHUD_Attr_MELEE_CRIT")
+                IsDualWielding = dual
+                local sword = F.skills[2]
+                local rank, modifier = sword.rank, sword.modifier
+                sword.rank, sword.modifier = 100, 0
+                local behind = tip("KaLiHUD_Attr_MELEE_CRIT")
+                local behindFoot = table.concat((ns.StatCard.Lines(true)), "\n")
+                sword.rank, sword.modifier = rank, modifier
+                GetSpellCritChance = function()
                     return 20
                 end
-                local caster = tip("KaLiHUD_Attr_CRITCHANCE")
+                -- (a class that casts, for the spells' own line)
+                F.casts, ns.Stats.Casts = ns.Stats.Casts, function()
+                    return true
+                end
+                F.Fire("PLAYER_EQUIPMENT_CHANGED")
+                F.RunTimers()
+                local caster = tip("KaLiHUD_Attr_SPELL_CRIT")
+                ns.Stats.Casts, F.casts = F.casts, nil
+                F.Fire("PLAYER_EQUIPMENT_CHANGED")
+                F.RunTimers()
                 GetCritChance, GetSpellCritChance = critChance, spellCrit
+                -- (the glancing blows' two figures named, « 40 % des coups, -35 % de dégâts »; the ceiling no goal:
+                -- how far the crit is of use, then the character's own, 10 %, no « il manque » (Ikar 2026-12-01, of
+                -- figures with no name))
                 local glancing = string.format(L.STAT_TIER_ROW, L.STAT_TIER_GLANCING,
-                    string.format(L.STAT_GLANCING_FIGURE, P(0.4), P(0.35))) .. "\n"
+                    string.format(L.STAT_GLANCING_ROW, P(0.4), "-" .. P(0.35))) .. "\n"
+                local yours = string.format(L.STAT_YOURS, P(0.10))
                 expect(under(white, 1, level(1), glancing) and under(white, 4, level(4), glancing)
-                    and under(white, 1, level(1), capped(L.STAT_TIER_WHITE_CAP, P(0.53), missing(PO(43, 1))))
-                    and under(white, 4, level(4), capped(L.STAT_TIER_WHITE_CAP,
-                        string.format(EITHER, PO(48.1, 1), PO(49.9, 1)),
-                        missing(string.format(EITHER, PO(38.1, 1), PO(39.9, 1))), true))
-                    and whiteFoot:find(mark .. " " .. L.STAT_WHY_WHITE_CAP, 1, true)
-                    and details("KaLiHUD_Attr_CRITCHANCE"):find(" " .. L.STAT_HOW_CRIT .. " " .. L.STAT_TIERS_NONE, 1,
+                    and white:find(L.STAT_ABOUT .. "\n" .. L.STAT_LEAD_CRIT .. "\n", 1, true)
+                    and under(white, 1, level(1), stood(L.STAT_TIER_WHITE_CAP, P(0.55), yours) .. "\n")
+                    and under(white, 4, level(4), stood(L.STAT_TIER_WHITE_CAP, PO(53.4, 1), yours) .. "\n")
+                    and not white:find(L.STAT_CAP_MISSING:match("^(.-)%%s"), 1, true)
+                    and not whiteFoot:find(L.STAT_WHY_WHITE_CAP, 1, true)
+                    and under(behind, 1, level(1), stood(L.STAT_TIER_WHITE_CAP,
+                        string.format(EITHER, PO(49.9, 1), PO(50.9, 1)), yours, true))
+                    and behindFoot:find(mark .. " " .. L.STAT_WHY_WHITE_CAP, 1, true)
+                    and details("KaLiHUD_Attr_MELEE_CRIT"):find(" " .. L.STAT_HOW_CRIT .. " " .. L.STAT_TIERS_NONE, 1,
                         true),
                     "the card doesn't say the glancing blows and the white hits' ceiling level by level, or that the "
                     .. "line wears no numeral for them: " .. white)
-                expect(under(both, 4, level(4), capped(L.STAT_TIER_WHITE_CAP .. ", " .. L.STAT_CAP_DUAL,
-                        string.format(EITHER, PO(29.1, 1), PO(30.9, 1)),
-                        missing(string.format(EITHER, PO(19.1, 1), PO(20.9, 1))), true)),
+                expect(under(both, 4, level(4), stood(L.STAT_TIER_WHITE_CAP .. ", " .. L.STAT_CAP_DUAL,
+                        PO(34.4, 1), yours)),
                     "the white hits' ceiling doesn't count two weapons' misses: " .. both)
                 expect(not caster:find(L.STAT_TIER_WHITE_CAP, 1, true) and not caster:find(L.STAT_TIER_GLANCING, 1, true),
                     "the white hits' ceiling is said where the line shows the spells' critical strike: " .. caster)
             end
-            -- the expertise: never dodged with 5 % at the character's level; a raid boss's parry 14 % or 16.5 % by the
-            -- game's own texts, both, marked
+            -- the expertise: never dodged with 4 % at the character's level (the sword's 125 past its most's 115, 0.1 %
+            -- a point); a raid boss's parry 14 % or 16.5 % by the game's own texts, both, marked; one level above the
+            -- bars' 5.5 %, the original game's, marked (one sum: Ikar 2026-11-30, "single piece of code per logic"), the
+            -- skill past its most nothing off the parries
             local expertise = tip("KaLiHUD_Attr_EXPERTISE")
-            expect(under(expertise, 1, level(1), capped(L.STAT_TIER_NO_DODGE, P(0.05), missing(PO(5, 1))))
-                and under(expertise, 4, level(4), capped(L.STAT_TIER_NO_PARRY, string.format(EITHER, P(0.14), PO(16.5, 1)),
-                    missing(string.format(EITHER, PO(14, 1), PO(16.5, 1))), true)),
+            expect(under(expertise, 1, level(1), capped(L.STAT_TIER_NO_DODGE, P(0.04), missing(S(4))))
+                and under(expertise, 2, level(2), capped(L.STAT_TIER_NO_PARRY, PO(5.5, 1), missing(S(5.5)), true))
+                and under(expertise, 4, level(4), capped(L.STAT_TIER_NO_PARRY,
+                    string.format(EITHER, P(0.14), PO(16.5, 1)),
+                    missing(string.format(EITHER, S(14), S(16.5))), true)),
                 "the card doesn't say the expertise each level never dodges and parries at: " .. expertise)
-            -- a target two levels above (25): its level said so; the armour's most against it by the game's own sum
-            -- (6 235 more), a resistance's five points a level (100 more)
+            -- a target two levels above (25): its own rows under the raid boss's, whatever its level (Ikar 2026-12-01:
+            -- "where I focus a target, click on it basically, I expect a row, bellow raid boss, specific to that
+            -- target"; its level had worn « · votre cible » and had none of its own): the hit's, the armour's most
+            -- against it by the game's own sum (6 235 more), a resistance's five points a level (100 more); its
+            -- level's rows as they are with no target
             F.target = 25
-            local them = level(3) .. " · " .. L.STAT_TIER_TARGET
-            local onTarget = tip("KaLiHUD_Attr_HITCHANCE")
+            local them = string.format(L.STAT_CAP_TARGET, 25) .. "\n"
+            local function own(text, row)
+                local boss, at = text:find(Color(ROMAN[4], GOLD) .. " ", 1, true), text:find(them .. row, 1, true)
+                return boss ~= nil and at ~= nil and at > boss and not text:find(them, at + 1, true)
+            end
+            local onTarget = tip("KaLiHUD_Attr_MELEE_HIT")
             local armourAt = tip("KaLiHUD_Attr_ARMOR")
             local fire = tip("KaLiHUD_Attr_FIRE")
-            -- a target further above than the game's tables go (30): no level its own; the armour's and a resistance's
-            -- most against it after the levels, at its level
+            -- a target further above than the game's tables go (30): none of the four levels its own; its own rows
+            -- after them, at its level: the armour's and a resistance's most, and since 2026-12-01 the hit's (Ikar: "I
+            -- don't a selected level, when selecting a target"), 10 % or 13 % (0.2 % a point of its defence's 25 past
+            -- the sword's 125, 3 % of the hit for nothing there), asked
             F.target = 30
-            local far = tip("KaLiHUD_Attr_HITCHANCE")
+            local far = tip("KaLiHUD_Attr_MELEE_HIT")
             local farArmour = tip("KaLiHUD_Attr_ARMOR")
             local farFire = tip("KaLiHUD_Attr_FIRE")
             F.target = nil
-            expect(under(onTarget, 3, them, capped(MELEE, string.format(EITHER, PO(5.4, 1), P(0.06)),
-                    missing(string.format(EITHER, PO(2.4, 1), PO(3, 1))), true))
-                and select(2, onTarget:gsub(L.STAT_TIER_TARGET, "")) == 1,
-                "the target two levels above isn't said among the levels: " .. onTarget)
-            expect(under(armourAt, 3, them, capped(L.STAT_TIER_ARMOR, P(0.75), missing(Number(6235))))
-                and under(fire, 3, them, capped(L.STAT_TIER_RESIST, P(0.75), missing(Number(100)), true))
-                and not armourAt:find(string.format(L.STAT_CAP_TARGET, 25), 1, true),
+            expect(under(onTarget, 3, level(3), capped(MELEE, P(0.05), missing(S(2))))
+                and own(onTarget, capped(MELEE, P(0.05), missing(S(2)))),
+                "the target two levels above has no rows of its own under the raid boss's: " .. onTarget)
+            expect(own(armourAt, capped(L.STAT_TIER_ARMOR, P(0.75), armourShort(6235)))
+                and own(fire, capped(L.STAT_TIER_RESIST, P(0.75),
+                    missing(string.format(L.STAT_RESIST_POINTS, Number(100))), true))
+                and under(armourAt, 3, level(3), capped(L.STAT_TIER_ARMOR, P(0.75), armourShort(6235))),
                 "the armour's or a resistance's most isn't said against the target: " .. armourAt .. " / " .. fire)
             local farAt = string.format(L.STAT_CAP_TARGET, 30) .. "\n"
-            expect(not far:find(L.STAT_TIER_TARGET, 1, true) and not far:find(farAt, 1, true)
+            expect(far:find(farAt .. string.format(L.STAT_TIER_ROW, MELEE, string.format(EITHER, P(0.10), P(0.13)))
+                    .. " " .. ns.Stats.UNKNOWN, 1, true)
                 and farArmour:find(farAt .. string.format(L.STAT_TIER_ROW, L.STAT_TIER_ARMOR, P(0.75)) .. " — ", 1, true)
                 and farFire:find(farAt .. string.format(L.STAT_TIER_ROW, L.STAT_TIER_RESIST, P(0.75)), 1, true),
-                "a target further above than the game's tables go isn't left to the armour's and the resistances' own "
-                .. "row: " .. far .. " / " .. farArmour)
+                "a target further above than the game's tables go has no rows of its own, at its level: " .. far
+                .. " / " .. farArmour)
         end
         local mark = ns.Stats.UNKNOWN
         -- the game's notes under what there is to know whatever the language (the review of 2026-11-19): in English
@@ -4626,8 +4759,9 @@ do
             F.target = 25
             F.Fire("PLAYER_TARGET_CHANGED")
             F.RunTimers()
-            expect(raised:find(Number(2000), 1, true) and not raised:find(L.STAT_TIER_TARGET, 1, true)
-                and kept():find(L.STAT_TIER_TARGET, 1, true),
+            local theirs = string.format(L.STAT_CAP_TARGET, 25)
+            expect(raised:find(Number(2000), 1, true) and not raised:find(theirs, 1, true)
+                and kept():find(theirs, 1, true),
                 "the card kept open isn't drawn again as the value changes, then as the target does: " .. raised
                 .. " / " .. kept())
             -- the whole interface hidden and back (Alt+Z: the game tells the card it hides, though it wasn't shut):
@@ -4686,7 +4820,8 @@ do
         end
         -- Ikar 2026-11-19: "even better, update with a different color on an item, talent, consumable hover", then, of
         -- the colour, "go for the light blue". While a card is kept open, what the game's tooltip shows is tried on its
-        -- value: the card says what would change, in the blue (darker since, Ikar 2026-11-25: Stats.lua's WOULD_HEX)
+        -- value: the card says what would change, in the blue (darker since, Ikar 2026-11-25:
+        -- UI/Hub/Infos/Stats/Would.lua's WOULD_HEX)
         do
             local BLUE, WAS = ns.Stats.WOULD_HEX, "ff808080"
             -- (the game's arrow, the font having no "→")
@@ -9450,6 +9585,551 @@ do
     expect(not KaLiHUDProbeDB.measureErrors, "the probe's measures err: " .. dumped(KaLiHUDProbeDB.measureErrors))
 end
 
+do
+    -- The attack tables (UI/Hub/Infos/Stats/Rolls.lua; Ikar 2026-11-29 and 30), worked out by hand: a shaman of 29 at
+    -- his weapon skill's most (145), 6 % of hit, 10.65 % of crit, the game's glancing blows 10 % and 2 % a point of
+    -- defence past the skill (the probe's of 2026-11-28)
+    local Rolls = ns.Rolls
+    local function same(a, b)
+        return type(a) == "number" and math.abs(a - b) < 0.005
+    end
+    local function asks(t, ...)
+        local all = true
+        for _, key in ipairs({ ... }) do
+            local found = false
+            for _, k in ipairs(t.asks) do
+                found = found or k == key
+            end
+            all = all and found
+        end
+        return all
+    end
+    local me = { level = 29, skill = 145, hit = 6, expertise = 0, crit = 10.65, dual = false,
+        glancing = function(skill, defense) return 10 + 2 * math.max(0, defense - skill) end }
+    local foes = Rolls.Foes(29)
+    local I, II, IV = Rolls.Weapon("white", me, foes[1]), Rolls.Weapon("white", me, foes[2]),
+        Rolls.Weapon("white", me, foes[4])
+    expect(#foes == 4 and same(I.miss, 0) and same(I.dodge, 5) and same(I.parry, 5) and same(I.glance, 10)
+        and same(I.crit, 10.65) and same(I.hit, 69.35) and same(I.landed, 90) and #I.asks == 0
+        and same(II.dodge, 5.5) and same(II.parry, 5.5) and same(II.glance, 20) and same(II.crit, 9.65)
+        and same(II.hit, 59.35) and asks(II, "PARRY_NEAR") and not asks(II, "CRIT_ABOVE")
+        and same(IV.miss, 3) and same(IV.dodge, 6.5) and same(IV.parry, 16.5) and same(IV.glance, 40)
+        and same(IV.crit, 7.65) and same(IV.hit, 26.35) and asks(IV, "HIT_IGNORED", "BOSS_PARRY", "CRIT_ABOVE")
+        -- (the rule each comes from, which its question's panel reads: the game's texts at the character's level
+        -- and a raid boss's miss, the original game's sums between, the crit an enemy's defence takes to 10 points
+        -- and past them; the miss before the hit, 5 % at the character's level, which the hit's 6 % covers)
+        and I.from.miss == "TEXTS" and II.from.miss == "WEAPON" and II.from.crit == "CRIT_GAP"
+        and IV.from.miss == "TEXTS" and IV.from.parry == "BOSS_PARRY" and IV.from.crit == "CRIT_ABOVE"
+        and same(I.missBase, 5) and same(IV.missBase, 8),
+        "the attack tables: a white hit's roll isn't the game's by level: " .. table.concat({ I.hit, II.hit, IV.hit }, " "))
+    -- two weapons' misses on white hits alone; a crit past the roll's room lost, plain hits none
+    me.dual = true
+    local dual, dualBoss, special = Rolls.Weapon("white", me, foes[1]), Rolls.Weapon("white", me, foes[4]),
+        Rolls.Weapon("special", me, foes[1])
+    me.dual, me.crit = false, 85
+    local capped = Rolls.Weapon("white", me, foes[4])
+    me.crit = 10.65
+    expect(same(dual.miss, 18) and same(dual.landed, 72) and same(dualBoss.miss, 22) and same(special.miss, 0)
+        and same(special.glance, 0) and same(special.crit, 9.585) and same(special.hit, 80.415)
+        and same(capped.crit, 34) and same(capped.hit, 0) and same(capped.critLost, 48),
+        "the attack tables: two weapons, a technique's two rolls or the white hits' ceiling aren't the game's: "
+        .. table.concat({ dual.miss, dualBoss.miss, special.crit, capped.crit, capped.critLost }, " "))
+    -- shots: missed, then their crit, never dodged, parried nor glancing
+    me.hit = 0
+    local shot = Rolls.Weapon("ranged", me, foes[1])
+    me.hit = 6
+    expect(same(shot.miss, 5) and same(shot.dodge, 0) and same(shot.parry, 0) and same(shot.glance, 0)
+        and same(shot.crit, 95 * 10.65 / 100) and same(shot.landed, 95),
+        "the attack tables: a shot's rolls aren't missed then its crit: " .. shot.miss .. " " .. shot.crit)
+    -- (never parried: a shot's rows ask none of the parry's questions, one level above nor a raid boss's, where a
+    -- white hit asks both; they had worn an asterisk for a figure no shot meets, the review of 2026-12-01)
+    local shotII, wandIV = Rolls.Weapon("ranged", me, foes[2]), Rolls.Weapon("wand", me, foes[4])
+    expect(not asks(shotII, "PARRY_NEAR") and #shotII.asks == 0 and not asks(wandIV, "BOSS_PARRY")
+        and asks(wandIV, "HIT_IGNORED", "CRIT_ABOVE") and asks(II, "PARRY_NEAR") and asks(IV, "BOSS_PARRY"),
+        "the attack tables: a shot's rows ask the enemy's parry: " .. table.concat(shotII.asks, ", ") .. " / "
+        .. table.concat(wandIV.asks, ", "))
+    -- spells: 4, 5, 6 and 17 % less the spell hit, none left once it matches them (the game's « To never miss », no
+    -- floor of the original game's 1 %); the level's resistance on average, its rule's two figures (5 or 8 points a
+    -- level: the higher the roll's, the lower beside it, asked; 5 alone, unasked, till the review of 2026-12-01); holy
+    -- none
+    local spell = { level = 29, hit = 3, crit = 6.2 }
+    local sI, sII, sIV = Rolls.Spell(spell, foes[1]), Rolls.Spell(spell, foes[2]), Rolls.Spell(spell, foes[4])
+    do
+        -- each roll's rating, a plain hit's damage the 100 (Ikar 2026-11-30: "One number, 100 percent mean that on
+        -- average, you will do 100% of your blow"): white hits at the character's level, 69.35 % plain, 10.65 % crits
+        -- at 200 %, 10 % glancing at 95 % (the game's cut 5 %): 100.15 %; a spell, 99 % landing, 6.2 % of them crits at
+        -- 150 %: 102.07 %; the blows taken, 83 % plain, 5.3 % blocked whole, 0.3 % crits at 200 % (the enemies' as
+        -- seen in Forever), the armour's 30 % off: 62.23 %
+        local cut = { level = 29, skill = 145, hit = 6, expertise = 0, crit = 10.65, glancing = me.glancing,
+            glancingPenalty = function() return 5 end }
+        local white = Rolls.Weapon("white", cut, foes[1])
+        local armoured = Rolls.Taken({ level = 29, defense = 145, dodge = 6.4, parry = 0, block = 5.3, shield = true,
+            armorCut = function() return 30 end }, foes[1])
+        expect(same(white.damage, 100.15) and same(sI.damage, 99 * 1.031) and same(armoured.damage, 88.9 * 0.7),
+            "the attack tables: a roll's rating isn't each outcome by what it deals: " .. table.concat({ white.damage,
+                sI.damage, armoured.damage }, " "))
+    end
+    spell.hit = 6
+    local floored = Rolls.Spell(spell, foes[1])
+    spell.holy = true
+    local holy = Rolls.Spell(spell, foes[2])
+    local far = Rolls.Spell(spell, Rolls.Foes(29, { level = 34 })[5])
+    expect(same(sI.miss, 1) and #sI.asks == 0 and same(sII.miss, 2) and same(sIV.miss, 14)
+        and same(sII.resisted, 75 * 8 / 145) and same(sII.resistedLow, 75 * 5 / 145) and asks(sII, "LEVEL_RESIST")
+        and same(sI.crit, 99 * 6.2 / 100) and same(floored.miss, 0)
+        and #floored.asks == 0 and same(holy.resisted, 0) and same(far.miss, 39 - 6) and asks(far, "FAR"),
+        "the attack tables: a spell's rolls by level aren't the game's: " .. table.concat({ sI.miss, sII.miss, sIV.miss,
+            sII.resisted, floored.miss, far.miss }, " "))
+    -- the enemy's blows: missed, the dodge, parry and block lower above, its crit as seen in Forever (0.3 % whatever
+    -- the level, measured: the game's 5 % its rule alone), a raid boss's crushing blows (the game's own sum, Camelot's
+    -- GetEnemyCrushingBlowChance: no question, the second review of 2026-11-30); no block
+    -- without a shield; a player crushes none, and its crits, its own, are none counted
+    local mine = { level = 29, defense = 145, dodge = 6.4, parry = 0, block = 5.3, shield = true }
+    local tI, tIV = Rolls.Taken(mine, foes[1]), Rolls.Taken(mine, foes[4])
+    mine.shield = false
+    local bare = Rolls.Taken(mine, foes[1])
+    local player = Rolls.Taken(mine, Rolls.Foes(29, { level = 32, player = true })[5])
+    expect(same(tI.miss, 5) and same(tI.dodge, 6.4) and same(tI.block, 5.3) and same(tI.crit, 0.3) and same(tI.crush, 0)
+        and same(tI.hit, 83) and same(tI.landed, 88.6) and asks(tI, "ENEMY_CRIT")
+        and same(tIV.miss, 4.4) and same(tIV.dodge, 5.8) and same(tIV.block, 4.7) and same(tIV.crit, 0.3)
+        and same(tIV.crush, 15) and same(tIV.hit, 69.8) and asks(tIV, "AVOID_LEVEL") and not asks(tIV, "CRUSHING")
+        and tIV.from.crush == "CRUSH" and tI.from.crit == "ENEMY_CRIT" and tI.missBase == nil
+        and same(bare.block, 0) and same(player.crush, 0) and asks(player, "PLAYER") and same(player.crit, 0)
+        and player.from.crit == nil,
+        "the attack tables: the enemy's blows aren't its roll: " .. table.concat({ tI.hit, tIV.crush, tIV.hit }, " "))
+    -- the enemies' spells, whatever their school, land by the levels alone: each resistance's card says what it takes
+    -- off on average against a caster of each level (Rolls.Resisted): 29 at level 29, 15 % against one of its level,
+    -- 14.5 % one above, 21.7 % two below (10 points more); 350 against a caster of 63 held at 75 %, the original game's
+    -- most, its question (the sheet counting on past it); none below it
+    do
+        local function resisted(resistance, caster)
+            return Rolls.Resisted(29, resistance, { level = caster })
+        end
+        local walled, past = Rolls.Resisted(60, 350, { level = 63 })
+        local _, short, even = resisted(29, 29)
+        -- (two below: the levels' part 10 points or 16, the lower the figure, the higher beside it; none at its level)
+        local _, _, more = resisted(29, 27)
+        expect(same(resisted(29, 29), 15) and same(resisted(29, 30), 14.5) and same(resisted(29, 27), 75 * 39 / 135)
+            and same(more, 75 * 45 / 135) and even == nil
+            and same(walled, 75) and past and not short,
+            "the attack tables: a resistance's average against a caster of a level isn't the game's, or past 75 % "
+            .. "unasked: " .. table.concat({ resisted(29, 29), resisted(29, 30), walled }, " "))
+        -- a row's notes as it is and as it would be: a crit item's crit lost to the table, « 3 % → 4,5 % », the bars
+        -- not moving; a holy wand tried, nothing dampened where 2,6 % were: its line says both, « -2,6 % → 0 % »,
+        -- and the note of what dampening leaves unsaid stays while either is
+        local notes = ns.Stats.RollNotes("white", { critLost = 4.5 }, { critLost = 3 }, {})
+        local still = ns.Stats.RollNotes("white", { critLost = 3 }, { critLost = 3 }, {})
+        local gone = ns.Stats.RollCuts("wand", { resisted = 0 }, { resisted = 2.6 }, {})
+        local goneNote = ns.Stats.RollNotes("wand", { resisted = 0 }, { resisted = 2.6 }, {})
+        local armour = ns.Stats.RollCuts("taken", { armorCut = 35.3 }, { armorCut = 35.3 }, {})
+        expect(#notes == 1 and notes[1]:find(ns.Stats.WOULD_HEX, 1, true) and #still == 1
+            and not still[1]:find(ns.Stats.WOULD_HEX, 1, true) and #gone == 1 and gone[1].cut
+            and gone[1].right:find(ns.Stats.WOULD_HEX, 1, true)
+            and gone[1].right:find("-" .. ns.Format.PercentOf(2.6, 1), 1, true)
+            and not gone[1].right:find("-" .. ns.Format.Percent(0), 1, true)
+            and gone[1].left:find(L.ROLL_DAMPENED, 1, true) == 1 and goneNote[1] == L.ROLL_DAMPENED_NOTE_WAND
+            and #armour == 1 and armour[1].right == "-" .. ns.Format.PercentOf(35.3, 1)
+            and armour[1].left:find(L.ROLL_ARMOR, 1, true) == 1 and armour[1].left:find(L.ROLL_ARMOR_ON, 1, true)
+            and #ns.Stats.RollCuts("white", {}, {}, {}) == 0,
+            "the attack tables: a row's notes or the shares taken off what lands don't say what they would be: "
+            .. table.concat(notes, " / ") .. " / " .. tostring(gone[1] and gone[1].right) .. " / "
+            .. tostring(armour[1] and armour[1].right))
+    end
+    -- the target's row: a skull's ten above, a world boss a raid boss's three, a player's own: no glancing, no dodge
+    local skull, world = Rolls.Foes(29, {})[5], Rolls.Foes(29, { boss = true })[5]
+    local pvp = Rolls.Weapon("white", me, Rolls.Foes(29, { level = 31, player = true })[5])
+    expect(skull.above == 10 and skull.level == 39 and skull.target and #skull.asks == 1 and world.above == 3
+        and world.boss and same(pvp.glance, 0) and same(pvp.dodge, 0) and same(pvp.miss, 0) and asks(pvp, "PLAYER"),
+        "the attack tables: the target's row isn't its level, a skull's ten above, a player's own")
+    do
+        -- a weapon skill past the level's most, a race's or an item's, 5 points: 0.5 % less missed and dodged, the
+        -- original game's 0.1 % a point (Ikar 2026-11-30, of its being counted for nothing: "Yes, fix."), nothing off
+        -- the parry, the skill counted to its most there
+        local over = Rolls.Weapon("white", { level = 29, skill = 150, hit = 0, expertise = 0, crit = 10.65,
+            glancing = me.glancing }, foes[1])
+        expect(same(over.miss, 4.5) and same(over.dodge, 4.5) and same(over.parry, 5),
+            "the attack tables: a weapon skill past its most counts for nothing: " .. table.concat({ over.miss,
+                over.dodge, over.parry }, " "))
+    end
+    -- the review of 2026-11-30. Two weapons against a skull's, 50 points of defence past the skill: missed 15 % and
+    -- two weapons' 19 (34, the hit's 6 % counting for nothing there), dodged 10, parried 35, then the glancing blows in
+    -- what is left (21 of the game's 100), the roll whole at 100; a player three above no raid boss's question; the blows of an enemy two below dodged and blocked
+    -- 0.4 % more, never parried by one who can't; a wand's shots resisted by the level as a spell, a holy one's none
+    me.dual = true
+    local full = Rolls.Weapon("white", me, Rolls.Foes(29, {})[5])
+    me.dual = false
+    local whole = full.miss + full.dodge + full.parry + full.glance + full.block + full.hit + full.crit
+    local pvp3 = Rolls.Weapon("white", me, Rolls.Foes(29, { level = 32, player = true })[5])
+    mine.shield = true
+    local below = Rolls.Taken(mine, Rolls.Foes(29, { level = 27 })[5])
+    local wand = Rolls.Weapon("wand", me, foes[2])
+    me.holy = true
+    local holyWand = Rolls.Weapon("wand", me, foes[2])
+    me.holy = nil
+    expect(same(full.miss, 34) and same(full.dodge, 10) and same(full.parry, 35) and same(full.glance, 21)
+        and same(whole, 100) and asks(full, "FAR", "HIT_IGNORED", "SKULL") and not asks(full, "BOSS_PARRY") and #pvp3.asks == 1 and asks(pvp3, "PLAYER")
+        and same(below.dodge, 6.8) and same(below.parry, 0) and same(below.block, 5.7) and asks(below, "AVOID_LEVEL")
+        and same(wand.resisted, 75 * 8 / 145) and same(wand.resistedLow, 75 * 5 / 145)
+        and asks(wand, "LEVEL_RESIST") and same(holyWand.resisted, 0) and not asks(holyWand, "LEVEL_RESIST")
+        and same(Rolls.Weapon("ranged", me, foes[2]).resisted, 0),
+        "the attack tables: a roll runs past 100, a player asks a raid boss's questions, a lower enemy's blows are "
+        .. "avoided as an equal's, or a wand's shots aren't resisted by the level: "
+        .. table.concat({ full.miss, full.glance, whole, #pvp3.asks, below.dodge, below.parry, wand.resisted }, " "))
+
+    -- The cards: the bars of each kind under its section, a row a level and the target's, each outcome's word in the
+    -- legend; the asterisks' questions in their panel, none at the foot (Ikar 2026-11-30: "Remove the line on the
+    -- bottom")
+    local Card = ns.StatCard
+    local function open(key)
+        ns.StatCard.Unpin()
+        F.RunTimers()
+        ns.Hub.Object("KaLiHUD_Attr_" .. key).OnClick(ns.HubButtons.Get("KaLiHUD_Attr_" .. key) or UIParent, "LeftButton")
+        F.RunTimers()
+        return table.concat((Card.PinnedLines(nil, key)), "\n"), Card.PinnedFrame(key)
+    end
+    F.target = 25
+    local blows, f = open("MELEE_ROLL")
+    -- (an asterisk of the bars', whose panel says more than its title: a sentence of an older question its title alone)
+    local link
+    for i = 1, f and f.used or 0 do
+        for found in (f.texts[i]:GetText() or ""):gmatch("|H(kalihud:ask:%d+)|h") do
+            local q = f.questions[tonumber(found:match("(%d+)$"))]
+            link = link or (q and q.more and found) or nil
+        end
+    end
+    local footAsk = false
+    for i = f and f.body + 1 or 1, f and f.used or 0 do
+        footAsk = footAsk or (f.texts[i]:GetText() or ""):find(ns.Stats.UNKNOWN, 1, true) == 1
+    end
+    local line = ns.Hub.Object("KaLiHUD_Attr_MELEE_ROLL")
+    expect(blows:find(L.STAT_ABOUT, 1, true) and blows:find(string.format(L.ROLL_LEVEL, 23), 1, true)
+        and blows:find(L.ROLL_BOSS, 1, true) and blows:find(string.format(L.ROLL_TARGET, "25"), 1, true)
+        and blows:find(L.ROLL_MISS, 1, true) and blows:find(L.ROLL_GLANCE, 1, true) and blows:find(L.ROLL_CRIT, 1, true)
+        and blows:find(L.ROLL_GIVES_DAMAGE, 1, true) and blows:find(L.ROLL_GIVES_DAMAGE_TARGET, 1, true)
+        and blows:find(L.ROLL_DAMAGE_NOTE, 1, true)
+        and blows:find(L.ROLL_SOURCE_HIT, 1, true) and f.usedBlocks > 0 and link and not footAsk
+        and tostring(line.text):find("%d[^%d]*%%$") ~= nil,
+        "the attack tables: the blows' card doesn't draw its bars, the target's row, its sources and effects, or says "
+        .. "its questions at the foot: " .. blows .. " / " .. tostring(line.text))
+    -- a bar's hover (Ikar 2026-12-01: "they don't explain how the formula is done", "wil la player understand why the
+    -- hell do we have a 0.97 here, and 50% there"; of the stretches of the roll and each figure's source after it:
+    -- "yes", gone): one level above, what the hundred are, then a line an outcome in the bar's order, the plain hits
+    -- before the crits (Ikar 2026-11-30: "touche on hover of the bar is out of order"), each its word, what it does in
+    -- grey (a dodge nothing, a glancing blow 65 % of the damage, a plain hit the whole, a crit twice) and its share
+    -- alone; an asterisk after the parry's, which the row's question leaves open, none at the character's level
+    local tipII = f.barTips[2] and f.barTips[2].tip
+    local left, right, at = {}, {}, {}
+    for i, l in ipairs(tipII and tipII.lines or {}) do
+        left[l.key or "cut"], right[l.key or "cut"], at[l.key or "cut"] = l.left, l.right, i
+    end
+    local function does(what)
+        return ns.Infos.Color(" · " .. what, "ff9a9a9a")
+    end
+    local ownMarked = false
+    for _, l in ipairs(f.barTips[1] and f.barTips[1].tip.lines or {}) do
+        ownMarked = ownMarked or l.right:find(ns.Stats.UNKNOWN, 1, true) ~= nil
+    end
+    expect(tipII and tipII.head == L.ROLL_HEAD_white and left.dodge == L.ROLL_DODGE .. does(L.ROLL_DOES_NONE)
+        and left.glance == L.ROLL_GLANCE .. does(string.format(L.ROLL_DOES_SHARE, ns.Format.Percent(0.65)))
+        and left.hit == L.ROLL_HIT .. does(L.ROLL_DOES_PLAIN)
+        and left.crit == L.ROLL_CRIT .. does(string.format(L.ROLL_DOES_TIMES, "2"))
+        and right.glance == ns.Format.Percent(0.4) and right.parry
+        and right.parry:find(" " .. ns.Stats.UNKNOWN, 1, true) and not right.dodge:find(ns.Stats.UNKNOWN, 1, true)
+        and not right.hit:find("·", 1, true) and not ownMarked and at.crit and at.hit and at.hit < at.crit
+        and not left.cut,
+        "the attack tables: a bar's hover doesn't say what each outcome does, marks a figure no question asks, or isn't "
+        .. "in the bar's order: " .. tostring(tipII and tipII.head) .. " / " .. tostring(left.glance) .. " / "
+        .. tostring(left.crit) .. " / " .. tostring(right.parry) .. " / " .. tostring(right.hit))
+    -- (the result in gold before its sum, whose factors are the lines' own, « × 0,65 » and « × 2 »; what the asterisk
+    -- is, last)
+    local calc = tostring(tipII and tipII.notes[1])
+    expect(tipII and tipII.sum and tipII.sum:find(L.ROLL_AVERAGE:match("^(.-)%%s"), 1, true) == 1
+        and calc:find(L.ROLL_CALC:match("^(.-)%%s"), 1, true) == 1
+        and calc:find(" × " .. ns.Format.Decimal(0.65, 2), 1, true) and calc:find(" × 2", 1, true)
+        and not calc:find("%", 1, true)
+        and tipII.notes[#tipII.notes] == string.format(L.ROLL_MARKED, ns.Stats.UNKNOWN),
+        "the attack tables: a bar's hover doesn't say its result before its sum, or the sum holds what no line says: "
+        .. tostring(tipII and tipII.sum) .. " / " .. calc)
+    do
+        -- (the game's tooltip: its title, what the hundred are in grey, a line an outcome, the result in gold)
+        F.RunScript(f.barTips[2], "OnEnter")
+        local shown = table.concat(F.tooltip.lines, "\n")
+        F.RunScript(f.barTips[2], "OnLeave")
+        expect(shown:find(L.ROLL_HEAD_white, 1, true) and shown:find(tipII.sum, 1, true)
+            and shown:find(calc, 1, true), "the attack tables: a bar's hover doesn't show its head, its result or its "
+            .. "sum: " .. shown)
+    end
+    -- its hit's sources account for the melee's hit, 3 % (the fake's 1 of rating and 2 of modifier), never the spells'
+    -- 4.5 %, the sheet's best of three (their drawing of 2026-11-30: « Autres +4,5 % » under « Toucher +3 % »)
+    local hitOther = L.STAT_OTHER .. "\n" .. ns.Infos.Color("+" .. ns.Format.Percent(0.03), ns.Infos.GOOD)
+    expect(blows:find(hitOther, 1, true) and not blows:find("+" .. ns.Format.PercentOf(4.5, 1), 1, true),
+        "the attack tables: the blows' hit sources account for the sheet's best hit, not the melee's: " .. blows)
+    -- an asterisk's hover shows its question's panel, its leave hides it; a click keeps it, a second shuts it
+    F.RunScript(f, "OnHyperlinkEnter", link, "*")
+    local shown, kept = Card.AskLines()
+    F.RunScript(f, "OnHyperlinkLeave")
+    local left = Card.AskLines()
+    F.RunScript(f, "OnHyperlinkClick", link, "*", "LeftButton")
+    F.RunScript(f, "OnHyperlinkLeave")
+    local clicked, keptNow = Card.AskLines()
+    -- (a bar's tooltip, the panel kept on the card's right: on its left, not over the panel; the panel shut, its right)
+    local function barSide()
+        F.RunScript(f.barTips[1], "OnEnter")
+        local side = GameTooltip.point and GameTooltip.point[1]
+        F.RunScript(f.barTips[1], "OnLeave")
+        return side
+    end
+    local besidePanel = barSide()
+    -- (the card drawn again meanwhile, as the target changes: its questions new tables, the same click shuts the panel)
+    F.Fire("PLAYER_TARGET_CHANGED")
+    F.RunTimers()
+    F.RunScript(f, "OnHyperlinkClick", link, "*", "LeftButton")
+    local shut = Card.AskLines()
+    local alone = barSide()
+    expect(besidePanel == "TOPRIGHT" and alone == "TOPLEFT",
+        "the attack tables: a bar's tooltip covers the question's panel kept beside the card: " .. tostring(besidePanel)
+        .. " / " .. tostring(alone))
+    local n = tonumber(link and link:match("(%d+)$") or "")
+    expect(n and shown[1] == f.questions[n].why and #shown > 1 and not kept and #left == 0 and #clicked > 1 and keptNow
+        and #shut == 0,
+        "the attack tables: an asterisk's panel doesn't show on its hover, stay on its click, or say what more it asks: "
+        .. table.concat(shown, " / "))
+    -- an older question whose title holds a name (the class's own share of the crit: « Guerrière : ce que laisse… »)
+    -- says what more its form says
+    local tail, formed = L.STAT_WHY_LEFT:sub(3), nil
+    for _, q in ipairs(f.questions) do
+        if q.why:sub(-#tail) == tail then
+            formed = q
+        end
+    end
+    expect(formed and formed.more == L.STAT_WHY_LEFT_MORE and L.STAT_WHY_LEFT_MORE ~= "STAT_WHY_LEFT_MORE",
+        "the attack tables: an older question's panel, its title holding a name, doesn't say what more it says: "
+        .. tostring(formed and formed.why))
+    -- the blows taken; the spells, every school at once (a mage's: a warrior casts none), each school's crit under the
+    -- bars, one figure where all are the same (Ikar 2026-11-30: "let's ignore school crit chances, or add them in the
+    -- bar chart as note"); each resistance's card what it takes off the enemies' spells, level by level (the fake's
+    -- fire, 25: 16.3 % at the character's level); the schools' own cards with no bars now. The blows taken's sources
+    -- their block, and their notes that a blocked blow counts whole, with a shield alone (Ikar 2026-11-28: "You can
+    -- hide blocks when there is no shield.") (the fake's shield worn: an earlier block empties its items)
+    F.items[1017] = F.SHIELD
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    local taken = open("TAKEN_ROLL")
+    do
+        -- (their hover: the armour's share off all that lands a line of its own, the sum's last factor)
+        local tip = Card.PinnedFrame("TAKEN_ROLL").barTips[1].tip
+        local cut = tip.lines[#tip.lines]
+        expect(tip.head == L.ROLL_HEAD_taken and cut.cut and cut.left:find(L.ROLL_ARMOR, 1, true) == 1
+            and cut.right:find("^%-%d") and tip.sum:find(L.ROLL_AVERAGE_TAKEN:match("^(.-)%%s"), 1, true) == 1
+            and tip.notes[1]:find(") × 0", 1, true),
+            "the attack tables: the blows taken's hover doesn't say the armour's share: " .. tostring(cut.left) .. " "
+            .. tostring(cut.right) .. " / " .. tostring(tip.notes[1]))
+    end
+    local unitClass = UnitClass
+    UnitClass = function()
+        return "Mage", "MAGE", 8
+    end
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    local spells = open("SPELL_ROLL")
+    -- (its card titled as its line: « Application, sorts »; it had been the word and its section's, « Application ·
+    -- Sorts », while the lines shared the word)
+    expect(spells:match("^[^\n]*") == L.ROLL_NAME_SPELLS,
+        "the spells' card isn't titled by its line's name: " .. spells:match("^[^\n]*"))
+    do
+        -- each attack table's line its own name, the word and its kind (Ikar 2026-12-01: "let's name them Application
+        -- melee, main gauche, distance, baguette et sort", "Application ... in each, we agree ?"): the seven all
+        -- different, a copy on the bar saying which it is, the wand's its own where it had been the ranged weapon's,
+        -- each opening on the one word and a comma
+        local word = L.ROLL_NAME_MELEE:match("^(.-),")
+        local seen, wrong = {}, nil
+        for _, key in ipairs({ "MELEE_ROLL", "OFFHAND_ROLL", "SPECIAL_ROLL", "RANGED_ROLL", "WAND_ROLL", "TAKEN_ROLL",
+            "SPELL_ROLL" }) do
+            local name = ns.StatsShared.STAT_BY_KEY[key].name()
+            if seen[name] or not word or name:sub(1, #word + 2) ~= word .. ", " or #name <= #word + 2 then
+                wrong = wrong or (key .. " « " .. tostring(name) .. " »")
+            end
+            seen[name] = true
+        end
+        expect(not wrong, "the attack tables: a line's name isn't the word and its own kind: " .. tostring(wrong))
+        -- (and no text names a line by the bare word in its quotes, « Application », since each has its kind: two
+        -- panels had kept « l'« Application » de la Défense » and « d'« Application », en Mêlée »)
+        -- (in each language the addon speaks: its own word, its own closing quote, a space of either kind between)
+        local bare
+        for lang, strings in pairs(ns.STRINGS) do
+            local its = type(strings.ROLL_NAME_MELEE) == "string" and strings.ROLL_NAME_MELEE:match("^(.-),")
+            for key, text in pairs(its and strings or {}) do
+                for _, close in ipairs({ "»", "”", "“" }) do
+                    for _, gap in ipairs({ "", " ", ns.NBSP }) do
+                        if type(text) == "string" and text:find(its .. gap .. close, 1, true) then
+                            bare = bare or (lang .. " " .. key)
+                        end
+                    end
+                end
+            end
+        end
+        expect(not bare, "the attack tables: a text names a line by its bare word: " .. tostring(bare))
+    end
+    do
+        -- the spells' crits as the blows' (Ikar 2026-11-30: "why not show crit as for phisical ?"): in their bars, a
+        -- bar's hover and its sum, at what a spell's crit deals (150 %), and in their sources, the spell crit's
+        local tip = Card.PinnedFrame("SPELL_ROLL") and Card.PinnedFrame("SPELL_ROLL").barTips[1]
+        tip = tip and tip.tip
+        local inBars = false
+        for _, l in ipairs(tip and tip.lines or {}) do
+            inBars = inBars or l.key == "crit"
+        end
+        local sum = tostring(tip and tip.notes[1])
+        -- (Ikar 2026-12-01: "why do i see resisted on the tooltip of a +1 but not on the bar ?": two things had one
+        -- word. A spell that fails is « résisté », a slice of the bar: the mage's 4.5 % of spell hit covers an enemy
+        -- of its level's 4 %, said at none; one level above half a percent fail. What the level's resistance takes
+        -- off those that land is « atténué », no slice: a line of its own, 3.3 % or 5.2 % (5 or 8 points a level,
+        -- the sources differing: both, its asterisk after them, "yes" of 2026-12-01), the sum's last factor the
+        -- higher's, 0,948, and what it leaves unsaid under it)
+        local function does(what)
+            return ns.Infos.Color(" · " .. what, "ff9a9a9a")
+        end
+        local above = Card.PinnedFrame("SPELL_ROLL").barTips[2].tip
+        local cut = above.lines[#above.lines]
+        local dampened = false
+        for _, note in ipairs(above.notes) do
+            dampened = dampened or note == L.ROLL_DAMPENED_NOTE
+        end
+        expect(tip.head == L.ROLL_HEAD_spell and tip.lines[1].key == "miss"
+            and tip.lines[1].left == L.ROLL_RESISTED
+                .. does(string.format(L.ROLL_DOES_COVERED, ns.Format.Percent(0.04)))
+            and tip.lines[1].right == ns.Format.Percent(0) and #tip.notes == 1
+            and above.lines[1].left == L.ROLL_RESISTED .. does(L.ROLL_DOES_FAIL)
+            and above.lines[1].right == ns.Format.PercentOf(0.5, 1) and cut.cut and cut.key == nil
+            and cut.left == L.ROLL_DAMPENED .. does(L.ROLL_DAMPENED_BY)
+            and cut.right == string.format(L.STAT_CAP_EITHER, "-" .. ns.Format.PercentOf(3.3, 1),
+                "-" .. ns.Format.PercentOf(5.2, 1)) .. " " .. ns.Stats.UNKNOWN
+            and above.notes[1]:find(" × " .. ns.Format.Decimal(0.948, 3), 1, true) and dampened
+            and above.notes[#above.notes] == string.format(L.ROLL_MARKED, ns.Stats.UNKNOWN)
+            -- (under the spells' bars, what their figure is: nothing dampened among what the hundred leave out)
+            and spells:find(L.ROLL_DAMAGE_NOTE_SPELLS, 1, true) and not spells:find(L.ROLL_DAMAGE_NOTE, 1, true),
+            "the attack tables: the spells' hover doesn't tell a spell that fails from one that lands for less: "
+            .. tostring(tip.lines[1].left) .. " " .. tostring(tip.lines[1].right) .. " / " .. tostring(cut.left) .. " "
+            .. tostring(cut.right) .. " / " .. tostring(above.notes[1]))
+        -- (their hit's group what the spells' own figure is, 4.5 %, « Autres » all of it, nothing named: the kind
+        -- asked of the hit, not its line's, the melee's 3 %)
+        local left = L.STAT_OTHER .. "\n" .. ns.Infos.Color("+" .. ns.Format.PercentOf(4.5, 1), ns.Infos.GOOD)
+        expect(inBars and sum:find(" × " .. ns.Format.Decimal(1.5, 1), 1, true)
+            and spells:find(L.ROLL_SPELL_CRIT .. "\n" .. ns.Format.PercentOf(1.5, 1), 1, true)
+            and spells:find(left, 1, true),
+            "the attack tables: the spells' bars hold no crit, their sum doesn't count it at 150 %, or their sources "
+            .. "don't say the spell crit: " .. sum .. " / " .. spells)
+    end
+    UnitClass = unitClass
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    local nature = open("SPELLPOWER_NATURE")
+    local fire = open("FIRE")
+    -- (the shots' card asks an enemy's shield too, which blocks shots from the front: its own question's panel says it)
+    local _, shots = open("RANGED_ROLL")
+    local shieldAsked = false
+    for _, q in ipairs(shots and shots.questions or {}) do
+        shieldAsked = shieldAsked or (q.more or ""):find(L.ROLL_ASK_SHIELD, 1, true) ~= nil
+    end
+    -- (two weapons worn, a dagger in the off hand: the blows' sources say the white hits' 19 % more misses, which the
+    -- hit doesn't; none with the shield)
+    F.items[1017] = { class = 2, subclass = 15, equip = "INVTYPE_WEAPONOFFHAND" }
+    -- (the dagger's skill 15 points under the sword's 125: the off hand's crit 0.6 % lower, its sources saying it)
+    F.skills[#F.skills + 1] = { skillID = 173, name = "Dagues", rank = 110, maxRank = 150, cat = 6 }
+    F.Fire("SKILL_LINES_CHANGED")
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    local twoWeapons = open("MELEE_ROLL")
+    local offHandGap = open("OFFHAND_ROLL"):find(L.ROLL_SOURCE_SKILL_GAP .. "\n"
+        .. ns.Infos.Color(ns.Format.PercentOf(-0.6, 1), ns.Infos.BAD), 1, true) ~= nil
+    do
+        -- (no shield: no block among the blows taken's sources, nor a blocked blow in their notes; both with one)
+        local bare, block = open("TAKEN_ROLL"), ns.G("STAT_BLOCK", "Block") .. "\n"
+        expect(not bare:find(block, 1, true) and not bare:find(L.ROLL_DAMAGE_NOTE_BLOCKED, 1, true)
+            and taken:find(block, 1, true) and taken:find(L.ROLL_DAMAGE_NOTE_BLOCKED, 1, true),
+            "the attack tables: the blows taken say a block without a shield, or none with one: " .. bare .. " / "
+            .. taken)
+    end
+    F.skills[#F.skills] = nil
+    F.Fire("SKILL_LINES_CHANGED")
+    F.items[1017] = F.SHIELD
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.RunTimers()
+    F.target = nil
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    expect(taken:find(L.ROLL_GIVES_TAKEN, 1, true) and taken:find(L.ROLL_CRUSH, 1, true)
+        and taken:find(L.ROLL_DAMAGE_NOTE_TAKEN, 1, true)
+        and taken:find(L.ROLL_DODGE, 1, true) and twoWeapons:find(L.ROLL_SOURCE_DUAL, 1, true)
+        and not blows:find(L.ROLL_SOURCE_DUAL, 1, true) and shieldAsked and offHandGap
+        and not twoWeapons:find(L.ROLL_SOURCE_SKILL_GAP, 1, true),
+        "the attack tables: the blows taken have no bars, the blows' sources don't say two weapons' misses, the shots "
+        .. "don't ask an enemy's shield, or the off hand's crit sources don't come to its figure: " .. taken .. " / "
+        .. twoWeapons)
+    expect(spells:find(L.ROLL_RESISTED, 1, true) and spells:find(string.format(L.ROLL_LEVEL, 23), 1, true)
+        and spells:find(L.ROLL_SPELL_HIT, 1, true)
+        and spells:find(string.format(L.ROLL_SPELL_CRIT_SAME, ns.Format.PercentOf(1.5, 1)), 1, true)
+        and spells:find(L.ROLL_GIVES_DAMAGE, 1, true)
+        and fire:find(string.format(L.STAT_TIER_ROW, L.STAT_TIER_RESISTED, ns.Format.PercentOf(16.3, 1)), 1, true)
+        -- (its effect the same figure, to the same tenth: « 16 % » had stood over the row's « 16,3 % »)
+        and fire:find(ns.Format.PercentOf(16.3, 1) .. "\n" .. string.format(L.STAT_GIVES_RESIST, 23), 1, true)
+        and not nature:find(string.format(L.ROLL_LEVEL, 23), 1, true)
+        and not fire:find(string.format(L.ROLL_LEVEL, 23), 1, true),
+        "the attack tables: the spells' table isn't one for every school with each school's crit under it, a "
+        .. "resistance's card doesn't say what it takes off level by level, or a school's card still draws bars: "
+        .. spells .. " / " .. nature .. " / " .. fire)
+    -- the block, its chance and its value in one line, a shield worn (Ikar 2026-11-30: "merge the chance to block and
+    -- block value, show it only when you have a shield, and show it as 2 numbers, 5% and a value. with explanation"):
+    -- its card the block value's sources as a group after the chance's, and what a block does
+    do
+        local worth = ns.Format.Number(ns.Plain(GetShieldBlock()))
+        local blockCard = open("BLOCK")
+        local blockLine = tostring(ns.Hub.Object("KaLiHUD_Attr_BLOCK").text)
+        ns.StatCard.Unpin()
+        F.RunTimers()
+        expect(blockLine:find(" · " .. worth, 1, true)
+            and blockCard:find(ns.G("ITEM_MOD_BLOCK_VALUE_SHORT", "Block Value") .. "\n" .. worth, 1, true)
+            and blockCard:find(string.format(L.STAT_BLOCK_WHAT, worth), 1, true),
+            "the block's line doesn't say its chance and its value, or its card the value's sources and what a block "
+            .. "does: " .. blockLine .. " / " .. blockCard)
+    end
+    -- what is under the pointer (a chest of hit and defence ratings): the blows' line and the blows taken's say what
+    -- would land, in the blue; on the blows' card kept open, its head and its effects too, a row that would change its
+    -- numeral in the blue; the kind's question on the column's title, not after the legend
+    ns.Folders.SetOpen(ns.Folders.ByRole("stats"), true)
+    F.RunTimers()
+    F.items[3101] = { class = 4, subclass = 4, equip = "INVTYPE_CHEST" }
+    F.itemStats[71] = { ITEM_MOD_HIT_RATING_SHORT = 40, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 40 }
+    local _, kept = open("MELEE_ROLL")
+    local title = ""
+    for i = 1, kept.used do
+        local t = kept.texts[i]:GetText() or ""
+        title = t:find(L.STAT_ABOUT, 1, true) == 1 and t or title
+    end
+    F.Hover("Item", { id = 3101, hyperlink = "|cffffffff|Hitem:3101:::::::::60:::::|h[Objet 71]|h|r" })
+    F.RunTimers()
+    local tried = table.concat((Card.PinnedLines(nil, "MELEE_ROLL")), "\n")
+    local blue = false
+    for i = 1, kept.used do
+        local c = kept.texts[i].textColor
+        blue = blue or (kept.texts[i]:GetText() == "I" and c ~= nil and math.abs(c[3] - 0xf2 / 255) < 0.01)
+    end
+    local blowsLine = tostring(ns.Hub.Object("KaLiHUD_Attr_MELEE_ROLL").text)
+    local takenLine = tostring(ns.Hub.Object("KaLiHUD_Attr_TAKEN_ROLL").text)
+    F.RunScript(GameTooltip, "OnHide")
+    F.RunTimers()
+    local after = tostring(ns.Hub.Object("KaLiHUD_Attr_MELEE_ROLL").text)
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    F.items[3101], F.itemStats[71] = nil, nil
+    expect(tried:find(ns.Stats.WOULD_HEX, 1, true) and blue and blowsLine:find(ns.Stats.WOULD_HEX, 1, true)
+        and takenLine:find(ns.Stats.WOULD_HEX, 1, true) and not after:find(ns.Stats.WOULD_HEX, 1, true)
+        and title:find(ns.Stats.UNKNOWN, 1, true),
+        "the attack tables: what an item under the pointer would change isn't said on their lines and card, or the "
+        .. "kind's question isn't on the column's title: " .. blowsLine .. " / " .. takenLine .. " / " .. title .. " / "
+        .. tried)
+end
+
 -- Nothing of the addon's was blocked by the game on the way.
 expect(#F.blocked == 0, "the game blocked an action of the addon's: " .. table.concat(F.blocked, ", "))
 
@@ -9461,6 +10141,52 @@ expect(rawget(ns.db.options, "plate") == nil and rawget(ns.db.options, "reach") 
 
 for msg in pairs(KaLiHUDDevDB.errors or {}) do
     expect(false, "error during the session: " .. tostring(msg))
+end
+do
+    -- The enemies' crits on the Défense's « Critiques subis », 5 % by the game, far fewer seen in play: its asterisk,
+    -- its card's question the blows taken's bars' (Ikar 2026-11-30, "fix the 6")
+    local item = ns.Hub.Object("KaLiHUD_Attr_CRITTAKEN")
+    local said = item and item.text or ""
+    run(item.OnEnter, ns.HubButtons.Get("KaLiHUD_Attr_CRITTAKEN") or UIParent)
+    local card = table.concat((ns.StatCard.Lines(true)), "\n")
+    ns.StatCard.Hide()
+    expect(said:sub(-#ns.Stats.UNKNOWN) == ns.Stats.UNKNOWN
+        and card:find(ns.Stats.UNKNOWN .. " " .. L.ROLL_ASK_ENEMY_CRIT, 1, true),
+        "the crit taken hasn't the enemies' crits' asterisk, or its card their question: " .. said)
+end
+do
+    -- The white hits' glancing blows a line of their own, their chance and their cut as the block's (Ikar 2026-11-30:
+    -- "give glancing blow same format independant as blocked, chance and reduction"): the game's 40 % and 35 % here,
+    -- its card level by level, a bar's hover the same
+    local item = ns.Hub.Object("KaLiHUD_Attr_GLANCING")
+    -- (written out, not by the line's own writing: « 40 % · -35 % »)
+    local figure = ns.Format.Percent(0.4) .. " · -" .. ns.Format.Percent(0.35)
+    local said = item and item.text or ""
+    run(item.OnEnter, Buttons.Get("KaLiHUD_Attr_GLANCING") or UIParent)
+    local card = table.concat((ns.StatCard.Lines()), "\n")
+    ns.StatCard.Hide()
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    ns.Hub.Object("KaLiHUD_Attr_MELEE_ROLL").OnClick(Buttons.Get("KaLiHUD_Attr_MELEE_ROLL") or UIParent, "LeftButton")
+    F.RunTimers()
+    local bars = ns.StatCard.PinnedFrame("MELEE_ROLL")
+    local tip = bars and bars.barTips[1] and bars.barTips[1].tip
+    -- (a bar's hover: the glancing blows' share alone, what each keeps of the damage said beside its word)
+    local hover = ""
+    for _, l in ipairs(tip and tip.lines or {}) do
+        hover = l.key == "glance" and (l.left .. " | " .. l.right) or hover
+    end
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    -- (the card's rows name the two figures, the line keeps them alone)
+    local row = string.format(L.STAT_TIER_ROW, L.STAT_TIER_GLANCING,
+        string.format(L.STAT_GLANCING_ROW, ns.Format.Percent(0.4), "-" .. ns.Format.Percent(0.35)))
+    local _, rows = card:gsub(row:gsub("%p", "%%%0"), "")
+    expect(said:find(L.STAT_TIER_GLANCING .. " " .. figure, 1, true) and rows == 4
+        and hover:find(string.format(L.ROLL_DOES_SHARE, ns.Format.Percent(0.65)), 1, true)
+        and hover:find(" | " .. ns.Format.Percent(0.4), 1, true) and not hover:find(figure, 1, true),
+        "the glancing blows' line, its card level by level or a bar's hover isn't their chance and cut: " .. said
+        .. " / " .. rows .. " / " .. hover)
 end
 for _, msg in ipairs(F.errors) do
     expect(false, "error handler: " .. tostring(msg))
