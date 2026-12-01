@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3 (not released yet)
+
+- The recipes from the game's current build (71139): Pattern: Centaur Hoofwarmers is new, and six Cooking recipes are under Stamina Food, as the game now files them.
+
 ## 0.9.2 (2026-11-28)
 
 - Lighter: the addon's events and its guarded calls no longer make anything each time (KaLi's shared core).

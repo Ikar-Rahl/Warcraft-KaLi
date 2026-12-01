@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4 (not released yet)
+
+- The game's data brought to its current build (71139): Sayge's fortunes raise the whole attribute by 10 %, Fengus' Ferocity gives 115 spell power (230 before), and Tiger's Fury, Tranquility, Weight of Duty and some meals and drinks are counted as the game now has them.
+
 ## 0.9.3 (2026-11-28)
 
 - Hovering an item with the Attributes folder open is about ten times lighter: the lines are worked out from what the character wears and has read once for the whole hover, nothing made for a source that changes nothing, and drawn together once all are, the folder laid out once. Each value's reading is lighter too, and the bar no longer receives every unit's auras to drop them.
