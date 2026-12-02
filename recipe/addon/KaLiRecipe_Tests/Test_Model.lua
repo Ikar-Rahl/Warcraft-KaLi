@@ -227,6 +227,33 @@ T.Add("Model", "search ignores case and accents, in names and reagents; filters 
     T.Eq(ns.Model.Filtered({ cats = {}, sources = {} }), false, "empty sets aren't a filter")
 end)
 
+T.Add("Model", "the price filter: gold, a currency, an item given in exchange; any of a recipe's prices", function()
+    local m = T.NewBook()
+    local vendor = T.Vendor()
+    vendor.cost = 1250
+    m:Note(R.ribs, vendor, 1)
+    local favour = T.Vendor(4224)
+    favour.costs = { { n = 3, currency = 3402, tex = 135725 } }
+    m:Note(R.stew, favour, 1)
+    local token = T.Vendor(4225)
+    token.costs = { { n = 2, item = 20558, tex = 133784 } }
+    m:Note(R.steak, token, 1)
+    m:Note(R.steak, { k = "trainer", npc = 5000, map = 1453, cost = 450 }, 1)
+    T.True(m:Passes(R.ribs, "me", "", { money = true }), "sold for gold")
+    T.Eq(m:Passes(R.stew, "me", "", { money = true }), false, "sold for « Faveur marchande » alone: not for gold")
+    T.True(m:Passes(R.stew, "me", "", { currencies = { [3402] = true } }), "for that currency")
+    T.Eq(m:Passes(R.ribs, "me", "", { currencies = { [3402] = true } }), false, "the gold one isn't")
+    T.True(m:Passes(R.steak, "me", "", { tokens = { [20558] = true } }), "for the item given in exchange")
+    T.True(m:Passes(R.steak, "me", "", { money = true }), "and the trainer's gold counts too")
+    T.Eq(m:Passes(R.stew, "me", "", { currencies = { [1792] = true } }), false, "another currency doesn't")
+    T.True(ns.Model.Filtered({ money = true }) and ns.Model.Filtered({ tokens = { [20558] = true } }), "a filter is on")
+    T.Eq(ns.Model.Filtered({ currencies = {}, tokens = {} }), false, "empty sets aren't a filter")
+    local pays = m:PaymentsOf(m:Info(R.ribs).skill)
+    T.Eq(pays.money, true, "the profession's prices: gold")
+    T.Eq(pays.currencies[3402], 135725, "the currency, with the merchant window's icon")
+    T.Eq(pays.tokens[20558], 133784, "the item, with its")
+end)
+
 T.Add("Model", "the category filter files a recipe where the list does, « Divers » for a category the data lacks", function()
     local m, db = T.NewBook()
     m:Note(R.ribs, T.Vendor(), 1)

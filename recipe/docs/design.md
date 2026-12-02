@@ -386,3 +386,67 @@ the recipes' info tables alone (19,020 of them).
 recipe's schematic, the game's table, for each of its 25); the world map open, its pins made again at each change; the
 notebook open, its list at each change and keystroke (lighter since, the entry below); a unit's tooltip, a few bytes for
 the NPC's number read from its GUID.
+
+**The filter by currency, 2026-12-02.** Ikar: "could we add in the filter by currency ? (colg, merchant, honor etc)".
+The notebook already kept each vendor's and trainer's price (2026-11-10: "store the cost"): copper, and each currency or
+item of an extended cost. His notebook that day: 557 trainer and 195 vendor sightings in gold, 312 in « Faveur
+marchande » (currency 3402, the « merchant » he named), one in « Bon de Sombrelune » (515), none in items. The build's
+currencies (`CurrencyTypes`, in `tools/.cache/db2/1.60.1.71139/`) also hold « Points d'honneur » (1792).
+- **The section:** « Monnaies » (the game's `CURRENCY`), between « Sources » and « Possession ». Listed: what the shown
+  profession's recipes were seen asking, never a fixed list: « Or » (`BONUS_ROLL_REWARD_MONEY`, the money frame's coin)
+  first, then each currency, then each item given in exchange, each by name, with the merchant window's icon. A
+  currency's name is the game's (`C_CurrencyInfo.GetCurrencyInfo`).
+- **What passes:** a recipe one of whose prices takes a checked one; several checked, any of them, as « Sources ». A
+  trainer's gold counts, whatever the option that shows its price. The auction house's price isn't kept: its recipes
+  are under « Sources », « Hôtel des ventes ».
+- **One checked stays listed** in a profession none of whose recipes asks it, with the game's icon, so it can be
+  unchecked; unchecked there, it goes.
+- **My call:** the filter button, when it isn't the game's own dropdown, opens the menu as a context menu on a click,
+  whichever button it is (the fake's is neither): the smoke opens the real menu.
+- Held: a model test (each payment, the trainer's gold, the profession's list with icons), a smoke block (the order,
+  each payment checked in the list, a checked one in another profession, « Or » absent where no gold was seen), twelve
+  breaks, all caught.
+
+**Auctionator's « Coût » and « Gains » in the recipe's page, 2026-12-02.** Ikar: "In KaLi Receipe, when selecting a
+receipe, we don't see it price from auction house, as we do in the main crafting view, who is responsible for that ?
+auctionator ?"; then "the hover give you the auctionator price item by item, not the summ of componant that we see in
+the craft journal". Auctionator hangs a frame of its own on the professions window's recipe
+(`AuctionatorCraftingInfoProfessionsFrameTemplate`, its `Source_Mainline/CraftingInfo`, loaded on Forever): « Coût : »
+and « Gains : ». The page shows the same two lines, under « Composants : », read through Auctionator's public API
+(`Auctionator.API.v1`, caller « KaLiRecipe »), as SkillUpForever does.
+- **Worked out as Auctionator does on Forever:** a reagent at its vendor price, else its auction price, the auction one
+  when lower; « Gains »: the product's auction price, times what one craft makes at least, times 0.95 (the house's cut),
+  less the cost; a loss in red after a minus. Its warnings after it: no price, or a price at least 10 days old.
+- **What one craft makes:** the professions window's `quantityMin`, from the game's tables now (`ns.MADE`, by
+  `gen_addon_data.py`: SpellEffect 24's points less half its variance, 100 recipes over one: Crafted Light Shot 200,
+  Seasoned Wolf Kabob 3 on this build, Coarse Dynamite's 2 ± 1 at least 1).
+- **Auctionator's words and options:** its `AUCTIONATOR_L_` strings, so the page says what its frame says in each
+  language; nothing when its crafting lines are off (« crafting_info_show », and each line its own option), nor without
+  it.
+- **Drawn again** when Auctionator says its prices changed (`RegisterForDBUpdate`, once at login), with a recipe shown.
+- **Left:** an enchantment's « Gains », which Auctionator works out from a scroll its table maps the enchantment to,
+  plus a vellum; the page shows its « Coût » alone. Auctionator's « Rechercher » button, at the house, isn't copied.
+- Held: a smoke block (both lines and their place, the lower price, the cut, a craft of three, both warnings, a loss,
+  the redraw after a scan, each option off, no Auctionator) and eight breaks, all caught.
+- **When Auctionator changes** (Ikar, the same day: "do you have integration check ? gracefull failure if it break ?
+  robustness ? Ease of maintainance ?"). Its README (`Source/API/v1/README.md`) documents `GetAuctionPriceByItemID`
+  alone; the vendor price, the age and the call back are in the same API, undocumented; its options and words aren't an
+  API. Everything the page reads of it is one list, `Detail.AUCTIONATOR`, that three checks share:
+  - **On the page:** a function missing, failing, or answering anything but a number or nil: no line rather than a sum
+    short of a price; its ages missing: the gains without its age warning, the missing price's still; a word missing:
+    that line alone goes. Every call through `pcall`, nothing in the error log.
+  - **In game:** at login, each function, option and word there, each price function asked Linen Cloth's price
+    (`Detail.CheckAuctionator`). Something wrong is said in chat by a sentence of its own, naming Auctionator, what
+    changed and « Signaler un bug », once for a version of each (kept with the debug data); the bug report has a
+    section « auctionator » with its version and what is missing. Not installed: nothing looked at, « not loaded » in
+    the report. It was among the API check's assumptions at first: their sentence says « le jeu ne répond pas tout à
+    fait comme l'add-on le prévoit », the game's fault for another addon's change (the release review of 2026-12-02;
+    Ikar: "Fix the 2"). KaLi Quest says Questie's the same way.
+  - **Offline, for maintenance:** `--only static --at auctionator` reads the installed Auctionator's files (version
+    358 today, 23 things): each rule copied from it, as its code says it (the cut, the lower price, Forever's gains,
+    the count, both warnings, its option), and each function, option and word of the list. After an Auctionator update,
+    a changed one fails there by name: read its code again, change `Detail.CraftPrices`, then the rule's line. Tried
+    once on a copy of its files with the cut, a function and a word changed: each named.
+  - Held: the smoke (a reagent's price failing, a price that isn't a number, its ages gone, a word gone, its check
+    naming each; its sentence said once, never the game's, the bug report's section; nothing looked at without it)
+    and eleven more breaks, all caught.

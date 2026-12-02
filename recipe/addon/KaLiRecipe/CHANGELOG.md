@@ -2,6 +2,8 @@
 
 ## 0.9.3 (not released yet)
 
+- **Cost and profit, with Auctionator:** the recipe's page shows **To Craft:** and **Profit:** under its reagents, as the professions window does with Auctionator: its prices, worked out the same way (a reagent at the lower of its vendor and auction prices, the product sold at auction for as many as one craft makes, less the house's cut), its warnings, its words and its options. Drawn again after an Auctionator scan. If a future Auctionator changes what the page reads, the lines go rather than show a wrong sum; a line in chat says so once, naming Auctionator and what changed, and the bug report carries it.
+- **Filter by currency:** the filter menu has a **Currency** section, after **Sources**: gold, then each currency (Merchant's Favor, Honor Points…) and each item given in exchange that this profession's vendors and trainers were seen asking, with the game's names and icons. A recipe stays listed when one of its prices takes a checked one. A checked one stays in the menu in another profession, to be unchecked.
 - The recipes from the game's current build (71139): Pattern: Centaur Hoofwarmers is new, and six Cooking recipes are under Stamina Food, as the game now files them.
 
 ## 0.9.2 (2026-11-28)

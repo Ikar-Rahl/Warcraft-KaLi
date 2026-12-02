@@ -9,6 +9,8 @@ profession the character lacks, so the addon carries the game's own links betwee
   item that teaches it, else SkillLineAbility.MinSkillLineRank when the game teaches the recipe on its own at that
   rank (AcquireMethod 1) or the column holds a rank (above 1; it's 1 on most rows), else 0: a trainer gives that rank,
   GetTrainerServiceSkillReq; SpellEffect 24 (create item), SpellReagents;
+- MADE[spell] = how many items one craft makes, at least, when more than one (SpellEffect 24: its points, less half its
+  variance, the professions window's quantityMin: Coarse Dynamite's 2 ± 1 makes at least 1), for Auctionator's « Gains »;
 - CATEGORIES[category] = { parent, order, skill line } and CATEGORY_NAMES[locale][category], for the categories
   the professions window shows (TradeSkillCategory).
 
@@ -64,10 +66,14 @@ def main():
                  if r.get(f"Reagent_{i}", "0") not in ("", "0")]
         if pairs:
             reagents[r["SpellID"]] = pairs
-    makes = {}
+    makes, made = {}, {}
     for r in read_csv("SpellEffect.csv"):
-        if r["Effect"] == "24" and r["EffectItemType"] not in ("", "0"):
-            makes.setdefault(r["SpellID"], int(r["EffectItemType"]))
+        if r["Effect"] == "24" and r["EffectItemType"] not in ("", "0") and r["SpellID"] not in makes:
+            makes[r["SpellID"]] = int(r["EffectItemType"])
+            points, variance = float(r["EffectBasePointsF"] or 0), float(r["Variance"] or 0)
+            least = int(points * (1 - variance / 2) + 0.5)
+            if least > 1:
+                made[r["SpellID"]] = least
 
     # A recipe is an ability of a profession that uses reagents or makes an item: gathering spells, ranks and
     # passive skills do neither.
@@ -117,6 +123,8 @@ def main():
         for item, count in reagents.get(sp, []):
             row += [item, count]
         lines.append(f"    [{sp}] = {{ {', '.join(map(str, row))} }},")
+    lines += ["}", "", "-- [recipe spell] = how many items one craft makes, at least, when more than one", "ns.MADE = {"]
+    lines += [f"    [{sp}] = {made[sp]}," for sp in sorted(recipes, key=int) if sp in made]
     lines += ["}", "", "-- [recipe item] = the recipe spell it teaches", "ns.RECIPE_ITEMS = {"]
     lines += [f"    [{item}] = {sp}," for item, sp in sorted(teaches.items())]
     lines += ["}", "", "-- [category] = { parent, order, skill line }: the professions window's categories, in its order", "ns.CATEGORIES = {"]

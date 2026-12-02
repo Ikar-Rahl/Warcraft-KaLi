@@ -70,6 +70,14 @@ end
 
 -- ---------- Small readers ----------
 
+-- A currency's name as the game gives it (« Faveur marchande », « Points d'honneur »), and its icon.
+function Game.Currency(id)
+    local info = ns.Call(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo, id)
+    if info then
+        return info.name ~= "" and info.name or nil, info.iconFileID
+    end
+end
+
 -- The NPC number in a creature's GUID: "Creature-0-3110-0-47-1234-0000ABCDEF" gives 1234.
 function Game.NPCFromGUID(guid)
     local kind, id = tostring(guid or ""):match("^(%a+)%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-(%d+)")

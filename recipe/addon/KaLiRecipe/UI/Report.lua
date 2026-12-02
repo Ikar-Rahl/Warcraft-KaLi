@@ -23,4 +23,8 @@ Report.Sections = {
     end },
     -- What the player changed: the options hold nothing else (docs/saved-data.md).
     { "options", Report.OptionsText },
+    -- What the recipe's page reads of Auctionator, as it stands now (UI/Detail.lua): its version, what is missing.
+    { "auctionator", function()
+        return ns.Detail.AuctionatorText()
+    end },
 }

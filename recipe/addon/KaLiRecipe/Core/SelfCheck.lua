@@ -221,6 +221,8 @@ end)
 SelfCheck.Add("professions window", function()
     return windowRead.looked, windowRead.wrong, windowRead.spellbook
 end)
+-- (Auctionator, which the recipe's page reads for « Coût » and « Gains », isn't among these: they are what is assumed
+-- of the game, and their sentence in chat says the game; its own check and sentence, UI/Detail.lua's TellAuctionator.)
 -- The chosen sound kits play: PlaySound said it would, while the game's sound was on.
 SelfCheck.Add("sounds", function()
     local s = ns.Sounds.stats

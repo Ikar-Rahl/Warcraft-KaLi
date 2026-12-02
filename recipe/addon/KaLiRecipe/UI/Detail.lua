@@ -97,13 +97,193 @@ function Detail.New(parent)
     return d
 end
 
--- Ink on Book's parchment, the game's light text on Clean.
+-- Ink on Book's parchment, the game's light text on Clean; and a loss's red on each.
 local function colours(book)
     if book then
-        return W.INK, { 0, 0, 0 }, { 0.3, 0.22, 0.12 }
+        return W.INK, { 0, 0, 0 }, { 0.3, 0.22, 0.12 }, { 0.55, 0.05, 0.05 }
     end
-    return W.WHITE, W.GOLD, W.GRAY
+    return W.WHITE, W.GOLD, W.GRAY, { 1, 0.125, 0.125 }
 end
+
+-- ---------- Auctionator's « Coût » and « Gains » ----------
+
+-- What the professions window shows under a recipe with Auctionator (Ikar 2026-12-02: "the summ of componant that we
+-- see in the craft journal"), worked out as Auctionator does on Forever (its Source_Mainline/CraftingInfo/Main.lua): a
+-- reagent at its vendor price, else its auction price, the auction one when lower; the product at its auction price,
+-- times what one craft makes at least, less the house's cut (5 %), less that cost. Its words and options too: nothing
+-- without it, or with its crafting lines off.
+local CALLER, AFTER_CUT = "KaLiRecipe", 0.95
+
+-- All the page reads of Auctionator: checked in game at login (Detail.CheckAuctionator, below) and against the
+-- installed Auctionator's files, with the rules copied from it (recipe/tools/run_tests.py --only static --at
+-- auctionator). Its API: Source/API/v1/README.md documents the first function alone, the others are in the same API,
+-- undocumented. Its options and words are its own, not an API: they may change without notice.
+Detail.AUCTIONATOR = {
+    api = { "GetAuctionPriceByItemID", "GetVendorPriceByItemID", "GetAuctionAgeByItemID", "RegisterForDBUpdate" },
+    options = { "CRAFTING_INFO_SHOW", "CRAFTING_INFO_SHOW_COST", "CRAFTING_INFO_SHOW_PROFIT" },
+    words = { "TO_CRAFT_COLON", "PROFIT_COLON", "PROFIT_WARNING_MISSING", "PROFIT_WARNING_AGE" },
+}
+
+local function auctionator()
+    local a = type(Auctionator) == "table" and Auctionator
+    local api = a and type(a.API) == "table" and type(a.API.v1) == "table" and a.API.v1
+    if api and type(api.GetAuctionPriceByItemID) == "function" and type(api.GetVendorPriceByItemID) == "function" then
+        return api, type(a.Config) == "table" and a.Config or nil
+    end
+end
+
+-- One of Auctionator's crafting options: on unless it says off.
+local function shown(config, key)
+    local option = config and type(config.Options) == "table" and config.Options[key]
+    if not (option and type(config.Get) == "function") then
+        return true
+    end
+    return ns.Call(config.Get, option) ~= false
+end
+
+-- A price in copper (an age in days), or nil when Auctionator has none. A call that fails, or answers anything but a
+-- number or nil, gives true second: the page then shows nothing rather than a sum short of a price.
+local function price(api, fn, item)
+    local f = api[fn]
+    if type(f) ~= "function" then
+        return nil
+    end
+    local ok, v = pcall(f, CALLER, item)
+    if ok and (v == nil or type(v) == "number") then
+        return v
+    end
+    return nil, true
+end
+
+-- Auctionator's words, in the player's language (its AUCTIONATOR_L_ strings).
+local function word(key)
+    local w = _G["AUCTIONATOR_L_" .. key]
+    return type(w) == "string" and w ~= "" and w or nil
+end
+
+-- The cost of the reagents (copper), nil with its line off; with a product, the gains and the warning Auctionator puts
+-- after them ("MISSING": no auction price; "AGE": one at least 10 days old). Nothing without Auctionator, nor when one
+-- of its answers can't be read.
+function Detail.CraftPrices(info)
+    local api, config = auctionator()
+    if not (api and #info.reagents > 0 and shown(config, "CRAFTING_INFO_SHOW")) then
+        return nil
+    end
+    local cost = 0
+    for _, r in ipairs(info.reagents) do
+        local vendor, badVendor = price(api, "GetVendorPriceByItemID", r[1])
+        local auction, badAuction = price(api, "GetAuctionPriceByItemID", r[1])
+        if badVendor or badAuction then
+            return nil
+        end
+        local unit = vendor or auction
+        if vendor and auction and vendor > auction then
+            unit = auction
+        end
+        cost = cost + r[2] * (unit or 0)
+    end
+    local gains, warning
+    if info.product and shown(config, "CRAFTING_INFO_SHOW_PROFIT") then
+        local auction, bad = price(api, "GetAuctionPriceByItemID", info.product)
+        if bad then
+            return nil
+        end
+        gains = (auction or 0) * (info.made or 1) * AFTER_CUT - cost
+        -- Auctionator's: no age (no price), or one at least 10 days old. Its ages missing: a missing price alone.
+        local age, badAge = price(api, "GetAuctionAgeByItemID", info.product)
+        if type(api.GetAuctionAgeByItemID) == "function" and not badAge then
+            warning = (age == nil and "MISSING") or (age > 10 and "AGE") or nil
+        else
+            warning = auction == nil and "MISSING" or nil
+        end
+    end
+    return shown(config, "CRAFTING_INFO_SHOW_COST") and cost or nil, gains, warning
+end
+
+-- Auctionator checked in play: with it loaded, each name the page reads of it there, and each price function
+-- answering as it should (for Linen Cloth). Its version in the note. Not loaded: nothing looked at.
+local SAMPLE_ITEM = 2589
+
+function Detail.CheckAuctionator()
+    if type(Auctionator) ~= "table" then
+        return 0, {}
+    end
+    local api = type(Auctionator.API) == "table" and type(Auctionator.API.v1) == "table" and Auctionator.API.v1 or {}
+    local config = type(Auctionator.Config) == "table" and Auctionator.Config or {}
+    local looked, wrong = 0, {}
+    for _, name in ipairs(Detail.AUCTIONATOR.api) do
+        looked = looked + 1
+        if type(api[name]) ~= "function" then
+            wrong[#wrong + 1] = "Auctionator.API.v1." .. name .. " is missing"
+        elseif name ~= "RegisterForDBUpdate" and select(2, price(api, name, SAMPLE_ITEM)) then
+            wrong[#wrong + 1] = "Auctionator.API.v1." .. name .. " fails, or answers something else than a number"
+        end
+    end
+    for _, key in ipairs(Detail.AUCTIONATOR.options) do
+        looked = looked + 1
+        if not (type(config.Options) == "table" and config.Options[key] ~= nil and type(config.Get) == "function") then
+            wrong[#wrong + 1] = "Auctionator.Config.Options." .. key .. " is missing"
+        end
+    end
+    for _, key in ipairs(Detail.AUCTIONATOR.words) do
+        looked = looked + 1
+        if not word(key) then
+            wrong[#wrong + 1] = "AUCTIONATOR_L_" .. key .. " is missing"
+        end
+    end
+    local version = C_AddOns and ns.Call(C_AddOns.GetAddOnMetadata, "Auctionator", "Version")
+    return looked, wrong, "Auctionator " .. tostring(version or "?")
+end
+
+-- Auctionator not as the page reads it: said in chat by a sentence of its own, naming Auctionator (Ikar 2026-12-02,
+-- "Fix the 2": among the API check's assumptions, the chat had said « le jeu ne répond pas tout à fait comme l'add-on
+-- le prévoit », the game's fault for another addon's change; KaLi Quest says Questie's so). Once for a version of
+-- each, kept with the debug data: at every login it would nag whoever keeps an Auctionator the page can't read. The
+-- bug report carries the check as it stands then (UI/Report.lua's « auctionator »).
+function Detail.TellAuctionator()
+    local _, wrong, note = Detail.CheckAuctionator()
+    if #wrong == 0 then
+        return
+    end
+    local d = ns.DevDB()
+    local key = tostring(ns.VERSION) .. ", " .. tostring(note)
+    if type(d) == "table" then
+        if d.auctionatorTold == key then
+            return
+        end
+        d.auctionatorTold = key
+    end
+    ns.Say(string.format(L.AUCTIONATOR_CHANGED, wrong[1]))
+end
+
+-- The check as the bug report says it.
+function Detail.AuctionatorText()
+    local looked, wrong, note = Detail.CheckAuctionator()
+    if looked == 0 then
+        return "not loaded"
+    end
+    return string.format("%s: %d things read of it, %s", note, looked,
+        #wrong == 0 and "all as expected" or table.concat(wrong, "; "))
+end
+
+-- Prices Auctionator has updated (a scan): the recipe shown, drawn again. Asked once, at login.
+local function pricesChanged()
+    if ns.Notebook.IsShown() and ns.Notebook.View().selected then
+        ns.Later("notebookPrices", ns.Notebook.Refresh)
+    end
+end
+
+function Detail.WatchPrices()
+    local api = auctionator()
+    if api and type(api.RegisterForDBUpdate) == "function" then
+        ns.Call(api.RegisterForDBUpdate, CALLER, function()
+            ns.SafeCall(pricesChanged)
+        end)
+    end
+end
+
+ns.On("PLAYER_LOGIN", Detail.WatchPrices)
+ns.On("PLAYER_LOGIN", Detail.TellAuctionator)
 
 -- Fills the detail for a recipe at a width; returns the height it wants (header and all its lines).
 function Detail.Fill(d, spell, width, book)
@@ -115,7 +295,7 @@ function Detail.Fill(d, spell, width, book)
         d:Hide()
         return 0
     end
-    local text, label, dim = colours(book)
+    local text, label, dim, loss = colours(book)
     local me = m.me
     local product = info.product
     local icon = product and ns.Call(C_Item.GetItemIconByID, product) or ns.Call(C_Spell and C_Spell.GetSpellTexture, spell)
@@ -156,6 +336,18 @@ function Detail.Fill(d, spell, width, book)
                 m.game:ItemName(r[1]) or "?"), colour = have >= r[2] and text or dim, item = r[1] }
         end
         lines[#lines + 1] = { L.D_COMPONENTS, chips }
+    end
+    local cost, gains, warning = Detail.CraftPrices(info)
+    if cost and word("TO_CRAFT_COLON") then
+        lines[#lines + 1] = { word("TO_CRAFT_COLON"), { { text = GetMoneyString(cost, true), colour = text } } }
+    end
+    if gains and word("PROFIT_COLON") then
+        local chips = { gains >= 0 and { text = GetMoneyString(gains, true), colour = text }
+            or { text = "-" .. GetMoneyString(-gains, true), colour = loss } }
+        if warning and word("PROFIT_WARNING_" .. warning) then
+            chips[2] = { text = word("PROFIT_WARNING_" .. warning), colour = dim }
+        end
+        lines[#lines + 1] = { word("PROFIT_COLON"), chips }
     end
     for i, s in ipairs(m:Sightings(spell)) do
         local where = ns.Text.Where(m, s)

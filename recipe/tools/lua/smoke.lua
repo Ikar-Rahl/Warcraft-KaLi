@@ -690,6 +690,246 @@ do
     end
     ns.db.options.width, ns.db.options.height = 560, 820
 end
+-- « Monnaies » in the filter (Ikar 2026-12-02: "filter by currency (gold, merchant, honor etc)"): what the
+-- profession's vendors and trainers were seen asking, by the game's names and icons; a recipe kept when one of its
+-- prices takes a checked one.
+do
+    local folded = ns.db.ui.open.known
+    ns.db.ui.open.known = true -- the learnt recipes, folded above
+    F.currencies = { [3402] = { name = "Faveur marchande", iconFileID = 135725 }, [1792] = { name = "Points d'honneur" } }
+    ns.book:Note(2546, { k = "vendor", npc = 4224, map = 1457, x = 0.3, y = 0.6,
+        costs = { { n = 3, currency = 3402, tex = 135725 } } }, time())
+    local function menu(skill)
+        ns.Notebook.Show(skill)
+        F.lastMenu = nil
+        nb.filter:GetScript("OnClick")(nb.filter)
+        local texts, byText = {}, {}
+        for _, item in ipairs(F.lastMenu.items) do
+            texts[#texts + 1] = item.text or ""
+            byText[item.text or ""] = item
+        end
+        return texts, byText
+    end
+    local function listed()
+        local set = {}
+        for _, r in ipairs(nb.rows.used) do
+            set[r.spell] = true
+        end
+        return set
+    end
+    local GOLD = "|TInterface\\MoneyFrame\\UI-GoldIcon:0|t " .. ns.G("BONUS_ROLL_REWARD_MONEY", "Or")
+    local FAVOUR = "|T135725:0|t Faveur marchande"
+    local texts, byText = menu(185)
+    local at = {}
+    for i, text in ipairs(texts) do
+        at[text] = at[text] or i
+        if text:find("^|T133784:0|t ") then
+            at.token = i
+        end
+    end
+    local title = at[ns.G("CURRENCY", "Monnaies")]
+    expect(title and at[L.FILTER_SOURCES] < title and title < at[L.FILTER_OWNED], "« Monnaies » between « Sources » and « Possession »")
+    expect(title and at[GOLD] == title + 1 and at[FAVOUR] == title + 2 and at.token == title + 3,
+        "gold first, then the currency, then the item given in exchange: " .. table.concat(texts, " / "))
+    expect(not table.concat(texts, "/"):find("Points d'honneur", 1, true), "a currency no recipe was seen asking isn't listed")
+    if byText[FAVOUR] and byText[GOLD] and at.token then
+        byText[FAVOUR].choose()
+        local seen = listed()
+        expect(seen[2546] and not seen[2795] and not seen[2543], "« Faveur marchande » checked: its recipe alone")
+        byText[FAVOUR].choose()
+        byText[GOLD].choose()
+        seen = listed()
+        expect(seen[2795] and not seen[2546] and not seen[2543], "« Or » checked: the recipe sold for gold, not the others")
+        F.lastMenu.items[at.token].choose()
+        seen = listed()
+        expect(seen[2795] and seen[2543] and not seen[2546], "and the token too: either price keeps a recipe")
+        byText[GOLD].choose()
+        F.lastMenu.items[at.token].choose()
+        byText[FAVOUR].choose()
+        texts, byText = menu(171)
+        expect(byText[FAVOUR] and byText[FAVOUR].isSelected(),
+            "checked, it stays listed in a profession that has none, with the game's icon, to be unchecked")
+        expect(not byText[GOLD], "no « Or » where no price in gold was seen")
+        byText[FAVOUR].choose()
+        texts = menu(171)
+        expect(not table.concat(texts, "/"):find("Faveur marchande", 1, true), "unchecked there, it goes")
+    end
+    texts, byText = menu(185)
+    if byText[L.FILTER_RESET] then
+        byText[L.FILTER_RESET].choose()
+    end
+    ns.db.sightings[2546] = nil
+    ns.book:Invalidate()
+    F.currencies, ns.db.ui.open.known = {}, folded
+    ns.Notebook.Show(185)
+end
+-- Auctionator's « Coût » and « Gains » under « Composants » (Ikar 2026-12-02: "the summ of componant that we see in
+-- the craft journal"): its figures as it works them out on Forever, its words, its options.
+do
+    AUCTIONATOR_L_TO_CRAFT_COLON, AUCTIONATOR_L_PROFIT_COLON = "Coût :", "Gains :"
+    AUCTIONATOR_L_PROFIT_WARNING_MISSING = "(pas de données sur les prix)"
+    AUCTIONATOR_L_PROFIT_WARNING_AGE = "(données de prix datant d'au moins 10 jours)"
+    local auction, vendor, age, off, onUpdate = {}, {}, {}, {}, nil
+    Auctionator = {
+        API = { v1 = {
+            GetAuctionPriceByItemID = function(_, item)
+                return auction[item]
+            end,
+            GetVendorPriceByItemID = function(_, item)
+                return vendor[item]
+            end,
+            GetAuctionAgeByItemID = function(_, item)
+                return age[item]
+            end,
+            RegisterForDBUpdate = function(caller, fn)
+                onUpdate = type(caller) == "string" and fn or nil
+            end,
+        } },
+        Config = {
+            Options = { CRAFTING_INFO_SHOW = "show", CRAFTING_INFO_SHOW_COST = "cost", CRAFTING_INFO_SHOW_PROFIT = "profit" },
+            Get = function(option)
+                return not off[option]
+            end,
+        },
+    }
+    ns.Detail.WatchPrices()
+    -- Côtes de sanglier à la bière: a rib (30 at the house) and a malt (50 at a vendor, 40 at the house: the lower).
+    auction[2886], vendor[2894], auction[2894], auction[2888], age[2888] = 30, 50, 40, 200, 2
+    local function page()
+        ns.Notebook.Select(2795)
+        local labels, chips = {}, {}
+        for _, fs in ipairs(nb.detail.labels.used) do
+            labels[#labels + 1] = fs:GetText()
+        end
+        for _, c in ipairs(nb.detail.chips.used) do
+            chips[#chips + 1] = c.text:GetText() or ""
+        end
+        return table.concat(labels, "|"), "|" .. table.concat(chips, "|") .. "|"
+    end
+    local labels, chips = page()
+    expect(labels:find(L.D_COMPONENTS .. "|Coût :|Gains :", 1, true) == 1, "« Coût » and « Gains » right under « Composants »: " .. labels)
+    expect(chips:find("|" .. GetMoneyString(70, true) .. "|" .. GetMoneyString(200 * 0.95 - 70, true) .. "|", 1, true),
+        "the reagents' cost, the lower of vendor and house, and the gains after the house's cut: " .. chips)
+    age[2888] = 12
+    labels, chips = page()
+    expect(chips:find("|" .. AUCTIONATOR_L_PROFIT_WARNING_AGE .. "|", 1, true), "a price 10 days old said so, as Auctionator does")
+    auction[2888], age[2888] = nil, nil
+    labels, chips = page()
+    expect(chips:find("|-" .. GetMoneyString(70, true) .. "|" .. AUCTIONATOR_L_PROFIT_WARNING_MISSING .. "|", 1, true),
+        "no price for what it makes: the cost as a loss, and why: " .. chips)
+    local kabob = ns.Detail.CraftPrices(ns.book:Info(2549))
+    auction[1015], auction[2678], auction[1017], age[1017] = 10, 5, 20, 1
+    local cost, gains = ns.Detail.CraftPrices(ns.book:Info(2549))
+    expect(kabob == 0 and cost == 25 and gains == 20 * 3 * 0.95 - 25, "three made by one craft: three sold: " .. tostring(gains))
+    -- A scan: the recipe shown drawn again with the new prices.
+    auction[2886] = 60
+    expect(onUpdate ~= nil, "Auctionator told to call back after a scan")
+    if onUpdate then
+        onUpdate()
+        F.RunTimers()
+        chips = "|" .. table.concat((function()
+            local t = {}
+            for _, c in ipairs(nb.detail.chips.used) do
+                t[#t + 1] = c.text:GetText() or ""
+            end
+            return t
+        end)(), "|") .. "|"
+        expect(chips:find("|" .. GetMoneyString(100, true) .. "|", 1, true), "after a scan, the page's cost is the new one: " .. chips)
+    end
+    -- When Auctionator breaks: no line rather than a wrong sum, and its own check says what: in chat by a sentence of
+    -- its own, once, and in the bug report; never by the API check's, which says the game.
+    local function assumed()
+        local looked, wrong, note = ns.Detail.CheckAuctionator()
+        return { looked = looked, wrong = wrong, note = note }
+    end
+    local function said(text)
+        local n = 0
+        for _, line in ipairs(F.printed) do
+            if line:find(text, 1, true) then
+                n = n + 1
+            end
+        end
+        return n
+    end
+    local changed = L.AUCTIONATOR_CHANGED:match("^[^%(]+")
+    local check = assumed()
+    expect(check and check.looked == 11 and #check.wrong == 0 and check.note == "Auctionator 0.1.0-test",
+        "Auctionator's check: its 4 functions, 3 options and 4 words, its version: " .. tostring(check and check.note))
+    local saidBefore, gameBefore = said(changed), said(L.API_NOT_AS_ASSUMED)
+    ns.Detail.TellAuctionator()
+    expect(said(changed) == saidBefore and ns.Report.Text():find("Auctionator 0.1.0-test: 11 things read of it, all as expected", 1, true),
+        "all there: nothing said in chat, and the bug report says so")
+    for _, a in ipairs((ns.SelfCheck.Assumptions())) do
+        expect(a.name ~= "auctionator", "Auctionator isn't among the API check's assumptions, whose sentence says the game")
+    end
+    local api = Auctionator.API.v1
+    local getPrice, getAge = api.GetAuctionPriceByItemID, api.GetAuctionAgeByItemID
+    api.GetAuctionPriceByItemID = function(_, item)
+        if item == 2886 then
+            error("renamed inside")
+        end
+        return auction[item]
+    end
+    labels = page()
+    expect(not labels:find("Coût :", 1, true), "one reagent's price that fails: no line, not a sum short of it")
+    api.GetAuctionPriceByItemID = function()
+        error("renamed inside")
+    end
+    labels = page()
+    check = assumed()
+    expect(not labels:find("Coût :", 1, true) and check.wrong[1] == "Auctionator.API.v1.GetAuctionPriceByItemID fails, or answers something else than a number",
+        "a price that fails: no line, and its check names it: " .. labels)
+    ns.Detail.TellAuctionator()
+    ns.Detail.TellAuctionator()
+    local line = F.printed[#F.printed] or ""
+    expect(said(changed) == saidBefore + 1 and line:find("Auctionator.API.v1.GetAuctionPriceByItemID fails", 1, true)
+        and line:find(L.REPORT_TITLE, 1, true),
+        "said in chat once for these versions, naming Auctionator, what changed and the bug report: " .. line)
+    expect(said(L.API_NOT_AS_ASSUMED) == gameBefore, "never by the sentence that says the game")
+    expect(ns.Report.Text():find("Auctionator 0.1.0-test: 11 things read of it, Auctionator.API.v1.GetAuctionPriceByItemID fails", 1, true),
+        "and the bug report carries it")
+    api.GetAuctionPriceByItemID = function()
+        return "12 po"
+    end
+    labels = page()
+    expect(not labels:find("Coût :", 1, true), "a price that isn't a number: no line")
+    api.GetAuctionPriceByItemID, api.GetAuctionAgeByItemID = getPrice, nil
+    auction[2888] = 200
+    labels, chips = page()
+    check = assumed()
+    expect(labels:find("Gains :", 1, true) and not chips:find("(données", 1, true) and not chips:find("(pas de", 1, true)
+        and check.wrong[1] == "Auctionator.API.v1.GetAuctionAgeByItemID is missing",
+        "its ages gone: the gains without a warning, and its check names it: " .. chips)
+    auction[2888] = nil
+    labels, chips = page()
+    expect(chips:find("|" .. AUCTIONATOR_L_PROFIT_WARNING_MISSING .. "|", 1, true), "but still the missing price's")
+    api.GetAuctionAgeByItemID = getAge
+    AUCTIONATOR_L_PROFIT_COLON = nil
+    labels = page()
+    check = assumed()
+    expect(labels:find("Coût :", 1, true) and not labels:find("Gains", 1, true) and check.wrong[1] == "AUCTIONATOR_L_PROFIT_COLON is missing",
+        "a word gone: its line alone goes, and its check names it")
+    AUCTIONATOR_L_PROFIT_COLON = "Gains :"
+    off.profit = true
+    labels = page()
+    expect(labels:find("Coût :", 1, true) and not labels:find("Gains :", 1, true), "its « Gains » turned off: the cost alone")
+    off.show = true
+    labels = page()
+    expect(not labels:find("Coût :", 1, true), "its crafting lines turned off: none")
+    Auctionator = nil
+    off.show, off.profit = nil, nil
+    labels = page()
+    expect(not labels:find("Coût :", 1, true), "no Auctionator: none")
+    saidBefore = said(changed)
+    ns.Detail.TellAuctionator()
+    expect(assumed().looked == 0 and #assumed().wrong == 0 and said(changed) == saidBefore
+        and ns.Report.Text():find("== auctionator ==\nnot loaded", 1, true) ~= nil,
+        "and its check looks at nothing, says nothing, the bug report « not loaded »")
+    KaLiRecipeDevDB.auctionatorTold = nil
+    AUCTIONATOR_L_TO_CRAFT_COLON, AUCTIONATOR_L_PROFIT_COLON = nil, nil
+    AUCTIONATOR_L_PROFIT_WARNING_MISSING, AUCTIONATOR_L_PROFIT_WARNING_AGE = nil, nil
+    ns.Notebook.Select(nil)
+end
 -- Each profession its art in both styles (Ikar, 2026-11-10): Book's quest page, Clean's card, each an atlas this
 -- build has.
 do

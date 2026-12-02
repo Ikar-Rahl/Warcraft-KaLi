@@ -16,8 +16,8 @@ local EMPTY = {}
 local SECONDARY = { [185] = 1, [129] = 2, [356] = 3 }
 Model.SECONDARY = SECONDARY
 
--- data: { recipes, items, categories, categoryNames }: ns.RECIPES, ns.RECIPE_ITEMS, ns.CATEGORIES and this
--- language's ns.CATEGORY_NAMES. me: the current character's key.
+-- data: { recipes, items, made, categories, categoryNames }: ns.RECIPES, ns.RECIPE_ITEMS, ns.MADE, ns.CATEGORIES and
+-- this language's ns.CATEGORY_NAMES. me: the current character's key.
 function Model.New(db, data, game, me)
     return setmetatable({ db = db, data = data, game = game, me = me, cache = {}, index = nil }, M)
 end
@@ -161,6 +161,7 @@ function M:Info(spell)
     if not info then
         info = { spell = spell, skill = row[1], yellow = row[3], gray = row[4], reagents = {} }
         info.product = row[6] ~= 0 and row[6] or nil
+        info.made = (self.data.made or EMPTY)[spell] or 1
         for i = 7, #row, 2 do
             info.reagents[#info.reagents + 1] = { row[i], row[i + 1] }
         end
@@ -461,6 +462,42 @@ function M:Sources(spell)
         set[s.k] = true
     end
     return set
+end
+
+-- What a vendor or trainer asked for it, as last seen (Ikar 2026-12-02: a filter by currency, « gold, merchant,
+-- honor »): gold, a currency (« Faveur marchande », « Points d'honneur »), an item given in exchange. Whether one
+-- sighting's price takes any of those checked.
+local function paidWith(s, money, currencies, tokens)
+    if money and type(s.cost) == "number" and s.cost > 0 then
+        return true
+    end
+    if type(s.costs) == "table" then
+        for _, c in ipairs(s.costs) do
+            if (c.currency and currencies[c.currency]) or (c.item and tokens[c.item]) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- What the recipes of a profession were seen asking, for the filter: { money = true, currencies = { [id] = icon },
+-- tokens = { [item] = icon } } (an icon false when the merchant window gave none).
+function M:PaymentsOf(skill)
+    local out = { money = false, currencies = {}, tokens = {} }
+    for _, spell in ipairs(self:SpellsOf(skill)) do
+        for _, s in ipairs(self:Sightings(spell)) do
+            out.money = out.money or (type(s.cost) == "number" and s.cost > 0)
+            for _, c in ipairs(type(s.costs) == "table" and s.costs or EMPTY) do
+                if c.currency then
+                    out.currencies[c.currency] = out.currencies[c.currency] or c.tex or false
+                elseif c.item then
+                    out.tokens[c.item] = out.tokens[c.item] or c.tex or false
+                end
+            end
+        end
+    end
+    return out
 end
 
 -- ---------- States and counts ----------
@@ -809,7 +846,8 @@ local function contains(text, folded)
 end
 
 -- search: text, matched in the recipe's name, what it makes and its reagents, ignoring case and accents.
--- filter: { skillUp, makeable, cats = { [id or 0] = true }, sources = { [kind] = true }, owned = { mine, alt } }.
+-- filter: { skillUp, makeable, cats = { [id or 0] = true }, sources = { [kind] = true }, owned = { mine, alt }, and what
+-- a price takes: money, currencies = { [id] = true }, tokens = { [item] = true } }.
 function M:Passes(spell, key, search, filter)
     local info = self:Info(spell)
     if not info then
@@ -846,6 +884,16 @@ function M:Passes(spell, key, search, filter)
             return false
         end
     end
+    local currencies, tokens = filter.currencies or EMPTY, filter.tokens or EMPTY
+    if filter.money or next(currencies) or next(tokens) then
+        local any = false
+        for _, s in ipairs(self:Sightings(spell)) do
+            any = any or paidWith(s, filter.money, currencies, tokens)
+        end
+        if not any then
+            return false
+        end
+    end
     if filter.owned and (filter.owned.mine or filter.owned.alt) then
         local p = self:Possession(spell, key)
         if not (p and (filter.owned.mine and p.mine or filter.owned.alt and #p.alts > 0)) then
@@ -860,5 +908,7 @@ function Model.Filtered(filter)
         return false
     end
     return filter.skillUp or filter.makeable or (filter.cats and next(filter.cats) ~= nil) or
-        (filter.sources and next(filter.sources) ~= nil) or (filter.owned and (filter.owned.mine or filter.owned.alt)) or false
+        (filter.sources and next(filter.sources) ~= nil) or (filter.owned and (filter.owned.mine or filter.owned.alt)) or
+        filter.money or (filter.currencies and next(filter.currencies) ~= nil) or
+        (filter.tokens and next(filter.tokens) ~= nil) or false
 end

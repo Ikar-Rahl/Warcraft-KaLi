@@ -198,6 +198,7 @@ OWN.esES = {
     OPT_DIAG = "Diagnóstico",
     ERROR_LINE = "se ha producido un error. Escribe /kr errors para ver los detalles.",
     API_NOT_AS_ASSUMED = "el juego no responde exactamente como el addon espera, así que parte de lo que muestra puede ser incorrecto. Escribe /kr report para informar de ello.",
+    AUCTIONATOR_CHANGED = "Auctionator ya no responde como se esperaba (%s): sus líneas en la página de una receta pueden faltar. Una nueva versión de Auctionator puede haberlo cambiado; «Informar de un error» en las opciones de KaLi Recipe nos lo hace saber.",
     DB_REFUSED = "datos guardados ilegibles o más recientes que el addon (%s). Se dejan intactos y el addon no hace nada.",
     DB_RESTORED = "faltaba el archivo del cuaderno: se ha restablecido desde la copia que guarda este personaje (%s, %s).",
     DB_RECOVERED = "la copia que guarda este personaje ha completado el cuaderno: %d añadidos.",

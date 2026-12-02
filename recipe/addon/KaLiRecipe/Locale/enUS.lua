@@ -197,6 +197,7 @@ OWN.enUS = {
     OPT_DIAG = "Diagnostics",
     ERROR_LINE = "an error occurred. Type /kr errors for details.",
     API_NOT_AS_ASSUMED = "the game doesn't answer quite as the addon expects, so some of what it shows may be wrong. Type /kr report to report it.",
+    AUCTIONATOR_CHANGED = "Auctionator no longer answers as expected (%s): its lines on a recipe's page may be missing. A new version of Auctionator may have changed it; “Report a bug” in KaLi Recipe's options lets us know.",
     DB_REFUSED = "saved data unreadable or newer than the addon (%s). It is left untouched and the addon does nothing.",
     DB_RESTORED = "the notebook's file was missing: it is back, from the copy this character keeps (%s, %s).",
     DB_RECOVERED = "the copy this character keeps completed the notebook: %d additions.",

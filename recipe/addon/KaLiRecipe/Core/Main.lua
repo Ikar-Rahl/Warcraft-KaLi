@@ -44,6 +44,7 @@ function ns.NewBook(db, me)
     return ns.Model.New(db, {
         recipes = ns.RECIPES,
         items = ns.RECIPE_ITEMS,
+        made = ns.MADE,
         categories = ns.CATEGORIES,
         categoryNames = ns.CATEGORY_NAMES[ns.LOCALE] or ns.CATEGORY_NAMES.enUS,
     }, ns.Game.World, me)

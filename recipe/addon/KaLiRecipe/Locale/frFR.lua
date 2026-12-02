@@ -206,6 +206,7 @@ OWN.frFR = {
     -- Report, debug, commands
     ERROR_LINE = "une erreur s'est produite. Tapez /kr errors pour les détails.",
     API_NOT_AS_ASSUMED = "le jeu ne répond pas tout à fait comme l'add-on le prévoit, donc certains affichages peuvent être faux. Tapez /kr report pour le signaler.",
+    AUCTIONATOR_CHANGED = "Auctionator ne répond plus comme prévu (%s) : ses lignes sur la page d'une recette peuvent manquer. Une nouvelle version d'Auctionator a pu le changer ; « Signaler un bug » dans les options de KaLi Recipe nous l'apprend.",
     DB_REFUSED = "données sauvegardées illisibles ou plus récentes que l'add-on (%s). Elles restent intactes et l'add-on ne fait rien.",
     DB_RESTORED = "le fichier du carnet manquait : il est rétabli depuis la copie que garde ce personnage (%s, %s).",
     DB_RECOVERED = "la copie que garde ce personnage a complété le carnet : %d ajouts.",

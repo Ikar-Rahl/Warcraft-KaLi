@@ -8,6 +8,8 @@ GAME, SCAN, MAIN, CHECK, DB, NOTEBOOK, MINIMAP, SOUNDS, OPTIONS, FOLLOW, MODEL, 
                  "Core/Sounds", "UI/Options", "UI/Follow", "Core/Model", "Core/Text", "UI/Chat", "Core/Locale"))
 TOOLTIPS, WIDGETS, MARKERS, COUNTLINES, INIT = (
     f"recipe/addon/KaLiRecipe/{name}.lua" for name in ("UI/Tooltips", "UI/Widgets", "UI/Markers", "UI/CountLines", "Core/Init"))
+DETAIL = "recipe/addon/KaLiRecipe/UI/Detail.lua"
+REPORT = "recipe/addon/KaLiRecipe/UI/Report.lua"
 # One language a file since 2026-11-21 (Core/Locale.lua keeps the machinery)
 LOCALE_DEDE = "recipe/addon/KaLiRecipe/Locale/deDE.lua"
 LOCALE_ESES = "recipe/addon/KaLiRecipe/Locale/esES.lua"
@@ -242,4 +244,40 @@ BREAKS = [
     ("lean: the recipes' info made again at each change of the notebook", MODEL, 'function M:Invalidate()\n    self.cache = {}\nend\n', 'function M:Invalidate()\n    self.cache = {}\n    self.infos = nil\nend\n', 'test:lean'),
     ('notebook: a rank noted for a recipe not read, its info kept', MODEL, '    if info and info.noted == noted and info.filed == filed then\n', '    if info and info.filed == filed then\n'),
     ('notebook: a category noted for a recipe not read, its info kept', MODEL, '    if info and info.noted == noted and info.filed == filed then\n', '    if info and info.noted == noted then\n'),
+    # « Monnaies » in the filter (Ikar 2026-12-02: "filter by currency (gold, merchant, honor etc)")
+    ("prices: gold never counted", MODEL, '    if money and type(s.cost) == "number" and s.cost > 0 then\n        return true\n', '    if false then\n        return true\n', 'test:tests'),
+    ("prices: a checked currency keeps nothing", MODEL, '            if (c.currency and currencies[c.currency]) or (c.item and tokens[c.item]) then\n', '            if c.item and tokens[c.item] then\n', 'test:tests'),
+    ("prices: a checked token keeps nothing", MODEL, '            if (c.currency and currencies[c.currency]) or (c.item and tokens[c.item]) then\n', '            if c.currency and currencies[c.currency] then\n', 'test:tests'),
+    ("prices: gold alone checked isn't a filter", MODEL, '        filter.money or (filter.currencies and next(filter.currencies) ~= nil) or\n', '        (filter.currencies and next(filter.currencies) ~= nil) or\n', 'test:tests'),
+    ("prices: the profession's currencies without their icons", MODEL, '                    out.currencies[c.currency] = out.currencies[c.currency] or c.tex or false\n', '                    out.currencies[c.currency] = false\n', 'test:tests'),
+    ("prices: no « Monnaies » in the filter", NOTEBOOK, '    pricesMenu(root, m, f, toggle)\n', '    local _ = pricesMenu\n'),
+    ("prices: the tokens before the currencies", NOTEBOOK, '            return a.set == f.currencies\n', '            return a.set ~= f.currencies\n'),
+    ("prices: a checked currency gone in another profession, not to be unchecked", NOTEBOOK, '    for id in pairs(f.currencies) do\n        pays.currencies[id] = pays.currencies[id] or false\n    end\n', ''),
+    ("prices: a currency without the game's icon where none was seen", NOTEBOOK, '        entries[#entries + 1] = { set = f.currencies, key = id, icon = icon or gameIcon, name = name or unknown }\n', '        entries[#entries + 1] = { set = f.currencies, key = id, icon = icon, name = name or unknown }\n'),
+    ("prices: gold listed for a profession none was seen asking", NOTEBOOK, '    local money = pays.money or f.money\n', '    local money = true\n'),
+    ("filter: a button without the game's menu opens none", NOTEBOOK, '        frame.filter:SetScript("OnClick", function(self)\n            if MenuUtil and MenuUtil.CreateContextMenu then\n                MenuUtil.CreateContextMenu(self, generate)\n', '        frame.filter:SetScript("OnClick", function(self)\n            if false then\n                MenuUtil.CreateContextMenu(self, generate)\n'),
+    # Auctionator's « Coût » and « Gains » in the recipe's page (Ikar 2026-12-02: "the summ of componant that we see in
+    # the craft journal")
+    ("crafting prices: the vendor's price kept when the house's is lower", DETAIL, '        if vendor and auction and vendor > auction then\n            unit = auction\n        end\n', ''),
+    ("crafting prices: the house's cut not taken", DETAIL, '        gains = (auction or 0) * (info.made or 1) * AFTER_CUT - cost\n', '        gains = (auction or 0) * (info.made or 1) - cost\n'),
+    ("crafting prices: one sold for a craft that makes three", DETAIL, '        gains = (auction or 0) * (info.made or 1) * AFTER_CUT - cost\n', '        gains = (auction or 0) * AFTER_CUT - cost\n'),
+    ("crafting prices: the count a craft makes not in the model", MODEL, '        info.made = (self.data.made or EMPTY)[spell] or 1\n', '        info.made = 1\n'),
+    ("crafting prices: the count a craft makes not given to the model", MAIN, '        made = ns.MADE,\n', ''),
+    ("crafting prices: a price 10 days old not said", DETAIL, '(age > 10 and "AGE")', '(age > 100 and "AGE")'),
+    ("crafting prices: Auctionator's options ignored", DETAIL, '    return ns.Call(config.Get, option) ~= false\n', '    return true\n'),
+    ("crafting prices: the page not drawn again after a scan", DETAIL, '        ns.Later("notebookPrices", ns.Notebook.Refresh)\n', '        local _ = ns.Notebook.Refresh\n'),
+    # When Auctionator breaks (Ikar 2026-12-02: "gracefull failure if it break ? robustness ?"): no line rather than a
+    # wrong sum, and the API check names what
+    ("auctionator: a price that fails taken as none, a sum short of it shown", DETAIL, '        if badVendor or badAuction then\n            return nil\n        end\n', ''),
+    ("auctionator: an answer that isn't a number read as a price", DETAIL, '    if ok and (v == nil or type(v) == "number") then\n', '    if ok then\n'),
+    ("auctionator: its ages gone, every gain said to have no price", DETAIL, '        if type(api.GetAuctionAgeByItemID) == "function" and not badAge then\n', '        if not badAge then\n'),
+    ("auctionator: its check blind to a function gone", DETAIL, '        if type(api[name]) ~= "function" then\n', '        if false then\n'),
+    ("auctionator: its check blind to a function that fails", DETAIL, '        elseif name ~= "RegisterForDBUpdate" and select(2, price(api, name, SAMPLE_ITEM)) then\n', '        elseif false then\n'),
+    ("auctionator: its check blind to a word gone", DETAIL, '        if not word(key) then\n', '        if false then\n'),
+    # its own sentence in chat, not the API check's, which says the game (Ikar 2026-12-02, "Fix the 2")
+    ("auctionator: among the API check's assumptions again, the game blamed", CHECK, 'SelfCheck.Add("sounds", function()\n', 'SelfCheck.Add("auctionator", function()\n    return ns.Detail.CheckAuctionator()\nend)\nSelfCheck.Add("sounds", function()\n'),
+    ("auctionator: its change never said in chat", DETAIL, '    ns.Say(string.format(L.AUCTIONATOR_CHANGED, wrong[1]))\n', '    local _ = L.AUCTIONATOR_CHANGED\n'),
+    ("auctionator: its change said at every login", DETAIL, '        if d.auctionatorTold == key then\n            return\n        end\n', ''),
+    ("auctionator: said with all of it there", DETAIL, '    local _, wrong, note = Detail.CheckAuctionator()\n    if #wrong == 0 then\n        return\n    end\n', '    local _, wrong, note = Detail.CheckAuctionator()\n    wrong[1] = wrong[1] or "nothing"\n'),
+    ("auctionator: not in the bug report", REPORT, '        return ns.Detail.AuctionatorText()\n', '        return ""\n'),
 ]

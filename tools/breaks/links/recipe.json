@@ -47,6 +47,107 @@
    "part": "smoke"
   }
  },
+ "auctionator: a price that fails taken as none, a sum short of it shown": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: among the API check's assumptions again, the game blamed": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: an answer that isn't a number read as a price": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: its ages gone, every gain said to have no price": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: its change never said in chat": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: its change said at every login": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: its check blind to a function gone": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: its check blind to a function that fails": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: its check blind to a word gone": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: not in the bug report": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "auctionator: said with all of it there": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: Auctionator's options ignored": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: a price 10 days old not said": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: one sold for a craft that makes three": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: the count a craft makes not given to the model": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: the count a craft makes not in the model": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: the house's cut not taken": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: the page not drawn again after a scan": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "crafting prices: the vendor's price kept when the house's is lower": {
+  "recipe": {
+   "part": "restart"
+  }
+ },
+ "filter: a button without the game's menu opens none": {
+  "recipe": {
+   "at": "local texts, byText = menu(185)",
+   "part": "smoke"
+  }
+ },
  "gear: a second click doesn't close them": {
   "recipe": {
    "at": "a second click closes it",
@@ -276,6 +377,36 @@
  "options window: « Suivre » ticked there doesn't dock": {
   "recipe": {
    "at": "« Suivre » ticked in the window docks the notebook",
+   "part": "smoke"
+  }
+ },
+ "prices: a checked currency gone in another profession, not to be unchecked": {
+  "recipe": {
+   "at": "checked, it stays listed in a profession that has none, with the game's icon, to be unchecked",
+   "part": "smoke"
+  }
+ },
+ "prices: a currency without the game's icon where none was seen": {
+  "recipe": {
+   "at": "checked, it stays listed in a profession that has none, with the game's icon, to be unchecked",
+   "part": "smoke"
+  }
+ },
+ "prices: gold listed for a profession none was seen asking": {
+  "recipe": {
+   "at": "no « Or » where no price in gold was seen",
+   "part": "smoke"
+  }
+ },
+ "prices: no « Monnaies » in the filter": {
+  "recipe": {
+   "at": "« Monnaies » between « Sources » and « Possession »",
+   "part": "smoke"
+  }
+ },
+ "prices: the tokens before the currencies": {
+  "recipe": {
+   "at": "gold first, then the currency, then the item given in exchange:",
    "part": "smoke"
   }
  },

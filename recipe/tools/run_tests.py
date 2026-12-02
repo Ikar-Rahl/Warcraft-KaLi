@@ -38,8 +38,8 @@ KaLi Quest):
 Run with: python -I recipe/tools/run_tests.py
 --addons <dir> runs on a copy, for experiments: recipe/addon is linked into the game.
 --only <part>[,<part>] runs parts of it alone, after the compile (tools/kali/checks.py, "The parts of a run"): static
-(5 to 11 and 13, --at <check> one of them: api, globals, methods, enums, needs, package, nan, secret, data, strings,
-sounds), tests (3), smoke (4 with the shared code's, the labels' and the restarts' checks after it; --at <text> the
+(5 to 11, 13 and 16, --at <check> one of them: api, globals, methods, enums, needs, package, nan, secret, data,
+strings, sounds, auctionator), tests (3), smoke (4 with the shared code's, the labels' and the restarts' checks after it; --at <text> the
 smoke's one block whose check says that text), shared (the shared code's checks after a login alone), labels (14 after
 a login alone), restart (12, after the whole smoke, less than a second), lean (15). tools/breaks.py runs each
 deliberate break against the part linked to it, in seconds.
@@ -54,7 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from kali import checks, game  # noqa: E402
-from kali.paths import RECIPE, REFERENCE  # noqa: E402
+from kali.paths import GAME, RECIPE, REFERENCE  # noqa: E402
 
 ADDON = "KaLiRecipe"
 RECIPE_LUA = RECIPE / "tools/lua"
@@ -351,6 +351,61 @@ def restart_problems(lua, load_addon):
 PARTS = ("static", "tests", "smoke", "shared", "labels", "restart", "lean")
 
 
+# 16. What UI/Detail.lua copies of Auctionator for the recipe's « Coût » and « Gains », against the installed
+# Auctionator's own files (Ikar 2026-12-02: "Ease of maintainance ?"): each rule as its code says it, and every function,
+# option and word the page reads of it (ns.Detail.AUCTIONATOR). After an Auctionator update, what it changed fails here,
+# named: read its code again, change Detail.CraftPrices to match, then the line below. Not installed: nothing compared.
+AUCTIONATOR_RULES = [
+    ("Source/Constants/Main.lua", "AfterAHCut = 0.95,", "the house's cut (AFTER_CUT)"),
+    ("Source_Mainline/CraftingInfo/Main.lua", "local unitPrice = vendorPrice or auctionPrice",
+     "a reagent at its vendor price, else its auction price"),
+    ("Source_Mainline/CraftingInfo/Main.lua",
+     "if Auctionator.Constants.IsForever and vendorPrice and auctionPrice and vendorPrice > auctionPrice then",
+     "on Forever, the auction price when lower"),
+    ("Source_Mainline/CraftingInfo/Professions.lua", "return currentAH * count * Auctionator.Constants.AfterAHCut - toCraft",
+     "Forever's gains: the auction price times the count, less the cut, less the cost"),
+    ("Source_Mainline/CraftingInfo/Professions.lua", "local count = schematicForm.recipeSchematic.quantityMin",
+     "the count, what one craft makes at least (ns.MADE)"),
+    ("Source/CraftingInfo/Main.lua", "elseif age == nil then", "the warning for no price"),
+    ("Source/CraftingInfo/Main.lua", "elseif age > 10 then", "the warning for a price 10 days old"),
+    ("Source_Mainline/CraftingInfo/Mixins/Professions.lua",
+     "Auctionator.Config.Get(Auctionator.Config.Options.CRAFTING_INFO_SHOW)", "its crafting lines shown by its option"),
+]
+
+
+def auctionator_problems(lua, root=None):
+    """Returns the problems, the installed version (None: not installed) and how many things were compared."""
+    root = root or GAME / "Interface/AddOns/Auctionator"
+    if not (root / "Auctionator.toc").exists():
+        return [], None, 0
+
+    def text(rel):
+        path = root / rel
+        return path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+
+    version = re.search(r"^## Version: (\S+)", text("Auctionator.toc"), re.M)
+    problems = [f"auctionator: {why} changed: {rel} no longer says « {line} »" for rel, line, why in AUCTIONATOR_RULES
+                if line not in text(rel)]
+    spec = lua.eval("KaLiRecipeDev.ns.Detail.AUCTIONATOR")
+    api = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in root.glob("Source*/API/v1/*.lua"))
+    config = text("Source/Config/Main.lua")
+    compared = len(AUCTIONATOR_RULES)
+    for name in spec["api"].values():
+        compared += 1
+        if f"function Auctionator.API.v1.{name}(" not in api:
+            problems.append(f"auctionator: Auctionator.API.v1.{name}, which the page reads, is gone")
+    for key in spec["options"].values():
+        compared += 1
+        if f"{key} = " not in config:
+            problems.append(f"auctionator: its option {key}, which the page follows, is gone")
+    for key in spec["words"].values():
+        for locale in ("enUS", "frFR"):
+            compared += 1
+            if f'L["{key}"]' not in text(f"Locales/{locale}.lua"):
+                problems.append(f"auctionator: its word {key}, which the page shows, is gone from its {locale}")
+    return problems, version and version.group(1), compared
+
+
 def part_static(sources, at):
     needs_path = ADDONS / NEEDS_FILE
     # What the shipped code takes from the game, its nan and its secret values: Data/ left out, the needs list and
@@ -380,7 +435,16 @@ def part_static(sources, at):
         print(f"sounds: {n_sounds} offered, against this build's tables and the bench's list, {len(problems)} problems")
         return problems
 
-    return checks.run_static(found + [("data", data), ("strings", strings), ("sounds", sounds)], at)
+    def auctionator():
+        problems, version, compared = auctionator_problems(lua())
+        if version is None:
+            print("auctionator: not installed in the game, nothing compared")
+        else:
+            print(f"auctionator: version {version}, {compared} things the page copies or reads of it, {len(problems)} problems")
+        return problems
+
+    return checks.run_static(found + [("data", data), ("strings", strings), ("sounds", sounds), ("auctionator", auctionator)],
+                             at)
 
 
 def restarts_of(lua, load_addon):

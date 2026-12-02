@@ -242,6 +242,55 @@ local function followTooltip(self)
         ns.G("VIDEO_OPTIONS_DISABLED", "Désactivé"), on and { 0.1, 1, 0.1 } or W.GRAY }, { L.ALSO_IN_OPTIONS, W.GRAY } })
 end
 
+-- « Monnaies » (Ikar 2026-12-02: "filter by currency (gold, merchant, honor etc)"): what this profession's vendors
+-- and trainers were seen asking, by the game's names and icons: gold first, then each currency, then each item given in
+-- exchange. One checked stays listed after a change of profession, so it can be unchecked.
+local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:0|t "
+
+local function pricesMenu(root, m, f, toggle)
+    f.currencies, f.tokens = f.currencies or {}, f.tokens or {}
+    local pays = m:PaymentsOf(currentSkill() or 0)
+    for id in pairs(f.currencies) do
+        pays.currencies[id] = pays.currencies[id] or false
+    end
+    for item in pairs(f.tokens) do
+        pays.tokens[item] = pays.tokens[item] or ns.Call(C_Item.GetItemIconByID, item) or false
+    end
+    local unknown = ns.G("UNKNOWN", "Inconnu")
+    local entries = {}
+    for id, icon in pairs(pays.currencies) do
+        local name, gameIcon = ns.Game.Currency(id)
+        entries[#entries + 1] = { set = f.currencies, key = id, icon = icon or gameIcon, name = name or unknown }
+    end
+    for item, icon in pairs(pays.tokens) do
+        entries[#entries + 1] = { set = f.tokens, key = item, icon = icon, name = m.game:ItemName(item) or unknown }
+    end
+    table.sort(entries, function(a, b)
+        if a.set ~= b.set then
+            return a.set == f.currencies
+        end
+        if a.name ~= b.name then
+            return ns.TextLess(a.name, b.name)
+        end
+        return a.key < b.key
+    end)
+    local money = pays.money or f.money
+    if not money and #entries == 0 then
+        return
+    end
+    root:CreateTitle(ns.G("CURRENCY", "Monnaies"))
+    if money then
+        root:CreateCheckbox(GOLD_ICON .. ns.G("BONUS_ROLL_REWARD_MONEY", "Or"), function()
+            return f.money == true
+        end, toggle(f, "money"))
+    end
+    for _, e in ipairs(entries) do
+        root:CreateCheckbox((e.icon and string.format("|T%s:0|t ", e.icon) or "") .. e.name, function()
+            return e.set[e.key] == true
+        end, toggle(e.set, e.key))
+    end
+end
+
 local function filterMenu(root)
     local m = ns.book
     local f = view.filter
@@ -271,6 +320,7 @@ local function filterMenu(root)
             return f.sources[kind] == true
         end, toggle(f.sources, kind))
     end
+    pricesMenu(root, m, f, toggle)
     root:CreateTitle(L.FILTER_OWNED)
     root:CreateCheckbox(L.OWNED_MINE, function()
         return f.owned.mine == true
@@ -474,20 +524,21 @@ local function build()
         ns.Later("notebookSearch", Notebook.Refresh)
     end)
     local dropdown = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("WowStyle1FilterDropdownTemplate")
+    local function generate(_, root)
+        ns.SafeCall(filterMenu, root)
+    end
     if dropdown and MenuUtil then
         frame.filter = W.Frame("DropdownButton", frame, "WowStyle1FilterDropdownTemplate")
-        if frame.filter.SetupMenu then
-            frame.filter:SetupMenu(function(_, root)
-                ns.SafeCall(filterMenu, root)
-            end)
-        end
     else
         frame.filter = W.Frame("Button", frame, "UIPanelButtonTemplate")
+    end
+    -- The game's filter button opens its menu itself; a button without, as a context menu on a click.
+    if frame.filter.SetupMenu then
+        frame.filter:SetupMenu(generate)
+    else
         frame.filter:SetScript("OnClick", function(self)
             if MenuUtil and MenuUtil.CreateContextMenu then
-                MenuUtil.CreateContextMenu(self, function(_, root)
-                    ns.SafeCall(filterMenu, root)
-                end)
+                MenuUtil.CreateContextMenu(self, generate)
             end
         end)
     end

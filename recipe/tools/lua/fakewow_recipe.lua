@@ -58,6 +58,16 @@ VIDEO_OPTIONS_ENABLED = "Activé"
 VIDEO_OPTIONS_DISABLED = "Désactivé"
 MINIMAP_LABEL = "Minicarte"
 PERCENTAGE_STRING = "%d%%"
+BONUS_ROLL_REWARD_MONEY = "Or"
+CURRENCY = "Monnaies"
+UNKNOWN = "Inconnu"
+-- Currencies as the game gives them: F.currencies[id] = { name, iconFileID }.
+F.currencies = {}
+C_CurrencyInfo = {
+    GetCurrencyInfo = function(id)
+        return F.currencies[id]
+    end,
+}
 -- Blizzard_SharedXML/FormattingUtil.lua's.
 function FormatPercentage(percentage, roundToNearestInteger)
     percentage = percentage * 100

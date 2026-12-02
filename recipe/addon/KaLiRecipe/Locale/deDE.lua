@@ -197,6 +197,7 @@ OWN.deDE = {
     OPT_DIAG = "Diagnose",
     ERROR_LINE = "Ein Fehler ist aufgetreten. Gebt /kr errors ein, um Details zu sehen.",
     API_NOT_AS_ASSUMED = "Das Spiel antwortet nicht ganz so, wie das Addon erwartet, daher kann manches Angezeigte falsch sein. Gebt /kr report ein, um es zu melden.",
+    AUCTIONATOR_CHANGED = "Auctionator antwortet nicht mehr wie erwartet (%s): Seine Zeilen auf der Seite eines Rezepts können fehlen. Eine neue Version von Auctionator kann das geändert haben; „Fehler melden“ in den Optionen von KaLi Recipe lässt es uns wissen.",
     DB_REFUSED = "Gespeicherte Daten unlesbar oder neuer als das Addon (%s). Sie bleiben unberührt, und das Addon tut nichts.",
     DB_RESTORED = "Die Datei des Rezeptbuchs fehlte: Sie ist aus der Kopie wiederhergestellt, die dieser Charakter aufbewahrt (%s, %s).",
     DB_RECOVERED = "Die Kopie, die dieser Charakter aufbewahrt, hat das Rezeptbuch ergänzt: %d Einträge hinzugefügt.",
