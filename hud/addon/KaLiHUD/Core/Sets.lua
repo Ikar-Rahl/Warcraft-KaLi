@@ -37,10 +37,19 @@ for _, key in ipairs(ns.PRESET_KEYS) do
     LOOK[key] = true
 end
 local BEHAVIOUR = { minimapAutoZoom = true, chatPeekOnType = true, meterUnfoldCombat = true, folderCombatClose = true,
-    hideExternalXP = true, manaPerSecond = true, foldAnim = true, foldSound = true, folderSound = true }
+    hideExternalXP = true, manaPerSecond = true, foldAnim = true, foldSound = true, folderSound = true,
+    chatShowTime = true }
+-- (which kinds of message show the folded chat, and how: DB.CHAT_KINDS' options)
+for _, kind in ipairs(DB.CHAT_KINDS) do
+    BEHAVIOUR[kind.show], BEHAVIOUR[kind.showWord] = true, true
+    if kind.showNpc then
+        BEHAVIOUR[kind.showNpc] = true
+    end
+end
 -- What is no setting but how things stand: the chat and the meter folded or not, the padlock shut or open. Neither
 -- kept in a set nor taken from one: a set from another player folded the chat and opened the padlock of whoever
--- applied it (the review of 2026-11-19).
+-- applied it (the review of 2026-11-19). (The chat's trigger words are no setting either: each character's own, kept
+-- apart, `chatWords`, which no set holds.)
 local STATE = { chatFolded = true, meterFolded = true, slotsLocked = true }
 -- The tables the bar's undo doesn't follow (UI/Hub/History.lua's own are the six others), which a set that fails
 -- half way puts back itself.

@@ -87,6 +87,12 @@ function Debug.TraceEvent(event, ...)
     if not (d and d.debug and d.events) or Debug.muted then
         return
     end
+    -- a chat message: its kind alone, not what was said nor by whom, which the bug report would carry (the review of
+    -- 2026-12-01)
+    if event:find("^CHAT_MSG_") then
+        push(stamp() .. " [event] " .. event)
+        return
+    end
     local parts = {}
     for i = 1, select("#", ...) do
         parts[#parts + 1] = describe((select(i, ...)))

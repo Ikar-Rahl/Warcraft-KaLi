@@ -706,6 +706,26 @@ F.ExitEditMode()
 F.RunTimers()
 F.RunScript(cart, "OnClick", "LeftButton")
 expect(not ns.db.options.chatFolded and cart.tip == L.WIN_FOLD, "clicking the cartouche doesn't unfold the chat")
+-- The folded chat shown for a message (the scenario chat): its arrow says it folds it, and folds it back, the chat
+-- still folded for the player
+do
+    local o, arrow = ns.db.options, ns.Windows.Cartouche("ChatFrame1")
+    local was, anim, hold = o.chatFolded, o.foldAnim, F.holdTickers
+    o.chatFolded, o.foldAnim, F.holdTickers = true, false, true
+    ns.ApplyAll()
+    F.RunTimers()
+    F.Fire("CHAT_MSG_WHISPER", "tu viens ?", "Mira", "", "", "", "", 0, 0, "", 0, 1, "Player-1-000000AA")
+    F.RunTimers()
+    expect(arrow:IsShown() and arrow.tip == L.WIN_FOLD and ns.Windows.Progress("ChatFrame1") == 0,
+        "the arrow of the chat shown for a message doesn't say it folds it: " .. tostring(arrow.tip))
+    F.RunScript(arrow, "OnClick", "LeftButton")
+    F.RunTimers()
+    expect(o.chatFolded == true and arrow.tip == L.WIN_UNFOLD and ns.Windows.Progress("ChatFrame1") == 1,
+        "the arrow of the chat shown for a message doesn't fold it back, the chat still folded for the player")
+    o.chatFolded, o.foldAnim, F.holdTickers = was, anim, hold
+    ns.ApplyAll()
+    F.RunTimers()
+end
 -- Another tab picked: the dock hides ChatFrame1 and shows that window, which the plate holds as the chat; folding
 -- hides it too, and unfolding gives every docked window back.
 F.PickChatTab(ChatFrame2)
@@ -7440,7 +7460,7 @@ end
 do
     local page = ns.Options.page
     expect(page and F.settingsLayout == nil and F.settingsCategory == nil and F.settingsRegistered == page.category
-        and #F.settingsPages == 3, "the options page puts something in the game's own lists of settings")
+        and #F.settingsPages == 4, "the options page puts something in the game's own lists of settings")
     SettingsPanel:Hide()
     slash("options")
     expect(SettingsPanel:IsShown() and F.settingsPage == page.category and page.frame:IsShown()
@@ -7467,7 +7487,8 @@ do
         F.RunTimers()
         expect(off and ns.db.options.plate == true, "a part's box on the options page doesn't turn it off and on")
     end
-    -- Two pages under it, each as tall as the game's options show: « Préréglages », then « Comportement et sons »
+    -- Three pages under it, each as tall as the game's options show: « Préréglages », then « Comportement et sons »,
+    -- then « Discussion » (which messages show the folded chat: the scenario kinds)
     expect(sets and sets.category and sets.category.parent == page.category and sets.category.name == L.SET_TITLE
         and behaviour and behaviour.category and behaviour.category.parent == page.category
         and behaviour.category.name == L.OPTIONS_BEHAVIOUR,

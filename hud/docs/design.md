@@ -4445,3 +4445,118 @@ the research's « The first version, case by case ».
   every language) and the scenario rows (the target's rows on the cards and in the tooltip, a roll shown and its sums,
   the leads, the Défense card, a caster below); thirteen breaks set again on the code as it is, one gone with its
   rule, twenty-eight new, all caught. Not seen in game.
+
+## The folded chat shown for a message, 2026-12-01
+
+Ikar: "a small feature, can we make the chat panel auto expand on whispers ? Yells ? Something else ? Separating npc
+from player yells ? What else could auto trigger opening ?" Until then the folded chat showed by itself only while a
+line was typed (`chatPeekOnType`), and a message only added to the count in its arrow's tooltip; a whisper gave the
+game's sound and nothing to see (the game flashes a tab only for a window that is hidden, and a folded chat is
+see-through, not hidden).
+
+- **His rulings.** Of the kinds offered: "let's have option, first, by type, then, for each type "including NCP", and
+  "Only when your are trigger words" one list of trigger words, by default your first and last name, list always case
+  insensitive, user may add." Of the page's two sketches (a grid of boxes, a dropdown a kind): "option A, checkbox, not
+  creature, NPC, clearer, also, trigger words before chanels"; "What cannaux mean ?" (the game's word for its numbered
+  channels: the line now names two of them, « Canaux (Général, Commerce…) »); "repli apres shoudl also have an infinit
+  value" (the slider's top, « Jamais »).
+- **The kinds** (`DB.CHAT_KINDS`, ten, in the game's own chat settings' words): « Chuchoter » (with the Battle.net
+  whispers; its NPCs' the creatures' and the bosses' whispers), « Groupe » (with its leader's; an NPC's line in the
+  party), « Raid » (its leader's, the raid warnings), « Instance », « Guilde », « Officier », « Dire », « Crier », «
+  Emote » (text emotes too; the creatures' and the bosses'), « Canaux ». Each three options, `chatShow<Kind>`, `…Npc`
+  where the game has such messages (five kinds), `…Word`. As they start: whispers (the NPCs' too), party, raid and
+  instance on; guild, officer, Say, Yell and the channels on with a trigger word only; emotes off. His to change: he
+  took the sketch's ticks as drawn.
+- **What shows it** (`UI/Windows.lua`, `opens`): the kind on; a creature's message where the kind takes them; not a line
+  of the player's own (its sender's GUID the player's); a kind one of the chat's windows shows, any docked with it (the
+  game has each window listen to the events of the kinds ticked in its own settings, `Frame:IsEventRegistered`; every
+  window listens to the channels' event, so a channel is looked for in the window's `channelList` and `zoneChannelList`,
+  as the game's own handler does); and a trigger word where the kind asks for one. Shown as typing shows it, the fold
+  animated, in a fight as out of one.
+- **How long** (`chatShowTime`, a slider, 15 s as it starts, 5 to 60, then « Jamais », `DB.CHAT_SHOW_FOREVER`): counted
+  from the last message that shows it; kept while the pointer is on the chat (asked again each second); its arrow, which
+  says « Replier la fenêtre » there, folds it back at once and leaves it the player's folded chat (my first word to him
+  had been that the click kept it open: the arrow says the contrary). The count in the tooltip starts again once the
+  chat has been shown, for a message, by a click or while a line was typed (it stayed after typing).
+- **The trigger words** (`Windows.Words`, `SetWords`, `holdsWord`). The character's first name and its surname are not
+  kept as words but as two switches (`chatWordFirst`, `chatWordLast`): the settings are the account's, and each
+  character has its own names; a name taken out of the list is off, typed back it is on again. The names as Blizzard's
+  NameUtil reads them for this build (`UnitNameUnmodified`: the name, then the surname; both in the name where names are
+  unique by region, cut at `Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR`): read in its code,
+  not seen in game. The player's own words in `chatWords`, commas between them, 400 bytes at the most (`DB.TEXTS`,
+  checked at load). Compared as whole words, or words in a row for a trigger of several, without capitals or accents
+  (`ns.Fold`): « Ikarus » isn't « Ikar », « CLE » is « clé ». What a link, a colour or a picture hides doesn't count, a
+  link's own words do; the signs of several bytes (no-break spaces, « », ’, …) are spaces. A word in another alphabet,
+  whose capitals `ns.Fold` doesn't know, is compared by the game's `strcmputf8i`. Neither kept in a set nor taken from
+  one: another player's set would put its words in place of one's own.
+- **What can't be told.** This build may hide a message's text and sender from addons (`SecretInChatMessagingLockdown`
+  on the chat events; the kind is never hidden): a kind asking for a trigger word shows nothing then, a kind that asks
+  for none shows the chat all the same. When the game does so in Forever isn't known. A language written without spaces
+  between words has no whole words to compare.
+- **The page** (`UI/Options.lua`, `chatRows`; « Discussion », the third under KaLi HUD's): the trigger words first, in a
+  text box (kept once Enter is pressed or the box left, Escape puts back); the three columns' words, « Déplier », « PNJ
+  aussi », « Seulement avec un mot déclencheur »; a line a kind, its last two boxes greyed while the first is unticked,
+  no box for the NPCs where the game has no such messages; « Repli après »; the reset, which leaves the words, the
+  player's own. Three kinds of row for it in the shared page (`shared/addon/Page.lua`: `checks`, `captions`, `text`),
+  written apart from the tree while another session held that file.
+- **Not done:** the chat kept open a moment after a line is sent (it folds as Enter is pressed, as before); a mark on
+  the folded chat's arrow for the messages counted.
+  Held: the scenarios chat (what shows it and for how long), words (the list) and kinds (the page); fifty-four breaks,
+  all caught. Not seen in game.
+- **The review and his answers** (2026-12-01; the review found ten defects and two slow paths). Of the player's own line
+  reopening the chat: "I tested with own message, does not reopen, are you sure ?" Yes as he tested it: a line's sender
+  is the player's GUID, left out. The risk was only while the game hides senders (a fight's lockdown,
+  `SecretInChatMessagingLockdown`; when in Forever, unknown): then a line come within 2 s of the player sending one is
+  taken for the player's (`SENT_GRACE`, `sentAt` set as the chat's box loses the keyboard). "Make the settings common
+  across character, but trigger words per character": the kinds and the time stay the account's settings; the words left
+  the options for a table of their own, `chatWords`, a text by character (`ns.CharKey()`), checked at load (400 bytes at
+  the most, `DB.WORDS_BYTES`); a character with none has its first name and surname; its names are words as any other,
+  taken out for it alone (the two switches of the first version gone). So they are in no set, and no longer in the bug
+  report, which lists the options (they are often names: the report says none goes in it). "Yeah, no switching tabs": a
+  message for a docked window whose tab isn't the one picked shows the chat on the tab picked, as before. "no, keep boss
+  whisper, simpel rule": the bosses' whispers stay with the NPCs' whispers. "gryed unclickable abviously": a greyed box
+  of a line isn't ticked by a click on its name (the shared page's `checks`, as the Quest session did for single boxes
+  the same day).
+  "fix the rest": the words' box takes any length (300 letters, against the 400 bytes a list keeps, cut a long list as
+  the box was left); a line the game keeps out of the chat for a scene's black bars (its sixteenth value) shows nothing;
+  the time over while a line is typed, the chat waits, whether typing shows it or not; the template's clearing of the
+  selection kept as the box is left (moot: the text set again clears it, so no break can see it); the page's boxes and
+  slider draw nothing again (each tick had re-applied the whole HUD, the reset thirty-one times), the reset now
+  refreshing the page itself; a guarded call with more than six arguments, every chat message, makes no table nor
+  function any more (`shared/addon/Core.lua`, a stash reused, each value taken out as handed on); the debug log has a
+  chat message's kind, not its text nor its sender (`shared/addon/Debug.lua`); the arrow's word while the chat is shown
+  for a message checked in the smoke; the colour codes' removal held by a break; the changelog in the game's English
+  words (« Guild Chat », « Officer Chat »).
+  "for emote, the trigegr worlds rule shoudl be replaced by the "emote targeting you". Trigger world make no sense here.
+  No need to redo the structure, just change the logic and the tooltip.": the Emote line's third box
+  (`chatShowEmoteWord`, its column still « Seulement avec un mot déclencheur ») asks for an emote aimed at the
+  character, its tooltip « Seulement si l'emote vous vise. » (`kind.target`, `aimedAtYou`): the message's fifth value,
+  `playerName2`, the character's name, its realm aside, with or without its surname. Warcraft Wiki: for the players'
+  emotes "The target name when there are two users involved, otherwise the same as playerName or an empty string"; for a
+  raid boss's, "Name of the targeted player"; for a creature's, "the player triggering the NPC emote". A free emote (/e)
+  has no target: never. Not seen in game: a /wave aimed at the character is to be tried.
+  "make the minimum opening 3sec": « Repli après » from 3 s, by the second, to 60, then « Jamais »
+  (`DB.CHAT_SHOW_FOREVER`, 61). Held: the scenarios chat, words and kinds, the smoke's block of the arrow; fifty-six
+  breaks of the HUD and fourteen of the shared code, all caught. Not seen in game.
+  Seen in game (Ikar 2026-12-01): "it works, except the emote, emote I am targeted do not open the chat. when I select
+  emote and only when I am the target. theses two checkbox shoudl alos be on by default". The Emote line now starts with
+  « Déplier » and its third box ticked. The game's own code never reads a text emote's second name, so what Forever puts
+  there isn't known from here: the comparison now takes any name that starts with the character's first name (with a
+  realm or a surname after it, « Ikar-Royaume », « Ikar Rahl »), in case the name came so. Asked of him: the values of a
+  /wave aimed at him and of one aimed at no one, by a line of /run, to see what the game gives.
+  His capture (/run, a /wave aimed at him): « EMOTE: Lilium Rahl vous fait signe. | Lilium Rahl | [] »: the second name
+  comes empty for a player's text emote. So the sentence tells it: the game builds each text emote from its
+  EmotesTextData, one sentence an emote and a way it goes (RelationshipFlags 1 and 9 aimed at you, his and hers; 0, 4,
+  8, 12 aimed at someone else or at no one), and « %s vous fait signe. » is the one aimed at you. Data/Emotes.lua keeps
+  them, this build's, the client's language alone built at load (hud/tools/make_emotes.py, from wago.tools into
+  tools/.cache/db2/, the reference copies left as they are; the static check « emotes » compares, or says it couldn't
+  measure). A message's sender's name put back as %s, its realm aside where the sentence has none, must be one of them
+  (`saysAtYou`). A sentence the game also says otherwise tells nothing and is left out (frFR keeps 238 of 266: « %s vous
+  fait signe de suivre. » is said to everyone too). The second name still counts for an NPC's or a boss's emote, which
+  the wiki says names its target. Not seen in game.
+  Every client's language (Ikar 2026-12-02, asked whether the list covered all of them: "yes, go, as long as we do not
+  have to support the translations"): the game's six others besides the five the addon speaks (Italian's are the English
+  ones, as the game has them), its own sentences, nothing of the addon's to translate. Korean writes the particle after
+  the name as the game picks it, « %s|1이;가; », each form kept (467 sentences); a name declined (Russian, nine) or a
+  French elision (one), which only the game's grammar rebuilds, left out. Only the client's language makes its table at
+  load; the file holds the eleven.

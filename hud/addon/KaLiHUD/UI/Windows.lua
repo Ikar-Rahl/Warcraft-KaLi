@@ -35,12 +35,32 @@ local state = {}
 local unread = 0
 local typing = false
 local inCombat = false
+-- The folded chat shown for a message (further down), and the timer that folds it back; when the player last sent a
+-- line, as far as the chat's box tells (it lost the keyboard).
+local called = false
+local callTimer
+local sentAt = -math.huge
 
+-- The messages the folded chat counts.
 local CHAT_EVENTS = {
     "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
     "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
     "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
 }
+-- Each event to its kind among those that may show the folded chat (Core/DB.lua's CHAT_KINDS), a creature's told
+-- from a player's; the counted ones.
+local KIND_OF, FROM_CREATURE, COUNTED = {}, {}, {}
+for _, kind in ipairs(ns.DB.CHAT_KINDS) do
+    for _, event in ipairs(kind.events) do
+        KIND_OF[event] = kind
+    end
+    for _, event in ipairs(kind.creatures or {}) do
+        KIND_OF[event], FROM_CREATURE[event] = kind, true
+    end
+end
+for _, event in ipairs(CHAT_EVENTS) do
+    COUNTED[event] = true
+end
 
 local function isFolded(name)
     local o = ns.db.options
@@ -48,11 +68,20 @@ local function isFolded(name)
         return false
     end
     if name == "ChatFrame1" then
-        return o.chatFolded and not (o.chatPeekOnType and typing)
+        return o.chatFolded and not (o.chatPeekOnType and typing) and not called
     elseif name == "DamageMeter" then
         return o.meterFolded and not (o.meterUnfoldCombat and inCombat)
     end
     return false
+end
+
+-- The chat no longer shown for a message: its timer let go.
+local function uncall()
+    if callTimer then
+        callTimer:Cancel()
+        callTimer = nil
+    end
+    called = false
 end
 
 -- How far a window is folded away as seen, 0 (open) to 1 (folded): on its way while its fold is animated.
@@ -514,10 +543,18 @@ end
 -- Before each layout: a window whose fold changed sets off, animated if it stands on the plate, else is there at once.
 function Windows.Begin()
     local o = ns.db.options
+    -- (the chat no longer folded, whatever unfolded it: nothing shows it for a message)
+    if called and not o.chatFolded then
+        uncall()
+    end
     for name in pairs(SPECS) do
         local st = state[name] or {}
         state[name] = st
         local target = isFolded(name) and 1 or 0
+        -- the chat shown, by a click, by typing or for a message: its lines seen, none left to count
+        if name == "ChatFrame1" and target == 0 then
+            unread = 0
+        end
         if st.target ~= target then
             local animate = st.target ~= nil and st.onPlate and o.windowFold and o.foldAnim
                 and not Frames.IsEditing()
@@ -611,13 +648,323 @@ function Windows.Sync(art, fast)
     end
 end
 
+-- ---------- The folded chat shown for a message ----------
+-- Ikar 2026-12-01: "can we make the chat panel auto expand on whispers ? Yells ? Something else ? Separating npc from
+-- player yells ?", then: "let's have option, first, by type, then, for each type "including NCP", and "Only when your
+-- are trigger words" one list of trigger words, by default your first and last name, list always case insensitive,
+-- user may add." A message of a kind that is on (Core/DB.lua's CHAT_KINDS; a creature's where the kind takes them;
+-- one holding a trigger word where the kind asks for one) shows the folded chat as typing does, for chatShowTime
+-- seconds after the last such message, in a fight as out of one; its arrow folds it back before that. Not for a line
+-- of the player's own, nor for a kind none of the chat's windows shows, nor for one the game itself keeps out of the
+-- chat. The settings are the account's, the trigger words each character's own ("Make the settings common across
+-- character, but trigger words per character"). An emote asks to be aimed at you instead of a trigger word.
+-- A message come for a docked window whose tab isn't the one picked shows the chat on the tab picked: no tab is
+-- picked for the player ("no switching tabs").
+
+local function trim(s)
+    return (s:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", ""))
+end
+
+-- A text as its words alone, without capitals or accents (ns.Fold), a space before and after each: « Tu viens,
+-- Ikar ? » is " tu viens ikar ". What a link, a colour or a picture hides goes first (a link's own words stay); the
+-- signs made of several bytes (the no-break spaces, « », ’, …) count as the spaces they stand for. A letter is told
+-- by its bytes: %a and %s follow the C library's locale, which knows no accent, or takes half of one for a space.
+local function wordsOf(text)
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|H.-|h", ""):gsub("|[TAK].-|[tak]", "")
+        :gsub("|[hrn]", " "):gsub("\194[\160-\191]", " "):gsub("\226\128[\128-\191]", " ")
+    text = ns.Fold(text):gsub("[^0-9a-z\128-\255]+", " ")
+    return " " .. text:match("^ ?(.-) ?$") .. " "
+end
+local NO_WORD = wordsOf("")
+
+-- The character's own first name and surname, as the game gives them (its NameUtil: a unit's name, then its surname;
+-- both in the name where names are unique by region, cut there at the game's own separator): the name as it is
+-- written by others, not as the game may show it instead.
+local function ownNames()
+    local name, surname = ns.Plain(UnitNameUnmodified("player"))
+    if type(name) ~= "string" then
+        return nil
+    end
+    local consts = Constants and Constants.CharacterNameSeparatorConsts
+    local sep = consts and consts.CHARACTERNAME_SURNAME_SEPARATOR
+    if type(sep) == "string" and sep ~= "" then
+        local at = name:find(sep, 1, true)
+        if at and at > 1 and at + #sep <= #name then
+            return name:sub(1, at - 1), name:sub(at + #sep)
+        end
+    end
+    return name, type(surname) == "string" and surname ~= "" and surname or nil
+end
+
+-- A list as typed: its words, each once whatever its capitals, in their order, with nothing but spaces round them.
+local function parse(text)
+    local list, seen = {}, {}
+    for word in tostring(text or ""):gmatch("[^,;\n]+") do
+        word = trim(word)
+        local key = wordsOf(word)
+        if key ~= NO_WORD and not seen[key] then
+            seen[key] = true
+            list[#list + 1] = word
+        end
+    end
+    return list
+end
+
+-- Whose the words are (Ikar 2026-12-01: "trigger words per character"): the character's.
+local function wordsKey()
+    return ns.CharKey()
+end
+
+-- The character's trigger words as it has them: its own list, or, while it has none, its first name and surname ("by
+-- default your first and last name").
+local function savedWords()
+    local saved = ns.db.chatWords[wordsKey()]
+    if type(saved) == "string" then
+        return saved
+    end
+    local first, last = ownNames()
+    return first and (last and first .. ", " .. last or first) or ""
+end
+function Windows.Words()
+    return parse(savedWords())
+end
+
+-- The list as the character's own, commas between its words, each once; what is over the bytes it holds left out by
+-- whole words. Its names are words as any other: taken out, they are gone for this character alone.
+function Windows.SetWords(text)
+    local kept = parse(text)
+    while #kept > 0 and #table.concat(kept, ", ") > ns.DB.WORDS_BYTES do
+        kept[#kept] = nil
+    end
+    ns.db.chatWords[wordsKey()] = table.concat(kept, ", ")
+end
+
+-- The words as a message's are compared with, each as wordsOf leaves it: made again when the character's list changed.
+local compiled, compiledFrom
+local function triggers()
+    local from = savedWords()
+    if from ~= compiledFrom then
+        compiled, compiledFrom = {}, from
+        for _, word in ipairs(parse(from)) do
+            compiled[#compiled + 1] = wordsOf(word)
+        end
+    end
+    return compiled
+end
+
+-- A message holds one of the trigger words: whole, or its words in a row, whatever the capitals and the accents. A
+-- word in letters ns.Fold knows no capital of (another alphabet's) is compared by the game's own comparison, which
+-- does. Of a text the game hides from addons nothing can be told: none.
+local function holdsWord(text)
+    text = ns.Plain(text)
+    if not text then
+        return false
+    end
+    local words = triggers()
+    if #words == 0 then
+        return false
+    end
+    local said = wordsOf(text)
+    for i = 1, #words do
+        if said:find(words[i], 1, true) then
+            return true
+        end
+    end
+    if strcmputf8i then
+        for i = 1, #words do
+            local word = words[i]:sub(2, -2)
+            if word:find("[\128-\255]") and not word:find(" ", 1, true) then
+                for other in said:gmatch("[^ ]+") do
+                    if #other == #word and strcmputf8i(other, word) == 0 then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- One of the chat's windows shows messages of this event: it listens to it, as the game has each window do for the
+-- kinds ticked in its own settings (ChatFrameMixin's RegisterForMessages); a channel's, where the channel is among
+-- the window's (every window listens to the channels' event), by its zone or its name as the game tells them.
+local function listens(event, zone, channel)
+    local parts = partsOf("ChatFrame1")
+    for i = 1, #parts do
+        local f = parts[i]
+        if type(f.IsEventRegistered) == "function" and f:IsEventRegistered(event) then
+            local names = event == "CHAT_MSG_CHANNEL" and f.channelList
+            if type(names) ~= "table" then
+                return true
+            end
+            local zones = type(f.zoneChannelList) == "table" and f.zoneChannelList or nil
+            for index, name in pairs(names) do
+                if type(zone) == "number" and zone > 0 and zones and zones[index] == zone
+                    or type(channel) == "string" and type(name) == "string" and ns.Fold(name) == ns.Fold(channel) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- An emote aimed at the character: the name the game gives as its second (the emote's target where two are in it, a
+-- boss's target, the player an NPC's emote answers) starts with the character's first name, whatever follows it
+-- (« Ikar », « Ikar-Royaume », « Ikar Rahl »), whatever its capitals. A free emote (/e) has none but its sender: never.
+local function aimedAtYou(target)
+    target = ns.Plain(target)
+    if not target or target == "" then
+        return false
+    end
+    local first = ownNames()
+    if not first then
+        return false
+    end
+    local mine = wordsOf(first)
+    return wordsOf(target):sub(1, #mine) == mine
+end
+
+-- A text emote aimed at the character, told by its sentence (Ikar 2026-12-01, in game: "emote I am targeted do not
+-- open the chat"; its second name came empty, « Lilium Rahl vous fait signe. » from « Lilium Rahl »): the sender's
+-- name in it put back as the game's %s, one of the game's sentences of an emote aimed at you (Data/Emotes.lua, the
+-- client's language). The sender's name as the game gives it, or without its realm where the sentence has none.
+local function saysAtYou(text, sender)
+    text, sender = ns.Plain(text), ns.Plain(sender)
+    local sentences = ns.EMOTES_AT_YOU
+    if not (text and sender and sentences) or sender == "" then
+        return false
+    end
+    local at = text:find(sender, 1, true)
+    if not at then
+        sender = sender:match("^[^%-]+")
+        at = sender and text:find(sender, 1, true)
+        if not at then
+            return false
+        end
+    end
+    return sentences[text:sub(1, at - 1) .. "%s" .. text:sub(at + #sender)] == true
+end
+
+-- How long after the player sent a line a message of the player's whose sender the game hides is taken for it.
+local SENT_GRACE = 2
+
+-- A message shows the folded chat: its kind on, a creature's where the kind takes them and no line of the player's
+-- own, shown by one of the chat's windows (not one the game keeps out of the chat, for the black bars of a scene),
+-- and holding a trigger word where the kind asks for one, an emote aimed at the character where it asks for that.
+local function opens(event, text, sender, zone, channel, guid, target, letterbox)
+    local o, kind = ns.db.options, KIND_OF[event]
+    if not kind or not o[kind.show] or letterbox == true then
+        return false
+    end
+    if FROM_CREATURE[event] then
+        if not o[kind.showNpc] then
+            return false
+        end
+    else
+        local known = ns.Plain(guid)
+        if known ~= nil and known == ns.Plain(UnitGUID("player")) then
+            return false
+        end
+        -- the sender hidden by the game (a fight's lockdown): nothing tells the player's own line from another's, so
+        -- one come just after the player sent a line is taken for it
+        if guid ~= nil and known == nil and GetTime() - sentAt < SENT_GRACE then
+            return false
+        end
+    end
+    if not listens(event, zone, channel) then
+        return false
+    end
+    if not o[kind.showWord] then
+        return true
+    end
+    if kind.target then
+        return aimedAtYou(target) or event == "CHAT_MSG_TEXT_EMOTE" and saysAtYou(text, sender)
+    end
+    return holdsWord(text)
+end
+
+-- The pointer on the chat, any window docked with it: it is being read.
+local function overChat()
+    local parts = partsOf("ChatFrame1")
+    for i = 1, #parts do
+        local f = parts[i]
+        if f.IsMouseOver and f:IsMouseOver() then
+            return true
+        end
+    end
+    return false
+end
+
+-- The time over: folded back, unless the pointer is on the chat or a line is being typed in it, asked again a second
+-- on then.
+local callOver
+callOver = ns.Guarded(function()
+    callTimer = nil
+    if not called then
+        return
+    end
+    if overChat() or typing then
+        callTimer = C_Timer.NewTicker(1, callOver, 1)
+        return
+    end
+    called = false
+    ns.Plate.Request()
+end)
+
+-- The folded chat shown for a message, its time counted from this one: chatShowTime seconds, or until its arrow
+-- folds it back (the slider's top, « Jamais »).
+local function call()
+    if callTimer then
+        callTimer:Cancel()
+        callTimer = nil
+    end
+    local seconds = ns.db.options.chatShowTime
+    if seconds < ns.DB.CHAT_SHOW_FOREVER then
+        callTimer = C_Timer.NewTicker(seconds, callOver, 1)
+    end
+    if not called then
+        called = true
+        ns.Plate.Request()
+    end
+end
+
+-- A message come: the folded chat shown for it, or counted (a message's values: its text, its sender's name, two
+-- others, its second name, another, its zone channel, its channel's number and name, two more, its sender's GUID,
+-- three more, whether the game keeps it for a scene's black bars).
+local function heard(event, text, sender, _, _, target, _, zone, _, channel, _, _, guid, _, _, _, letterbox)
+    local o = ns.db and ns.db.options
+    if not o or not o.chatFolded or not o.windowFold or Frames.IsEditing() then
+        return
+    end
+    if opens(event, text, sender, zone, channel, guid, target, letterbox) then
+        call()
+    elseif COUNTED[event] and isFolded("ChatFrame1") then
+        unread = unread + 1
+        local st = state.ChatFrame1
+        if st and st.fold then
+            st.fold.title = title("ChatFrame1")
+        end
+    end
+end
+
 function Windows.Toggle(name)
     local spec = SPECS[name]
     if spec then
         local o = ns.db.options
+        if name == "ChatFrame1" and called and o.chatFolded and not (o.chatPeekOnType and typing) then
+            -- shown for a message, its arrow saying « Replier la fenêtre »: folded back, still the player's folded chat
+            uncall()
+            ns.Plate.Redraw()
+            ns.PlaySoundOf(ns.FOLD_SOUNDS, o.foldSound, false)
+            return
+        end
         o[spec.option] = not o[spec.option]
-        if name == "ChatFrame1" and not o.chatFolded then
-            unread = 0
+        if name == "ChatFrame1" then
+            uncall()
+            if not o.chatFolded then
+                unread = 0
+            end
         end
         ns.Plate.Redraw()
         ns.PlaySoundOf(ns.FOLD_SOUNDS, o.foldSound, not o[spec.option])
@@ -629,16 +976,14 @@ function Windows.Cartouche(name)
 end
 
 function Windows.Start()
-    for _, ev in ipairs(CHAT_EVENTS) do
-        ns.On(ev, function()
-            if ns.db and ns.db.options.chatFolded and isFolded("ChatFrame1") then
-                unread = unread + 1
-                local st = state.ChatFrame1
-                if st and st.fold then
-                    st.fold.title = title("ChatFrame1")
-                end
-            end
-        end)
+    -- every kind's messages, the players' then the creatures' (the counted ones are among the players')
+    for _, kind in ipairs(ns.DB.CHAT_KINDS) do
+        for _, event in ipairs(kind.events) do
+            ns.On(event, heard)
+        end
+        for _, event in ipairs(kind.creatures or {}) do
+            ns.On(event, heard)
+        end
     end
     ns.On("PLAYER_REGEN_DISABLED", function()
         inCombat = true
@@ -667,6 +1012,9 @@ function Windows.Start()
             return
         end
         typing = on
+        if not on then
+            sentAt = GetTime()
+        end
         if ns.db and ns.db.options.chatFolded and ns.db.options.chatPeekOnType then
             ns.Plate.Request()
         end

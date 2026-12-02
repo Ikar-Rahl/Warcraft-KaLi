@@ -9,7 +9,9 @@
    attributes, is the one this build's game data gives (hud/tools/make_effects.py writes it); KaLiHUD/Data/Zones.lua,
    the zones' levels its Group Finder suggests, too (hud/tools/make_zones.py); KaLiHUD/Data/Fishing.lua, the original
    game's base fishing skill of each area found in this build (hud/tools/make_fishing.py); KaLiHUD/Data/BaseStats.lua,
-   each race and class's base attributes at each level, is its generator's table (hud/tools/make_basestats.py).
+   each race and class's base attributes at each level, is its generator's table (hud/tools/make_basestats.py);
+   KaLiHUD/Data/Emotes.lua, the sentences of an emote aimed at you, this build's (hud/tools/make_emotes.py; not
+   measured without its tables, which its --fetch downloads).
 5. No code of the shipped addon tests a value against itself, the usual test for nan, which the game's Lua doesn't
    honour; and every call of a game function whose result the API docs say may come as a secret value (the player's
    speed in a fight) reads it through ns.Plain.
@@ -433,6 +435,18 @@ def part_static(sources, at):
             return []
         return name, check
 
+    def emotes():
+        import make_emotes
+        gone = make_emotes.missing()
+        if gone:
+            print(f"emotes: not measured, the build's tables missing ({', '.join(gone)}): run hud/tools/make_emotes.py --fetch")
+            return []
+        text, counts = make_emotes.build()
+        print("emotes: sentences of an emote aimed at you, " + ", ".join(f"{k} {n}" for k, n in counts.items()))
+        if make_emotes.TARGET.read_text(encoding="utf-8") != text:
+            return [f"emotes: {rel(make_emotes.TARGET)} isn't this build's: run hud/tools/make_emotes.py"]
+        return []
+
     def places():
         problems = places_problems(shipped)
         print(f"places: {len(problems)} mentions of the saved places outside the hub's own file")
@@ -453,7 +467,7 @@ def part_static(sources, at):
               " with the original game's base fishing skill"),
         table("basestats", "BaseStats.lua", "its table's", lambda n: f"basestats: {n} classes' base attributes at levels 1 to 60,"
               f" the original game's, and {len(make_basestats.OFFSETS)} races' offsets"),
-        ("places", places), ("sounds", sounds)], at)
+        ("emotes", emotes), ("places", places), ("sounds", sounds)], at)
 
 
 def part_blocks():

@@ -38,7 +38,8 @@ local function check(key, name, tip)
             end
         end }
 end
-local function slider(key, name, step, format, tip)
+-- (after: what follows a change, the HUD drawn again unless given)
+local function slider(key, name, step, format, tip, after)
     local range = ns.DB.RANGES[key]
     return { kind = "slider", key = key, name = name, tip = tip, min = range[1], max = range[2], step = step,
         format = format,
@@ -48,7 +49,11 @@ local function slider(key, name, step, format, tip)
         set = function(value)
             if ns.db.options[key] ~= value then
                 ns.db.options[key] = value
-                changed()
+                if after then
+                    after()
+                else
+                    changed()
+                end
             end
         end }
 end
@@ -90,7 +95,15 @@ local function reset(list, page)
                     if row.key then
                         row.set(ns.DB.DEFAULTS[row.key], true)
                     end
+                    -- (a line of several boxes: each its own option)
+                    for _, box in ipairs(row.boxes or {}) do
+                        if box and box.key then
+                            box.set(ns.DB.DEFAULTS[box.key])
+                        end
+                    end
                 end
+                -- (the page's controls as they now stand: an option that draws nothing set nothing else going)
+                Options.Changed()
             end)
         end }
 end
@@ -195,6 +208,59 @@ local function behaviourRows()
     return list
 end
 
+-- « Discussion »: which messages show the folded chat by themselves (UI/Windows.lua). Ikar 2026-12-01: "let's have
+-- option, first, by type, then, for each type "including NCP", and "Only when your are trigger words" one list of
+-- trigger words, by default your first and last name"; of its sketch: "option A, checkbox, not creature, NPC, clearer,
+-- also, trigger words before chanels", "What cannaux mean ?", "repli apres shoudl also have an infinit value". So:
+-- the trigger words first, typed in a box; then a kind of message a line, in the game's own words for them (the
+-- channels' with two of them named), three boxes each: shown for it, for the NPCs' too where the game has such
+-- messages, only with a trigger word (those two greyed while the first is unticked); then how long it stays, the
+-- slider's top « Jamais ». The page's reset leaves the words, which are the player's own. Nothing on this page is
+-- drawn by the HUD: a change draws nothing again (each did, the reset thirty-one times in a row: the review of
+-- 2026-12-01). The words are the character's own; the emote's third box asks for one aimed at you.
+local CHAT_KIND_NAMES = { Whisper = "Chuchoter", Party = "Groupe", Raid = "Raid", Instance = "Instance",
+    Guild = "Guilde", Officer = "Officier", Say = "Dire", Yell = "Crier", Emote = "Emote" }
+local function chatTime(value)
+    return value >= ns.DB.CHAT_SHOW_FOREVER and ns.G("NEVER", "Jamais") or string.format(L.SECONDS, value)
+end
+local function chatRows()
+    local function box(key, tip, enabled)
+        return { key = key, tip = tip, enabled = enabled,
+            get = function()
+                return ns.db.options[key] == true
+            end,
+            set = function(value)
+                ns.db.options[key] = value == true
+            end }
+    end
+    local list = {
+        { kind = "header", text = L.OPT_CHAT_SHOW_HEAD },
+        { kind = "text", name = L.OPT_CHAT_WORDS, tip = L.OPT_CHAT_WORDS_TIP, hint = L.OPT_CHAT_WORDS_HINT,
+            get = function()
+                return table.concat(ns.Windows.Words(), ", ")
+            end,
+            set = function(text)
+                ns.Windows.SetWords(text)
+            end },
+        { kind = "captions", texts = { L.OPT_CHAT_SHOW, L.OPT_CHAT_SHOW_NPC, L.OPT_CHAT_SHOW_WORD } },
+    }
+    for _, kind in ipairs(ns.DB.CHAT_KINDS) do
+        local function on()
+            return ns.db.options[kind.show] == true
+        end
+        list[#list + 1] = { kind = "checks", tight = true, tip = L.OPT_CHAT_SHOW_TIP,
+            name = kind.key == "Channel" and L.OPT_CHAT_CHANNELS or ns.G(kind.label, CHAT_KIND_NAMES[kind.key]),
+            boxes = {
+                box(kind.show, L.OPT_CHAT_SHOW_TIP),
+                kind.showNpc and box(kind.showNpc, L.OPT_CHAT_SHOW_NPC_TIP, on) or false,
+                box(kind.showWord, kind.target and L.OPT_CHAT_SHOW_TARGET_TIP or L.OPT_CHAT_SHOW_WORD_TIP, on),
+            } }
+    end
+    list[#list + 1] = slider("chatShowTime", L.OPT_CHAT_SHOW_TIME, 1, chatTime, L.OPT_CHAT_SHOW_TIME_TIP, function() end)
+    list[#list + 1] = reset(list, L.WIN_CHAT)
+    return list
+end
+
 function Options.Register()
     if page then
         return
@@ -202,6 +268,7 @@ function Options.Register()
     page = ns.Page.New({ name = ns.TITLE, rows = rows, pages = {
         { name = L.SET_TITLE, rows = setRows },
         { name = L.OPTIONS_BEHAVIOUR, rows = behaviourRows },
+        { name = L.WIN_CHAT, rows = chatRows },
     } })
     Options.page = page
 end

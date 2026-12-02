@@ -31,6 +31,19 @@
 --                                                        while its enabled() gives false (what a choice's pick
 --                                                        allows: Ikar 2026-11-19, "drop down with button in it
 --                                                        own section ? Grayed when innactive")
+--     { kind = "checks", name, tip, boxes = { { get(), set(value), enabled(), name, tip } or false, ... }, tight }
+--                                                        a name, then several of the game's check boxes in
+--                                                        columns, the first where a row's own stands; false
+--                                                        leaves its column empty; a box greyed while its
+--                                                        enabled() gives false; `tight`, one of a list's lines,
+--                                                        closer to the next (Ikar 2026-12-01, a kind of chat
+--                                                        message a line: "option A, checkbox")
+--     { kind = "captions", texts = { text, ... } }       a word over each column of the lines of check boxes
+--                                                        under it, small, on two lines where it is long
+--     { kind = "text", name, tip, get(), set(text), letters, hint }   a name, then the game's text box: what is
+--                                                        typed is kept once Enter is pressed or the box is
+--                                                        left, put back by Escape; `hint`, small and grey,
+--                                                        after it
 --   frame       or a frame the addon made itself, shown as it is, in place of rows
 --   pages       pages listed under this one: { { name, title, rows or frame }, ... }; their handles are handle.pages
 -- handle:Open()      shows the page in the game's options. They don't open from an addon in a fight: false then, with
@@ -313,8 +326,140 @@ local function makeChoice(self, row)
     return f
 end
 
+-- Several of the game's check boxes on one line, in columns: the first where a row's own stands, each other a column
+-- on. A column the row has no box for stays empty. A box is greyed, ticked or not, while its enabled() gives false.
+-- A click on the name's side ticks the first, as a row's own. `tight`: one of a list's lines, closer to the next.
+local COLUMN, TIGHT, GREYED = 120, 5, 0.4
+local function makeChecks(self, row)
+    local f = newRow(self, row)
+    if row.tight then
+        f:SetHeight(ROW_HEIGHT - TIGHT)
+    end
+    local function set(box, value)
+        PlaySound(value and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+        ns.SafeCall(box.set, value)
+        ns.SafeCall(self.Refresh, self)
+    end
+    f.Checks = {}
+    for i, box in ipairs(row.boxes) do
+        if box then
+            local b = newFrame("CheckButton", f)
+            b:SetSize(CHECK_WIDTH, CHECK_HEIGHT)
+            b:SetPoint("LEFT", f, "CENTER", -CHECK_START + (i - 1) * COLUMN, 0)
+            b:SetNormalAtlas("checkbox-minimal")
+            b:SetPushedAtlas("checkbox-minimal")
+            b:SetCheckedTexture("checkmark-minimal")
+            b:SetDisabledCheckedTexture("checkmark-minimal-disabled")
+            b:SetScript("OnClick", function(button)
+                set(box, button:GetChecked() and true or false)
+            end)
+            withTip(b, { name = box.name or row.name, tip = box.tip })
+            showWhileDisabled(b)
+            f.Checks[i] = b
+        end
+    end
+    local first = row.boxes[1]
+    if first then
+        -- greyed, its name doesn't tick it either, as a row's own
+        f.Hover:SetScript("OnMouseUp", function()
+            if not f.Checks[1]:IsEnabled() then
+                return
+            end
+            ns.SafeCall(function()
+                set(first, not first.get())
+            end)
+        end)
+    end
+    function f:Update()
+        for i, box in ipairs(row.boxes) do
+            local b = self.Checks[i]
+            if b then
+                local on = not box.enabled or box.enabled() and true or false
+                b:SetEnabled(on)
+                b:SetAlpha(on and 1 or GREYED)
+                b:SetChecked(box.get() and true or false)
+            end
+        end
+    end
+    return f
+end
+
+-- A word over each column of the lines of check boxes under it, small, where the box's own art starts; on two lines
+-- where it is long, the last as far as the row goes.
+local CAPTIONS_HEIGHT, CAPTION_LEFT, CAPTION_GAP = 26, 5, 8
+local function makeCaptions(self, row)
+    local f = newFrame("Frame", self.frame)
+    f.row = row
+    f:SetHeight(CAPTIONS_HEIGHT)
+    f.Texts = {}
+    for i, text in ipairs(row.texts) do
+        local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        t:SetJustifyH("LEFT")
+        t:SetJustifyV("BOTTOM")
+        t:SetPoint("BOTTOMLEFT", f, "BOTTOM", -CHECK_START + (i - 1) * COLUMN + CAPTION_LEFT, 0)
+        if i < #row.texts then
+            t:SetWidth(COLUMN - CAPTION_LEFT - CAPTION_GAP)
+        else
+            t:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+        end
+        t:SetText(text)
+        f.Texts[i] = t
+    end
+    return f
+end
+
+-- The game's text box (InputBoxTemplate), where a row's check box stands: what is typed is kept once Enter is
+-- pressed or the box is left, and put back as it was by Escape; a hint, small and grey, after it. It takes the
+-- keyboard only when clicked.
+local TEXT_WIDTH, TEXT_HEIGHT, TEXT_LEFT, HINT_GAP = 244, 20, 6, 8
+local function makeText(self, row)
+    local f = newRow(self, row)
+    local box = newFrame("EditBox", f, "InputBoxTemplate")
+    box:SetSize(TEXT_WIDTH, TEXT_HEIGHT)
+    box:SetPoint("LEFT", f, "CENTER", -CHECK_START + TEXT_LEFT, 0)
+    box:SetAutoFocus(false)
+    box:SetFontObject("GameFontHighlight")
+    if row.letters then
+        box:SetMaxLetters(row.letters)
+    end
+    box:SetScript("OnEnterPressed", function(b)
+        b:ClearFocus()
+    end)
+    box:SetScript("OnEscapePressed", function(b)
+        ns.SafeCall(function()
+            b:SetText(row.get() or "")
+        end)
+        b:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", function(b)
+        -- (the template's own: nothing left selected)
+        b:HighlightText(0, 0)
+        ns.SafeCall(function()
+            local text = b:GetText() or ""
+            if text ~= (row.get() or "") then
+                row.set(text)
+            end
+        end)
+        ns.SafeCall(self.Refresh, self)
+    end)
+    withTip(box, row)
+    f.Box = box
+    if row.hint then
+        f.Hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        f.Hint:SetPoint("LEFT", box, "RIGHT", HINT_GAP, 0)
+        f.Hint:SetText(row.hint)
+    end
+    function f:Update()
+        if not self.Box:HasFocus() then
+            self.Box:SetText(row.get() or "")
+            self.Box:SetCursorPosition(0)
+        end
+    end
+    return f
+end
+
 local MAKERS = { header = makeHeading, button = makeButton, check = makeCheck, slider = makeSlider,
-    choice = makeChoice, buttons = makeButtons }
+    choice = makeChoice, buttons = makeButtons, checks = makeChecks, captions = makeCaptions, text = makeText }
 
 -- The page's rows, down from under its title.
 local function drawRows(self)

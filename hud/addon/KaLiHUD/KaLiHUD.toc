@@ -38,6 +38,7 @@ Data\Icons.lua
 Data\Effects.lua
 Data\Zones.lua
 Data\Fishing.lua
+Data\Emotes.lua
 Data\BaseStats.lua
 Data\Presets.lua
 Core\Format.lua

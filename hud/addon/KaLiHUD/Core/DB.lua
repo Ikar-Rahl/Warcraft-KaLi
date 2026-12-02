@@ -17,6 +17,41 @@ ns.DB = DB
 DB.VERSION = 1
 -- maxCorners at this, the slider's top: no limit
 DB.UNLIMITED_CORNERS = 40
+-- chatShowTime at this, the slider's top: the chat shown for a message doesn't fold back by itself (Ikar 2026-12-01:
+-- "repli apres shoudl also have an infinit value"); its foot, 3 s ("make the minimum opening 3sec")
+DB.CHAT_SHOW_FOREVER = 61
+-- A character's trigger words, commas between them (`chatWords`, by character): the most bytes they hold.
+DB.WORDS_BYTES = 400
+
+-- The kinds of message that may show the folded chat by themselves (UI/Windows.lua; Ikar 2026-12-01: "let's have
+-- option, first, by type, then, for each type "including NCP", and "Only when your are trigger words""), in the order
+-- the page lists them. Each: its key, which names its three options (chatShow<key>, chatShow<key>Npc where creatures
+-- have messages of the kind, chatShow<key>Word), the players' events and the creatures', the game's word for it
+-- (`label`, a global's name), and how it starts: on, creatures' too, only with a trigger word.
+DB.CHAT_KINDS = {
+    { key = "Whisper", label = "WHISPER", on = true, npc = true, word = false,
+        events = { "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER" },
+        creatures = { "CHAT_MSG_MONSTER_WHISPER", "CHAT_MSG_RAID_BOSS_WHISPER" } },
+    { key = "Party", label = "PARTY", on = true, npc = false, word = false,
+        events = { "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER" }, creatures = { "CHAT_MSG_MONSTER_PARTY" } },
+    { key = "Raid", label = "RAID", on = true, word = false,
+        events = { "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING" } },
+    { key = "Instance", label = "INSTANCE_CHAT", on = true, word = false,
+        events = { "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER" } },
+    { key = "Guild", label = "GUILD_CHAT", on = true, word = true, events = { "CHAT_MSG_GUILD" } },
+    { key = "Officer", label = "OFFICER_CHAT", on = true, word = true, events = { "CHAT_MSG_OFFICER" } },
+    { key = "Say", label = "SAY", on = true, npc = false, word = true,
+        events = { "CHAT_MSG_SAY" }, creatures = { "CHAT_MSG_MONSTER_SAY" } },
+    { key = "Yell", label = "YELL", on = true, npc = false, word = true,
+        events = { "CHAT_MSG_YELL" }, creatures = { "CHAT_MSG_MONSTER_YELL" } },
+    -- (its third option isn't a trigger word but an emote aimed at you: Ikar 2026-12-01, "for emote, the trigegr
+    -- worlds rule shoudl be replaced by the "emote targeting you". Trigger world make no sense here")
+    -- (on as it starts, aimed at you only: Ikar 2026-12-01, "theses two checkbox shoudl alos be on by default")
+    { key = "Emote", label = "EMOTE", on = true, npc = false, word = true, target = true,
+        events = { "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE" },
+        creatures = { "CHAT_MSG_MONSTER_EMOTE", "CHAT_MSG_RAID_BOSS_EMOTE" } },
+    { key = "Channel", label = "CHANNELS", on = true, word = true, events = { "CHAT_MSG_CHANNEL" } },
+}
 
 -- reach: how far above the plate, in UIParent's units, a frame may stand and still be taken.
 -- bridge: the widest horizontal gap between covered pieces (or a screen edge) that closes up to its lower side.
@@ -50,6 +85,10 @@ DB.DEFAULTS = {
     cleanBarArt = true,
     windowFold = true, chatFolded = false, meterFolded = false,
     chatPeekOnType = true, meterUnfoldCombat = false,
+    -- the folded chat shown for a message of a kind that is on (each kind's three options below, from
+    -- DB.CHAT_KINDS): for this many seconds after the last such message, at its range's top until its arrow folds
+    -- it back
+    chatShowTime = 15,
     -- a fold animated or not (the darkening blind; the plain one gone, Ikar 2026-11-18: "remove the non darkening
     -- folding, replace the list with a checkbox") and its sound as clicked (ns.FOLD_SOUNDS' or "none")
     foldAnim = true, foldSound = "tome",
@@ -81,6 +120,15 @@ DB.DEFAULTS = {
     folderCombatClose = true,
 }
 
+for _, kind in ipairs(DB.CHAT_KINDS) do
+    kind.show, kind.showWord = "chatShow" .. kind.key, "chatShow" .. kind.key .. "Word"
+    kind.showNpc = kind.creatures and "chatShow" .. kind.key .. "Npc" or nil
+    DB.DEFAULTS[kind.show], DB.DEFAULTS[kind.showWord] = kind.on, kind.word
+    if kind.showNpc then
+        DB.DEFAULTS[kind.showNpc] = kind.npc
+    end
+end
+
 DB.RANGES = {
     reach = { 0, 400 },
     bridge = { 0, 400 },
@@ -92,6 +140,7 @@ DB.RANGES = {
     marginBags = { 0, 32 },
     marginStatus = { 0, 24 },
     minimapAutoZoom = { 0, 20 },
+    chatShowTime = { 3, DB.CHAT_SHOW_FOREVER },
     minimapDielScale = { 50, 125 },
     foldArtWidth = { 20, 100 },
     foldArtLift = { -20, 20 },
@@ -209,11 +258,12 @@ local finite = ns.Finite
 
 local function blank()
     return { version = DB.VERSION, options = {}, items = {}, folders = {}, macros = {}, separators = {}, copies = {},
-        buttonsLeft = {}, statusPlaces = {}, gold = {}, plates = {}, seeds = {}, cvars = {}, chars = {}, presets = {} }
+        buttonsLeft = {}, statusPlaces = {}, gold = {}, plates = {}, seeds = {}, cvars = {}, chars = {}, presets = {},
+        chatWords = {} }
 end
 -- Tables a later build added: missing from an older file, they are made, not repaired.
 local ADDED = { folders = true, macros = true, separators = true, buttonsLeft = true, statusPlaces = true, plates = true,
-    seeds = true, cvars = true, chars = true, presets = true, copies = true }
+    seeds = true, cvars = true, chars = true, presets = true, copies = true, chatWords = true }
 -- What the settings are made of (Core/Sets.lua): the tables a character has of its own when it leaves the account's,
 -- and a set kept under a name holds. Not the gold, the plates, the game's settings kept: each character's as it is.
 DB.SET_FIELDS = { "options", "items", "folders", "macros", "separators", "copies", "buttonsLeft", "statusPlaces",
@@ -568,6 +618,13 @@ function DB.Open(saved)
     for key, entry in pairs(saved.gold) do
         if type(entry) ~= "table" or not finite(entry.money) then
             saved.gold[key] = nil
+            fixed = fixed + 1
+        end
+    end
+    -- each character's trigger words (Ikar 2026-12-01: "trigger words per character"), a text of its own
+    for key, words in pairs(saved.chatWords) do
+        if type(key) ~= "string" or type(words) ~= "string" or #words > DB.WORDS_BYTES then
+            saved.chatWords[key] = nil
             fixed = fixed + 1
         end
     end

@@ -349,6 +349,25 @@ ChatFrame1.attached = { ChatFrame1.FlareUI_Skin, ChatFrame1.buttonFrame, ChatFra
 GENERAL_CHAT_DOCK = GeneralDockManager
 GENERAL_CHAT_DOCK.primary, GENERAL_CHAT_DOCK.selected = ChatFrame1, ChatFrame1
 GENERAL_CHAT_DOCK.DOCKED_CHAT_FRAMES = { ChatFrame1, ChatFrame2 }
+-- A chat window listens to the events of the kinds ticked in its own settings (ChatFrameMixin's RegisterForMessages),
+-- which Frame:IsEventRegistered tells, and every one to the channels' event (its OnLoad), showing those among its
+-- channelList and zoneChannelList. The first as the game sets one up: every kind of the players' and the creatures'
+-- messages, the zone's two channels; the second, the combat log, none of them.
+local function isEventRegistered(self, event)
+    return self.events[event] ~= nil
+end
+ChatFrame1.IsEventRegistered, ChatFrame2.IsEventRegistered = isEventRegistered, isEventRegistered
+for _, event in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_YELL", "CHAT_MSG_GUILD",
+    "CHAT_MSG_OFFICER", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+    "CHAT_MSG_MONSTER_PARTY", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
+    "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_EMOTE",
+    "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_WHISPER", "CHAT_MSG_RAID_BOSS_EMOTE", "CHAT_MSG_RAID_BOSS_WHISPER",
+    "CHAT_MSG_CHANNEL" }) do
+    ChatFrame1:RegisterEvent(event)
+end
+ChatFrame2:RegisterEvent("CHAT_MSG_CHANNEL")
+ChatFrame1.channelList, ChatFrame1.zoneChannelList = { "Général", "Commerce" }, { 1, 2 }
+ChatFrame2.channelList, ChatFrame2.zoneChannelList = {}, {}
 function F.PickChatTab(frame)
     GENERAL_CHAT_DOCK.selected = frame
     for _, f in ipairs(GENERAL_CHAT_DOCK.DOCKED_CHAT_FRAMES) do
@@ -632,8 +651,104 @@ function UpdateAddOnMemoryUsage() end
 function GetAddOnMemoryUsage(i)
     return i * 1024
 end
-function UnitName()
+-- A unit's name, then its surname (Blizzard_FrameXMLUtil/Camelot/NameUtil.lua reads the two so): the player's own,
+-- F.surname, or none.
+F.surname = "Rahl"
+function UnitName(unit)
+    if unit == "player" then
+        return F.playerName or "Ikar", F.surname
+    end
     return "Ikar"
+end
+function UnitNameUnmodified(unit)
+    return UnitName(unit)
+end
+-- The game's comparison of two texts whatever their capitals (0: the same), which knows more alphabets than the
+-- addon's own folding: here the Latin letters without accents and the Russian ones, each by its bytes (string.lower
+-- follows the runner's locale, which changes half a Russian letter).
+local function lowerUtf8(text)
+    text = text:gsub("[A-Z]", function(c)
+        return string.char(c:byte() + 32)
+    end)
+    return (text:gsub("\208([\144-\159])", function(c)
+        return "\208" .. string.char(c:byte() + 32)
+    end):gsub("\208([\160-\175])", function(c)
+        return "\209" .. string.char(c:byte() - 32)
+    end))
+end
+function strcmputf8i(a, b)
+    a, b = lowerUtf8(a), lowerUtf8(b)
+    return a == b and 0 or a < b and -1 or 1
+end
+-- Every ticker asked for, in order, with its delay (F.tickers): the fake keeps no clock for timers
+-- (tools/lua/fakewow.lua: each ticks at the next frame), so a test reads the delay asked for here. With
+-- F.holdTickers, a ticker waits for its time instead: F.PassTime(seconds) lets that much pass, and each ticker whose
+-- delay is over by then ticks, once; one let go meanwhile doesn't, one asked for by a tick waits for its own time.
+F.tickers, F.held = {}, {}
+do
+    local newTicker = C_Timer.NewTicker
+    C_Timer.NewTicker = function(delay, fn, iterations)
+        local ticker
+        if F.holdTickers then
+            ticker = { cancelled = false, left = delay, fn = fn }
+            function ticker:Cancel()
+                self.cancelled = true
+            end
+            F.held[#F.held + 1] = ticker
+        else
+            ticker = newTicker(delay, fn, iterations)
+        end
+        F.tickers[#F.tickers + 1] = { delay = delay, ticker = ticker }
+        return ticker
+    end
+end
+function F.PassTime(seconds)
+    F.Advance(seconds)
+    local held = F.held
+    F.held = {}
+    for _, ticker in ipairs(held) do
+        ticker.left = ticker.left - seconds
+        if ticker.cancelled then
+            -- let go: nothing
+        elseif ticker.left <= 1e-9 then
+            ticker.fn(ticker)
+        else
+            F.held[#F.held + 1] = ticker
+        end
+    end
+end
+-- A text box takes the keyboard as soon as it shows unless SetAutoFocus(false) said otherwise (the game's own
+-- default): what it was told, kept (autoFocus).
+do
+    local createFrame = CreateFrame
+    function CreateFrame(kind, ...)
+        local frame = createFrame(kind, ...)
+        if kind == "EditBox" then
+            frame.autoFocus = true
+            function frame:SetAutoFocus(on)
+                self.autoFocus = on
+            end
+            -- the most letters it takes, as told
+            function frame:SetMaxLetters(n)
+                self.maxLetters = n
+            end
+            -- all of its text selected, or none (from and to the same)
+            function frame:HighlightText(from, to)
+                self.highlighted = not (from ~= nil and from == to)
+            end
+        end
+        return frame
+    end
+end
+-- The player's own GUID, which a chat message of the player's carries as its sender's.
+do
+    local unitGUID = UnitGUID
+    function UnitGUID(unit)
+        if unit == "player" then
+            return F.playerGUID or "Player-1-00000001"
+        end
+        return unitGUID(unit)
+    end
 end
 function GetRealmName()
     return "Forever"

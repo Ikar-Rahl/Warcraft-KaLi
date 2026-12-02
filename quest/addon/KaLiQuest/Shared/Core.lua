@@ -143,9 +143,24 @@ end
 -- Runs fn and reports an error instead of letting it escape. Returns ok, then fn's results. Nothing is made at each
 -- call (the profile of 2026-11-27: a table and two functions each time, under every event and every guarded draw):
 -- fn and its arguments wait in these for the one function the guard runs, which reads them at once and lets them go,
--- so a guarded call inside fn has its own; fn called with as many as it was given, as it was (more than six, rare,
--- the old way).
+-- so a guarded call inside fn has its own; fn called with as many as it was given, as it was. More than six (a chat
+-- message's eighteen values) wait in `stash`, made once, each taken out as it is handed on (they had a table and a
+-- function made at each, every chat message: the review of 2026-12-01).
 local callFn, callN, c1, c2, c3, c4, c5, c6
+local stash = {}
+local function take(i, n)
+    if i > n then
+        return
+    end
+    local v = stash[i]
+    stash[i] = nil
+    return v, take(i + 1, n)
+end
+local function runMany()
+    local fn, n = callFn, callN
+    callFn = nil
+    return fn(take(1, n))
+end
 local function runCall()
     local fn, n, x1, x2, x3, x4, x5, x6 = callFn, callN, c1, c2, c3, c4, c5, c6
     callFn, c1, c2, c3, c4, c5, c6 = nil, nil, nil, nil, nil, nil, nil
@@ -167,10 +182,11 @@ end
 function ns.SafeCall(fn, ...)
     local n = select("#", ...)
     if n > 6 then
-        local args = { ... }
-        return xpcall(function()
-            return fn(unpack(args, 1, n))
-        end, failed)
+        for i = 1, n do
+            stash[i] = (select(i, ...))
+        end
+        callFn, callN = fn, n
+        return xpcall(runMany, failed)
     end
     callFn, callN = fn, n
     c1, c2, c3, c4, c5, c6 = ...

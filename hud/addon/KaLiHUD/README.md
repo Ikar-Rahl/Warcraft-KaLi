@@ -16,7 +16,7 @@ Install it and the plate is there. Shape it in **Edit Mode**: click the KaLi HUD
 - **Shaped your way:** its reach, corners, margins and recesses are settings.
 - **Nine styles,** each a minimap ring and a color: Blizzard copper, silver, gold, forest green, rune taupe, steampunk bronze, gem pink and gold, astronomy blue and fire red. A style sets the ring, the border, the background, the cartouches and the corners at once, and asks before replacing a setting you changed.
 - **The minimap in a dome** at its centre, with a choice of rings and Blizzard's own buttons round it or on the bar.
-- **The chat and the damage meter fold away** into a cartouche on the plate, with an animation and a sound. Typing unfolds the chat.
+- **The chat and the damage meter fold away** into a cartouche on the plate, with an animation and a sound. Typing unfolds the chat, and so does a message of a kind you choose (a whisper, your party, your name said in guild chat), for a moment.
 - **Two progress bars** under the action bars: experience, the watched reputation or honor. Their tooltips list what raises what you gain: rest, a meal, an elixir, Diplomacy, Cenarion Favor.
 
 ![The nine styles](https://github.com/Ikar-Rahl/Warcraft-KaLi/raw/main/hud/docs/images/02-nine-styles.jpg)
