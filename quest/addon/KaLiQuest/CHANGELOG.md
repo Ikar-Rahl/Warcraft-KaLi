@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.3 (2026-12-02)
 
 - A new character starts with a smaller tracker: 300 wide, 500 high, zoomed at 85 % (310, 530 and 100 % before). A character that has already run KaLi Quest keeps its own sizes; the options page's reset gives the new ones.
 - **Questie:** right-clicking a quest also shows Questie's own entries for it, in a section of their own: focus, TomTom waypoint, show on map, hide icons, objectives, WoWHead link. They come from Questie at each click, so what Questie adds shows by itself. The **Questie** box, in the options page's new **Addon integration** section, turns them off. If Questie answers in an unexpected way, they're removed for the session with a line in chat, and the box says why.
