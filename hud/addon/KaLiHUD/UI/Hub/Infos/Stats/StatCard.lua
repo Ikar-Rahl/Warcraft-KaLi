@@ -24,6 +24,14 @@ ns.StatCard = Card
 local GOLD, GREY, WHITE = Infos.GOLD, Infos.GREY, Infos.WHITE
 -- What would be, the game's darker blue (Would.lua's WOULD_HEX).
 local WOULD = { 0, 0x91 / 255, 0xf2 / 255 }
+-- The target's row's mark (AttackTables.lua's bars): the game's crosshair (Ikar 2026-12-02, "use the crosshair"; the ◎
+-- of the sketch isn't in the game's font, an empty box in his screenshot). Its art fills a quarter of its square, the
+-- top left (texels 4 to 70 of 128): drawn in a line of text, it came out half its size and up to the left ("too small
+-- and off center"), so a texture of its own, its drawn part alone (Buttons' ART), the row's height less two, on the
+-- numerals' left edge, the row's middle. Its own yellow, the numerals' gold (a gold tint over it had made it orange);
+-- in the blue where what is under the pointer would change the row, as theirs, greyed then tinted (a tint alone over
+-- its yellow would come out green).
+local TARGET_ATLAS, TARGET_SIZE = "TargetCrosshairs", 14
 -- The columns' titles and a group's name: the plate's bronze, lighter.
 local LABEL = { 0.79, 0.64, 0.35 }
 Card.LABEL = LABEL
@@ -53,8 +61,11 @@ local ROLL_WIDTHS = { about = 400, effects = 170 }
 -- The attack tables' outcomes, each its colour on every card (Ikar 2026-11-29: "cold color for negative output, warmer
 -- for positive, not too bright, the saturation was good"; 2026-11-30, of the sketch: "good, but keep hit neutral white
 -- / pearl / soft yellow"): what the enemy takes off the blow cold, iron for what never lands (missed, dodged, parried),
--- verdigris for what lands less (glancing, blocked); what lands pearl, its crits gold, the crushing blows the enemies'
--- red. Each told from its neighbours by eye and by the colour-blind (the dataviz validator: 16 at least between
+-- verdigris for what lands less (glancing); what lands pearl, its crits gold, the crushing blows the enemies' red. A
+-- blocked blow a light green by the hit's pearl (Ikar 2026-12-02: "bloquer color are a bit too clsoe to erafler, can
+-- you go for a light green ? close to the white of toucher"; it had been the glancing's verdigris, darker): the
+-- lightest that stays apart from the pearl after it and from the parry's light blue before it (the blows taken have
+-- no glancing between them). Each told from its neighbours by eye and by the colour-blind (the dataviz validator: 16 at least between
 -- neighbours, 13 for the colour-blind), none the hue of an item's quality (Ikar the same day, of an orange: "le
 -- erafler couleur legendaire parrait bizzard"). Each with the ink that reads best on it.
 local function hex(h, ink)
@@ -63,7 +74,7 @@ local function hex(h, ink)
 end
 local ROLL_COLORS = {
     miss = hex("424850", true), dodge = hex("647d97"), parry = hex("8eafcc"), glance = hex("319287"),
-    block = hex("096058", true), hit = hex("ebe4cc"), crit = hex("e4b816"), crush = hex("be2323", true),
+    block = hex("a2c96f"), hit = hex("ebe4cc"), crit = hex("e4b816"), crush = hex("be2323", true),
 }
 -- A bar's row: its numeral, whom it is against, between them and the bar, the bar's height, the row's asterisk after
 -- it, between two outcomes (the floor showing through, the dataviz skill's two points), between rows; a legend's swatch
@@ -619,6 +630,21 @@ local function bars(b, x, y, width)
         -- (a row that would change with what is under the pointer: its numeral in the blue, Would.lua's what would be)
         local numeral = text("GameFontNormal", r.numeral, r.changed and WOULD or GOLD)
         numeral:SetPoint("LEFT", f, "TOPLEFT", x, y - BAR.height / 2)
+        if r.target then
+            local m = f.TargetMark
+            if not m then
+                m = f:CreateTexture(nil, "ARTWORK")
+                f.TargetMark = m
+            end
+            if ns.HubButtons.FitAtlas(m, TARGET_ATLAS, TARGET_SIZE) then
+                m:SetDesaturated(r.changed and true or false)
+                local c = r.changed and WOULD or WHITE
+                m:SetVertexColor(c[1], c[2], c[3])
+                m:ClearAllPoints()
+                m:SetPoint("LEFT", f, "TOPLEFT", x, y - BAR.height / 2)
+                m:Show()
+            end
+        end
         local who = text("GameFontHighlightSmall", r.label, WHITE)
         who:SetWidth(BAR.label - 2)
         who:SetPoint("LEFT", f, "TOPLEFT", x + BAR.numeral, y - BAR.height / 2)
@@ -867,6 +893,9 @@ function Card.Show(owner, data)
     end
     for i = 1, f.usedBarTips do
         f.barTips[i]:Hide()
+    end
+    if f.TargetMark then
+        f.TargetMark:Hide()
     end
     f.used, f.usedRules, f.usedTips, f.usedBlocks, f.usedBarTips = 0, 0, 0, 0, 0
     -- (its questions, which its asterisks' links name; an attack table's columns, wider bars)

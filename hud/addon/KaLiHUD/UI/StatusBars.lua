@@ -518,6 +518,15 @@ local function counted(value, max)
     return Format.Number(value) .. " / " .. Format.Number(max) .. " (" .. Format.Percent(max > 0 and value / max or 0) .. ")"
 end
 
+-- What a left click on a bar opens (Ikar 2026-12-02: "left click on a reputation or honnor bar shoudl open
+-- corresponding page, only when not in combat, with corresponding tooltip"): the game's own tabs of the character's
+-- window, the reputations (its hint the experience's readout's, which opens them too), honour's Player vs. Player
+-- (Camelot's CharacterFrame: CHARACTER_MODE_TAB_FRAMES' PVP, PVPRankFrame). The experience bar's opens nothing.
+local OPENS = {
+    rep = { tab = "ReputationFrame", hint = "HINT_XP" },
+    honor = { tab = "PVPRankFrame", hint = "STATUS_LEFT_honor" },
+}
+
 -- FlareUI's tooltip: experience with what's left, the rested, the XP an hour and the time to the level, then what
 -- raises the experience gained and their sum; a reputation with its standing and what raises it; honour with its level.
 local function tooltip(bar)
@@ -604,6 +613,14 @@ local function tooltip(bar)
             GameTooltip:AddLine(string.format(label, info.level), 1, 1, 1)
         end
         pair(ns.G("HONOR", L.STATUS_honor), counted(info.value, info.max))
+    end
+    -- what its left click opens, out of a fight alone (OPENS), said after the fight during one; then its right click
+    -- (the buttons' hints left then right)
+    local open = OPENS[info.kind]
+    if open then
+        local hint = L[open.hint]
+        GameTooltip:AddLine(InCombatLockdown() and string.format(L.HINT_AFTER_COMBAT, hint) or hint, 0.5, 0.5, 0.5,
+            true)
     end
     GameTooltip:AddLine(L.STATUS_RIGHT_CLICK, 0.5, 0.5, 0.5, true)
     GameTooltip:Show()
@@ -973,6 +990,14 @@ local function build(side)
             -- the menu takes the tooltip away, as every menu of the HUD (UI/Hub/Menus.lua's OpenElement)
             GameTooltip:Hide()
             MenuUtil.CreateContextMenu(bar, menu)
+        elseif button == "LeftButton" then
+            -- its tab of the character's window (OPENS), out of a fight alone: refused during one with the game's own
+            -- words (ns.CombatRefused); what opens takes the tooltip away, as every window the HUD opens
+            local open = bar.info and OPENS[bar.info.kind]
+            if open and type(ToggleCharacter) == "function" and not ns.CombatRefused() then
+                GameTooltip:Hide()
+                ToggleCharacter(open.tab)
+            end
         end
     end
     -- under the handlers' guard (ns.Guarded), the same three for the bar and its cap

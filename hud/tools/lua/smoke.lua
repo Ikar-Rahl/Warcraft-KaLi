@@ -1196,11 +1196,14 @@ expect(has(L.HINT_CLOCK) and not has(L.HINT_HUB_MENU), "the clock's tooltip name
 F.RunScript(Buttons.Get("KaLiHUD_Attr_STRENGTH"), "OnEnter")
 expect(hinted(false), "an attribute's tooltip doesn't say what its right-click opens")
 F.RunScript(Buttons.Get("KaLiHUD_Attr_STRENGTH"), "OnLeave")
--- The zone is no element: no hub menu, no hints, never dragged.
+-- The zone stays where it stands, never dragged: its menu every element's (how it shows, its name, its icon: Ikar
+-- 2026-12-02, "All shoudl have the same exact basic functionality"), nothing of its place, no « Retirer ».
 F.lastMenu = nil
 click("KaLiHUD_Location", "RightButton")
-F.RunScript(Buttons.Get("KaLiHUD_Location"), "OnEnter")
-expect(F.lastMenu == nil and not has(L.HINT_HUB_MENU), "the zone offers a hub menu")
+expect(F.lastMenu ~= nil and F.MenuItem(L.LOOK) ~= nil and F.MenuItem(L.ITEM_RENAME) ~= nil
+    and F.MenuItem(L.HUB_POSITION) == nil and F.MenuItem(L.ITEM_REMOVE) == nil and F.MenuItem(L.GO_LEFT) == nil,
+    "the zone's menu isn't every element's, or offers to move it or take it off")
+F.lastMenu = nil
 -- Each tooltip says what kind of element it is (Ikar 2026-11-17: "add a type field, can you propose names for each?"):
 -- ours an information, the zone too; another addon's object its launcher or its information; Blizzard's widget; a
 -- folder, one KaLi HUD brought too, with no « (KaLi HUD) » (Ikar 2026-11-17: "remove the (kali hud) from type").
@@ -1853,7 +1856,7 @@ do
     f.open = nil
     -- Renamed from its menu, its button says so at once.
     click(addons, "RightButton")
-    item = F.MenuItem(L.FOLDER_RENAME)
+    item = F.MenuItem(L.ITEM_RENAME)
     if item then
         run(item.choose)
     end
@@ -1865,31 +1868,33 @@ do
     expect(f.name == "Mes add-ons" and fb.Text:GetText() == "Mes add-ons", "a folder renamed doesn't say so")
     Folders.Rename(addons, L.FOLDER_ADDONS)
     F.RunTimers()
-    -- Under Renommer… in its menu: the icon library, then how it shows (« Affichage »: its icon and its name, its
-    -- icon alone, its name alone; Ikar 2026-11-16: "should be able to show name, icon, or both").
+    -- How it shows, then its name and its icon, as every element's (Ikar 2026-12-02: "Folder and macro should have the
+    -- same menu option"): « Affichage », its name shown, its icon shown (Ikar 2026-11-16: "should be able to show name,
+    -- icon, or both"), both as it comes.
     click(addons, "RightButton")
-    local entries = F.lastMenu and F.lastMenu.items or {}
     item = F.MenuItem(L.LOOK)
-    expect(entries[2] and entries[2].text == L.FOLDER_RENAME and entries[3] and entries[3].text == L.FOLDER_ICON
-        and item and entries[4] == item and F.MenuItem(L.LOOK_both, item) and F.MenuItem(L.LOOK_both, item).isSelected(),
-        "the folder's menu has no icon library and look under Renommer…")
+    expect(item and F.MenuItem(L.LOOK_NAME, item) and F.MenuItem(L.LOOK_NAME, item).isSelected()
+        and F.MenuItem(L.LOOK_ICON, item) and F.MenuItem(L.LOOK_ICON, item).isSelected()
+        and F.MenuItem(L.ITEM_RENAME) and F.MenuItem(L.ITEM_ICON),
+        "the folder's menu hasn't every element's « Affichage », « Renommer… » and « Changer l'icône… »")
     local namedWidth = fb:GetWidth()
     -- in a function of its own: the main chunk is at Lua 5.1's 200 locals
     run(function()
-        local function lookOf(name, look)
+        -- (a box of « Affichage » ticked or unticked: its name's or its icon's)
+        local function tick(name, box)
             click(name, "RightButton")
-            local choice = F.MenuItem(L.LOOK) and F.MenuItem(L["LOOK_" .. look], F.MenuItem(L.LOOK))
+            local choice = F.MenuItem(L.LOOK) and F.MenuItem(box, F.MenuItem(L.LOOK))
             if choice then
                 run(choice.choose)
                 F.RunTimers()
             end
             return choice ~= nil
         end
-        expect(lookOf(addons, "icon") and f.iconOnly == true and fb.Text:GetText() == "" and fb:GetWidth() < namedWidth,
+        expect(tick(addons, L.LOOK_NAME) and f.iconOnly == true and fb.Text:GetText() == "" and fb:GetWidth() < namedWidth,
             "a folder showing its icon alone still shows its name")
-        expect(lookOf(addons, "name") and f.nameOnly == true and f.iconOnly == nil and not fb.Icon:IsShown()
-            and fb.Text:GetText() == f.name, "a folder showing its name alone shows its icon")
-        expect(lookOf(addons, "both") and f.iconOnly == nil and f.nameOnly == nil and fb.Icon:IsShown()
+        expect(tick(addons, L.LOOK_NAME) and tick(addons, L.LOOK_ICON) and f.nameOnly == true and f.iconOnly == nil
+            and not fb.Icon:IsShown() and fb.Text:GetText() == f.name, "a folder showing its name alone shows its icon")
+        expect(tick(addons, L.LOOK_ICON) and f.iconOnly == nil and f.nameOnly == nil and fb.Icon:IsShown()
             and fb.Text:GetText() == f.name and near(fb:GetWidth(), namedWidth), "a folder doesn't show its icon and name again")
         -- a macro on the bar: its name by its icon (Ikar 2026-11-16: "macro should display their name when they have
         -- one"), its icon alone or its name alone as a folder's
@@ -1899,9 +1904,10 @@ do
         local hb = Buttons.Get(hello)
         expect(hb and hb:IsShown() and hb.Text:GetText() == "Salut" and hb.Icon:IsShown(),
             "a macro on the bar doesn't show its name by its icon")
-        expect(lookOf(hello, "icon") and hb.Text:GetText() == "" and hb.Icon:IsShown(), "a macro showing its icon alone shows its name")
-        expect(lookOf(hello, "name") and hb.Text:GetText() == "Salut" and not hb.Icon:IsShown(),
-            "a macro showing its name alone shows its icon")
+        expect(tick(hello, L.LOOK_NAME) and hb.Text:GetText() == "" and hb.Icon:IsShown(),
+            "a macro showing its icon alone shows its name")
+        expect(tick(hello, L.LOOK_NAME) and tick(hello, L.LOOK_ICON) and hb.Text:GetText() == "Salut"
+            and not hb.Icon:IsShown(), "a macro showing its name alone shows its icon")
         ns.Macros.Delete(hello)
         Hub.Changed()
         InfoBar.Refresh()
@@ -1921,7 +1927,7 @@ do
     end
     click(addons, "LeftButton")
     click(addons, "RightButton")
-    item = F.MenuItem(L.FOLDER_ICON)
+    item = F.MenuItem(L.ITEM_ICON)
     if item then
         run(item.choose)
         F.RunTimers()
@@ -2560,7 +2566,7 @@ do
     expect(InfoBar.refreshes == refreshes + 1, "the hub is laid out during a fight")
     -- greyed, with why
     click(folder, "RightButton")
-    local where, rename = F.MenuItem(L.HUB_POSITION), F.MenuItem(L.FOLDER_RENAME)
+    local where, rename = F.MenuItem(L.HUB_POSITION), F.MenuItem(L.ITEM_RENAME)
     local why = where and table.concat(F.MenuTooltip(where) or {}, "\n") or ""
     expect(where and not where:IsEnabled() and rename and not rename:IsEnabled() and not F.MenuItem(L.GO_LEFT):IsEnabled()
         and not F.MenuItem(L.SLOTS_LOCKED):IsEnabled(), "a folder's hub menu doesn't grey what would move it in a fight")
@@ -2901,7 +2907,7 @@ do
     do
         local emotesId = Folders.ByRole("emotes")
         F.RunScript(Buttons.Get(emotesId), "OnEnter")
-        expect(Hub.Object(emotesId).text ~= nil and F.tooltip.shown and F.tooltip.lines[1] == Folders.Get(emotesId).name,
+        expect(select(1, Hub.Shows(emotesId)) and F.tooltip.shown and F.tooltip.lines[1] == Folders.Get(emotesId).name,
             "a folder with its name by its icon has no tooltip")
         F.RunScript(Buttons.Get(emotesId), "OnLeave")
     end
@@ -5925,7 +5931,7 @@ do
     -- A macro's icon from its menu, the folders' own library, at once; over the editor, beside it
     local macro = inEmotes[2].name
     click(macro, "RightButton")
-    run(F.MenuItem(L.FOLDER_ICON).choose)
+    run(F.MenuItem(L.ITEM_ICON).choose)
     local picker = _G.KaLiHUDIconPicker
     expect(Picker.Current() == macro and picker:GetFrameStrata() == "FULLSCREEN_DIALOG",
         "a macro's « Icône… » doesn't open the folders' library over everything")
@@ -6466,12 +6472,14 @@ do
     -- A locked folder (UI/Hub/Seeds.lua; Ikar 2026-11-23: "No edit, no reset, user can delete them whole (and bring
     -- back) and if they drag and drop, it create a copy"; "The type shoudl be also "locked folder""): its menu says so
     -- and takes it off the HUD, nothing else but how it opens (scenarios/persist.lua); nothing goes into it; its type
-    -- says it's locked.
+    -- says it's locked. Every element's entries are there (Ikar 2026-12-02: "All shoudl have the same exact basic
+    -- functionality"), greyed, saying why.
     local stats = Folders.ByRole("stats")
     local menu = hubMenu(stats)
     local why = F.MenuItem(L.FOLDER_LOCKED_DRAG, menu)
-    expect(why and not why:IsEnabled() and F.MenuItem(L.ITEM_REMOVE, menu) and not F.MenuItem(L.FOLDER_RENAME, menu)
-        and not F.MenuItem(L.FOLDER_ICON, menu) and not F.MenuItem(L.FOLDER_LIST, menu)
+    local renaming, iconing = F.MenuItem(L.ITEM_RENAME, menu), F.MenuItem(L.ITEM_ICON, menu)
+    expect(why and not why:IsEnabled() and F.MenuItem(L.ITEM_REMOVE, menu) and renaming and not renaming:IsEnabled()
+        and iconing and not iconing:IsEnabled() and not F.MenuItem(L.FOLDER_LIST, menu)
         and not F.MenuItem(L.MACRO_CREATE, menu) and not F.MenuItem(L.SEPARATOR_ADD, menu),
         "a locked folder's menu changes it, or doesn't say why it can't")
     expect(ns.HubMenus.TypeOf(stats) == L.TYPE_LOCKED_FOLDER and ns.HubMenus.TypeOf(Folders.Default()) == L.TYPE_FOLDER,
@@ -6905,6 +6913,45 @@ if item then
     F.RunTimers()
 end
 expect(ns.db.options.statusLeft == "honor" and bars[-1].Text:GetText():find("1", 1, true), "the left bar doesn't switch to honour")
+do
+    -- A left click on the reputation bar opens the game's reputation tab, on the honour bar its Player vs. Player tab,
+    -- the tooltip gone; out of a fight alone, refused during one with the game's words, each tooltip saying so, its
+    -- hint before its right click's (Ikar 2026-12-02: "left click on a reputation or honnor bar shoudl open
+    -- corresponding page, only when not in combat, with corresponding tooltip")
+    local function clicked(bar)
+        F.toggled.character = nil
+        F.RunScript(bar, "OnEnter")
+        local lines = F.hovered()
+        F.RunScript(bar, "OnMouseUp", "LeftButton")
+        local opened = F.toggled.character
+        F.RunScript(bar, "OnLeave")
+        return opened, lines, F.tooltip.shown
+    end
+    local function before(lines, first, second)
+        local a, b
+        for i, line in ipairs(lines) do
+            a = a or (line == first and i)
+            b = b or (line == second and i)
+        end
+        return a and b and a < b
+    end
+    local rep, repLines = clicked(bars[1])
+    local honor, honorLines = clicked(bars[-1])
+    F.combat = true
+    local errors = #F.uiErrors
+    local fought, foughtLines = clicked(bars[1])
+    F.combat = nil
+    ns.db.options.statusLeft = "xp"
+    ns.StatusBars.Refresh()
+    F.RunTimers()
+    local xp = clicked(bars[-1])
+    expect(rep == "ReputationFrame" and before(repLines, L.HINT_XP, L.STATUS_RIGHT_CLICK)
+        and honor == "PVPRankFrame" and before(honorLines, L.STATUS_LEFT_honor, L.STATUS_RIGHT_CLICK)
+        and fought == nil and #F.uiErrors == errors + 1
+        and before(foughtLines, string.format(L.HINT_AFTER_COMBAT, L.HINT_XP), L.STATUS_RIGHT_CLICK) and xp == nil,
+        "a left click on the reputation or honour bar doesn't open its tab, opens it in a fight, or its tooltip doesn't "
+        .. "say so: " .. tostring(rep) .. " " .. tostring(honor) .. " " .. tostring(fought) .. " " .. tostring(xp))
+end
 ns.db.options.statusLeft = "xp"
 F.maxLevel = 23
 F.Fire("PLAYER_XP_UPDATE")
@@ -7503,11 +7550,13 @@ do
         end
         -- (not the bar's items' own since 2026-11-20, in their right-click: "some settings shoudl be a component option
         -- in it right click instead of a addon option"; the padlock on itself and in the bar's menu)
-        local peek, reset, zoom, fold = sub(L.OPT_CHAT_PEEK), sub(L.OPTIONS_DEFAULTS), sub(L.OPT_MM_AUTOZOOM),
+        local peek, reset, zoom, fold = sub(L.OPT_METER_COMBAT), sub(L.OPTIONS_DEFAULTS), sub(L.OPT_MM_AUTOZOOM),
             sub(L.OPT_FOLD_SOUND)
         expect(peek and reset and zoom and fold and sub(L.OPT_FOLD_ANIM) and sub(L.OPT_FOLDER_SOUND)
             and sub(L.OPT_METER_COMBAT) and sub(L.OPT_FOLDER_COMBAT) and sub(L.OPT_HIDE_EXT_XP),
             "the page of what the HUD does and sounds like lacks one of its rows")
+        -- (the chat shown while typing: on « Discussion » since 2026-12-02, Ikar: "in the discussion tab")
+        expect(not sub(L.OPT_CHAT_PEEK), "the chat shown while typing is still on the page of what the HUD does")
         expect(not sub(L.BAGS_SHOW_FREE) and not sub(L.GOLD_COPPER) and not sub(L.SLOTS_LOCKED),
             "an item's own setting, or the padlock, is on the page of what the HUD does")
         -- each sound a button by it that plays the one picked, greyed on « Aucun » (Ikar 2026-11-20: "the two sounds
@@ -7531,31 +7580,31 @@ do
             ns.Options.Changed()
         end
         if peek and reset then
-            local default = ns.DB.DEFAULTS.chatPeekOnType
-            local was = ns.db.options.chatPeekOnType
+            local default = ns.DB.DEFAULTS.meterUnfoldCombat
+            local was = ns.db.options.meterUnfoldCombat
             peek.Check:SetChecked(not was)
             F.RunScript(peek.Check, "OnClick")
             F.RunTimers()
-            expect(ns.db.options.chatPeekOnType == not was, "a check box of the page doesn't set its option")
+            expect(ns.db.options.meterUnfoldCombat == not was, "a check box of the page doesn't set its option")
             F.RunScript(peek.Hover, "OnMouseUp", "LeftButton")
             F.RunTimers()
-            expect(ns.db.options.chatPeekOnType == was and peek.Check:GetChecked() == was,
+            expect(ns.db.options.meterUnfoldCombat == was and peek.Check:GetChecked() == was,
                 "a click on a row's name doesn't tick its box")
-            ns.db.options.chatPeekOnType = not default
+            ns.db.options.meterUnfoldCombat = not default
             ns.Options.Changed()
             -- (asked first: Ikar 2026-11-19, "All reset ... should be deliberate decision (confirmation popup, etc)")
             F.popup = nil
             F.RunScript(reset.Button, "OnClick")
             F.RunTimers()
-            expect(F.popup ~= nil and F.popup.which == "KALIHUD_ASK" and ns.db.options.chatPeekOnType == not default,
+            expect(F.popup ~= nil and F.popup.which == "KALIHUD_ASK" and ns.db.options.meterUnfoldCombat == not default,
                 "the page's reset puts its options back without asking first")
             if F.popup then
                 F.AcceptPopup()
             end
             F.RunTimers()
-            expect(ns.db.options.chatPeekOnType == default and peek.Check:GetChecked() == default,
+            expect(ns.db.options.meterUnfoldCombat == default and peek.Check:GetChecked() == default,
                 "the reset row doesn't put the check boxes back to their defaults, or they don't show it")
-            ns.db.options.chatPeekOnType = was
+            ns.db.options.meterUnfoldCombat = was
         end
         if zoom and fold and reset then
             local wasZoom, wasSound = ns.db.options.minimapAutoZoom, ns.db.options.foldSound
@@ -9012,87 +9061,6 @@ do
         end
     end
 
-    -- Its icon, its text or both, for any element with an icon (the review's second round, 10; Ikar 2026-11-17:
-    -- "Agreed"), as folders and macros have: « Affichage » in its menu, on the bar. Gold by its text alone, then its
-    -- icon alone, its value on hover; another addon's launcher, which comes by its icon alone, with its name, then its
-    -- name alone. Saved with its place, one action each; none to choose for an element with no icon.
-    do
-        local GOLD = "KaLiHUD_Gold"
-        local function choose(name, text)
-            click(name, "RightButton")
-            local look = F.MenuItem(L.LOOK)
-            local radio = look and F.MenuItem(text, look)
-            if radio then
-                run(radio.choose)
-            end
-            F.RunTimers()
-            return radio ~= nil
-        end
-        local function shows(name)
-            local b = Buttons.Get(name)
-            return b.Icon:IsShown(), tostring(b.Text:GetText() or ""), InfoBar.Placed(name) and InfoBar.Placed(name).w
-        end
-        local goldWas = ns.DeepCopy(ns.db.items[GOLD])
-        local icon0, text0, w0 = shows(GOLD)
-        expect(icon0 and text0 ~= "" and w0 and Hub.ItemLook(GOLD) == nil, "setup: gold on the bar, its icon and its text")
-        expect(choose(GOLD, L.LOOK_value), "an element's menu has no « Affichage », or no text alone in it")
-        local icon1, text1, w1 = shows(GOLD)
-        expect(not icon1 and text1 == text0 and w1 and w1 < w0 and ns.db.items[GOLD].look == "text",
-            "an element told to show its text alone keeps its icon: " .. tostring(w1) .. " for " .. tostring(w0))
-        expect(choose(GOLD, L.LOOK_icon), "an element's « Affichage » has no icon alone")
-        local icon2, text2, w2 = shows(GOLD)
-        expect(icon2 and text2 == "" and w2 and w2 < w0 and ns.db.items[GOLD].look == "icon",
-            "an element told to show its icon alone keeps its text: " .. text2)
-        F.RunScript(Buttons.Get(GOLD), "OnEnter")
-        expect(has(L.ITEM_GOLD), "an element shown by its icon alone has no tooltip to say its value")
-        F.RunScript(Buttons.Get(GOLD), "OnLeave")
-        -- one action each: undone, as it was before
-        ns.History.Undo()
-        F.RunTimers()
-        expect(ns.db.items[GOLD].look == "text" and not select(1, shows(GOLD)), "a look chosen isn't one action, undone as one")
-        expect(choose(GOLD, L.LOOK_value_both), "an element's « Affichage » has no icon and text")
-        local icon3, text3, w3 = shows(GOLD)
-        expect(icon3 and text3 == text0 and w3 == w0 and Hub.ItemLook(GOLD) == nil,
-            "an element told to show its icon and its text again doesn't, or keeps a look saved: " .. tostring(w3))
-        -- in a list, its folder's style decides: the look is the bar's
-        Hub.SetItemLook(GOLD, "icon")
-        Hub.InsertIntoFolder(GOLD, mine)
-        Folders.Get(mine).style = "text"
-        Folders.SetOpen(mine, true)
-        F.RunTimers()
-        expect(Hub.Entry(GOLD).folder == mine and Hub.ItemLook(GOLD) == "icon" and tostring(Buttons.Get(GOLD).Text:GetText() or "") == text0,
-            "an element shown by its icon alone on the bar loses its text in a folder's list of texts")
-        Folders.SetOpen(mine, false)
-        Folders.Get(mine).style = nil
-        ns.db.items[GOLD] = goldWas
-        Hub.Changed()
-        F.RunTimers()
-        -- another addon's launcher on the bar: its icon alone as it comes, its name with it, its name alone (the padlock
-        -- open: shut, its right-click is its addon's)
-        Hub.SetLocked(false)
-        Hub.Insert(LAUNCHER, "right", 1)
-        F.RunTimers()
-        local li, lt = shows(LAUNCHER)
-        expect(li and lt == "" and Hub.DefaultLook(Hub.Object(LAUNCHER)) == "icon", "setup: a launcher on the bar, its icon alone")
-        expect(choose(LAUNCHER, L.LOOK_both), "a launcher's « Affichage » has no icon and name")
-        li, lt = shows(LAUNCHER)
-        expect(li and lt == LAUNCHER and ns.db.items[LAUNCHER].look == "both", "a launcher told to show its name doesn't: " .. lt)
-        expect(choose(LAUNCHER, L.LOOK_name), "a launcher's « Affichage » has no name alone")
-        li, lt = shows(LAUNCHER)
-        expect(not li and lt == LAUNCHER, "a launcher told to show its name alone keeps its icon, or says nothing: " .. lt)
-        expect(choose(LAUNCHER, L.LOOK_icon) and ns.db.items[LAUNCHER].look == nil,
-            "a launcher back to its icon alone, as it comes, keeps a look saved")
-        Hub.InsertIntoFolder(LAUNCHER, Folders.Default())
-        Hub.SetLocked(true)
-        F.RunTimers()
-        -- none to choose with no icon (the experience), for the zone, a folder (its own), one of Blizzard's widgets
-        click("KaLiHUD_XP", "RightButton")
-        local none = F.MenuItem(L.HUB_POSITION) ~= nil and F.MenuItem(L.LOOK) == nil
-        expect(none and not Hub.HasLook("KaLiHUD_XP") and not Hub.HasLook("KaLiHUD_Location") and not Hub.HasLook(mine)
-            and not Hub.HasLook(NATIVE.CALENDAR), "« Affichage » is offered to an element with no icon to show or hide")
-        F.RunTimers()
-    end
-
     -- An error while something is dragged: kept once, the element back where it stood, the hub no longer dragging; at
     -- the drag's first frame, each later one and the drop alike. It came back every frame and left the hub dragging.
     do
@@ -9596,6 +9564,12 @@ do
     F.RunTimers()
     UnitHealth, DoEmote = health, emote
     local kept = (KaLiHUDProbeDB.regenMeasures or {})[1] or {}
+    -- (its last line: no ratio of the game's one figure read twice, « ratio 1.00 », which Ikar took for a result,
+    -- 2026-12-02: "the result were suspicious", "Is it because I was full health ?")
+    local last = F.printed[#F.printed] or ""
+    expect(last:find("nothing measured", 1, true) and last:find("doesn't follow sitting", 1, true)
+        and not last:find("ratio", 1, true),
+        "the probe gives a ratio where the game hides the health, or doesn't say that nothing was measured: " .. last)
     expect(sat == "STAND SIT STAND" and m["standing ticks"] == 3 and m["sitting ticks"] == 3
         and m.standing and m.sitting and m.sitting > m.standing,
         "the probe doesn't measure the health regained standing then sitting, rise to rise: " .. sat .. " / " .. dumped(m))
@@ -9604,6 +9578,42 @@ do
         "the probe doesn't read the game's own figures where it keeps the health secret: " .. table.concat(emotes, " ")
         .. " / " .. dumped(kept))
     expect(not KaLiHUDProbeDB.measureErrors, "the probe's measures err: " .. dumped(KaLiHUDProbeDB.measureErrors))
+end
+
+do
+    -- What the game tells of a player target's gear, counted (Ikar 2026-12-02: "you don't know if the game show target
+    -- equipement ?"): at each player targeted and a second on, told or not, apart while the inspect window shows it.
+    KaLiHUDProbeDB.targetGear = nil
+    local held = { F.target, F.targetPlayer, F.targetItems, InspectFrame }
+    F.target, F.targetPlayer, F.targetItems = 30, true, nil
+    F.Fire("PLAYER_TARGET_CHANGED")
+    F.RunTimers()
+    F.targetItems = { [16] = 2000, [5] = 2001 }
+    InspectFrame = { unit = "target", IsShown = function()
+        return true
+    end }
+    F.Fire("PLAYER_TARGET_CHANGED")
+    F.RunTimers()
+    F.target, F.targetPlayer = 30, nil
+    F.Fire("PLAYER_TARGET_CHANGED")
+    F.RunTimers()
+    F.target, F.targetPlayer, F.targetItems, InspectFrame = held[1], held[2], held[3], held[4]
+    local g = KaLiHUDProbeDB.targetGear or {}
+    local plain, seen = g["not inspected"] or {}, g.inspected or {}
+    local function dumped(t)
+        local parts = {}
+        for k, v in pairs(type(t) == "table" and t or {}) do
+            parts[#parts + 1] = tostring(k) .. "=" .. (type(v) == "table" and "{" .. dumped(v) .. "}" or tostring(v))
+        end
+        table.sort(parts)
+        return table.concat(parts, ", ")
+    end
+    expect((plain["at once"] or {})["main hand id untold"] == 1 and (plain["a second on"] or {})["off hand id untold"] == 1
+        and (seen["at once"] or {})["main hand id told"] == 1 and (seen["at once"] or {})["main hand link told"] == 1
+        and (seen["a second on"] or {})["off hand id untold"] == 1 and (seen["at once"] or {})["chest id told"] == 1,
+        "the probe doesn't count what the game tells of a player target's gear, at once and a second on, inspected apart: "
+        .. dumped(g))
+    expect(not KaLiHUDProbeDB.measureErrors, "the probe's count of a target's gear errs: " .. dumped(KaLiHUDProbeDB.measureErrors))
 end
 
 do
@@ -9704,19 +9714,31 @@ do
     -- the enemy's blows: missed, the dodge, parry and block lower above, its crit as seen in Forever (0.3 % whatever
     -- the level, measured: the game's 5 % its rule alone), a raid boss's crushing blows (the game's own sum, Camelot's
     -- GetEnemyCrushingBlowChance: no question, the second review of 2026-11-30); no block
-    -- without a shield; a player crushes none, and its crits, its own, are none counted
+    -- without a shield; a player crushes none, its crits the game's sum for any attacker while the character's own
+    -- figures are unread (5 % and 0.04 % a point: 5.6 % at 15 points), else those its estimate gives (an average
+    -- player's in play, Rules.lua's PLAYER; any here, for the sums): its skill 5 short, 3 % of hit, 8 % of crit, three above: missed
+    -- 5 - 0.4 - 3 = 1.6 %, the dodge 6.4 - 0.4, its crits 8 + 0.6
     local mine = { level = 29, defense = 145, dodge = 6.4, parry = 0, block = 5.3, shield = true }
     local tI, tIV = Rolls.Taken(mine, foes[1]), Rolls.Taken(mine, foes[4])
     mine.shield = false
     local bare = Rolls.Taken(mine, foes[1])
     local player = Rolls.Taken(mine, Rolls.Foes(29, { level = 32, player = true })[5])
+    do
+        local twin = Rolls.Taken(mine, Rolls.Foes(29, { level = 32, player = true, estimate = function()
+            return { defenseOver = 0, skillOver = -5, dodge = 6.4, parry = 0, block = 5.3, shield = true, hit = 3, crit = 8 }
+        end })[5])
+        expect(same(twin.miss, 1.6) and same(twin.dodge, 6) and same(twin.crit, 8.6) and same(twin.crush, 0)
+            and asks(twin, "PLAYER") and not asks(twin, "ENEMY_CRIT"),
+            "the attack tables: a player's blows aren't the character's own: " .. table.concat({ twin.miss, twin.dodge,
+                twin.crit }, " "))
+    end
     expect(same(tI.miss, 5) and same(tI.dodge, 6.4) and same(tI.block, 5.3) and same(tI.crit, 0.3) and same(tI.crush, 0)
         and same(tI.hit, 83) and same(tI.landed, 88.6) and asks(tI, "ENEMY_CRIT")
         and same(tIV.miss, 4.4) and same(tIV.dodge, 5.8) and same(tIV.block, 4.7) and same(tIV.crit, 0.3)
         and same(tIV.crush, 15) and same(tIV.hit, 69.8) and asks(tIV, "AVOID_LEVEL") and not asks(tIV, "CRUSHING")
         and tIV.from.crush == "CRUSH" and tI.from.crit == "ENEMY_CRIT" and tI.missBase == nil
-        and same(bare.block, 0) and same(player.crush, 0) and asks(player, "PLAYER") and same(player.crit, 0)
-        and player.from.crit == nil,
+        and same(bare.block, 0) and same(player.crush, 0) and asks(player, "PLAYER") and same(player.crit, 5.6)
+        and player.from.crit == "PVP" and not asks(player, "ENEMY_CRIT"),
         "the attack tables: the enemy's blows aren't its roll: " .. table.concat({ tI.hit, tIV.crush, tIV.hit }, " "))
     -- the enemies' spells, whatever their school, land by the levels alone: each resistance's card says what it takes
     -- off on average against a caster of each level (Rolls.Resisted): 29 at level 29, 15 % against one of its level,
@@ -9762,6 +9784,23 @@ do
     expect(skull.above == 10 and skull.level == 39 and skull.target and #skull.asks == 1 and world.above == 3
         and world.boss and same(pvp.glance, 0) and same(pvp.dodge, 0) and same(pvp.miss, 0) and asks(pvp, "PLAYER"),
         "the attack tables: the target's row isn't its level, a skull's ten above, a player's own")
+    -- a player as the character itself (Ikar 2026-12-02: "Everything as if you are calculating for the player, the
+    -- target player has the same stats"; "blocked shoudl also show, if the player has a shield"): two above, the
+    -- character's defence 5 past its most, 6.4 % dodged, 2 % parried, 5.3 % blocked with its shield: missed
+    -- 5 + 0.6 less 6 of hit, none; dodged 6.8, parried 2.4, blocked 5.7 (0.04 % a point of the 10 of its most past the
+    -- skill); its crit 10.65 - 0.6; a blocked blow counted whole: 75.05 + 5.7 + 2 x 10.05
+    do
+        local twinFoe = Rolls.Foes(29, { level = 31, player = true, estimate = function()
+            return { defenseOver = 5, skillOver = 0, dodge = 6.4, parry = 2, block = 5.3, shield = true, hit = 6, crit = 10 }
+        end })[5]
+        local twin = Rolls.Weapon("white", me, twinFoe)
+        local twinShot = Rolls.Weapon("wand", me, twinFoe)
+        expect(same(twin.miss, 0) and same(twin.dodge, 6.8) and same(twin.parry, 2.4) and same(twin.block, 5.7)
+            and same(twin.crit, 10.05) and same(twin.hit, 75.05) and same(twin.damage, 100.85) and same(twin.glance, 0)
+            and same(twinShot.block, 0),
+            "the attack tables: a player isn't the character itself, its dodge, parry and block: " .. table.concat({
+                twin.dodge, twin.parry, twin.block, twin.crit, twin.hit, twin.damage }, " "))
+    end
     do
         -- a weapon skill past the level's most, a race's or an item's, 5 points: 0.5 % less missed and dodged, the
         -- original game's 0.1 % a point (Ikar 2026-11-30, of its being counted for nothing: "Yes, fix."), nothing off
@@ -9990,6 +10029,30 @@ do
             end
         end
         expect(not bare, "the attack tables: a text names a line by its bare word: " .. tostring(bare))
+    end
+    do
+        -- The asterisks' texts are the player's (Ikar 2026-12-02, of « jamais vos propres chiffres » in a panel: "Review
+        -- all tooltips, are they actually usefull ?", then "They are for the player. Write them as such."): in every
+        -- language, none tells how to prove a figure (the tester's « Pour en être sûr »), none carries a date, a count of
+        -- blows or a source's name, and none runs past a few short lines.
+        local TESTER = { "Pour en être sûr", "To be sure", "Um sicher zu sein", "Para estar seguro", "20%d%d", "[Ww]iki",
+            "[Ff]orum", "[Ff]oro", "[Bb]êta", "[Bb]eta", "%d+ sur %d", "%d+ of %d", "%d+ von %d", "%d+ de %d+ golpes" }
+        local wrong
+        for lang, strings in pairs(ns.STRINGS) do
+            for key, text in pairs(strings) do
+                if type(text) == "string" and (key:find("^ROLL_ASK") or key:find("^STAT_WHY") or key:find("^STAT_ADDON_ERROR")) then
+                    for _, pattern in ipairs(TESTER) do
+                        if text:find(pattern) then
+                            wrong = wrong or (lang .. " " .. key .. ": " .. pattern)
+                        end
+                    end
+                    if #text > 900 then
+                        wrong = wrong or (lang .. " " .. key .. ": " .. #text .. " bytes")
+                    end
+                end
+            end
+        end
+        expect(not wrong, "an asterisk's text isn't written for the player: " .. tostring(wrong))
     end
     do
         -- the spells' crits as the blows' (Ikar 2026-11-30: "why not show crit as for phisical ?"): in their bars, a

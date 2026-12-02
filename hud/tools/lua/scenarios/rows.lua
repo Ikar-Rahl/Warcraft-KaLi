@@ -450,6 +450,80 @@ do
         "a card's bars: a sum doesn't come to its rating (row " .. tostring(off) .. "), the line isn't the first "
         .. "bar's, or the target's effect isn't asked: " .. tostring(line) .. " / " .. tostring(tiles[2]
             and tiles[2].figure))
+    -- (a player target as an average player of its level and class, never the character's own figures: Ikar
+    -- 2026-12-02, of a row with none, "in pvp either we both can crit, or neither can"; of one given the character's,
+    -- "and never copy my stats to a target. If unknown, use estimated averages". Its shield its own, none unless the
+    -- game shows one: of a hunter's row, a polearm in her hands, "why do I see blocked on targets with no shield ?",
+    -- then "the default shoudl be no shield, not copy me")
+    local function pvpRow(class, items)
+        F.target, F.targetPlayer, F.targetClassFile, F.targetItems = UnitLevel("player") + 2, true, class, items
+        local card = s.bars()
+        F.target, F.targetPlayer, F.targetClassFile, F.targetItems = nil, nil, nil, nil
+        return card and card.rows[5] and card.rows[5].foe.player and card.rows[5].t or {}
+    end
+    local hunter, mage = pvpRow("HUNTER"), pvpRow("MAGE")
+    expect((hunter.dodge or 0) > 0 and (hunter.crit or 0) > 0 and (hunter.parry or 0) > 0 and mage.parry == 0
+        and mage.dodge == hunter.dodge,
+        "a player target isn't an average player of its class: it dodges, its class parries or doesn't: "
+        .. tostring(hunter.dodge) .. " " .. tostring(hunter.parry) .. " / " .. tostring(mage.parry))
+    -- (never the character's: its own dodge, parry and block raised change nothing of the row)
+    do
+        local dodgeOf, parryOf, blockOf = GetDodgeChance, GetParryChance, GetBlockChance
+        GetDodgeChance = function()
+            return (dodgeOf() or 0) + 20
+        end
+        GetParryChance, GetBlockChance = function()
+            return 30
+        end, function()
+            return 30
+        end
+        local raised = pvpRow("HUNTER", { [17] = 1017 })
+        GetDodgeChance, GetParryChance, GetBlockChance = dodgeOf, parryOf, blockOf
+        local plain = pvpRow("HUNTER", { [17] = 1017 })
+        expect(raised.dodge == hunter.dodge and raised.parry == hunter.parry and raised.block == plain.block
+            and (plain.block or 0) > 0,
+            "a player target takes the character's own dodge, parry or block: " .. tostring(raised.dodge) .. " "
+            .. tostring(raised.parry) .. " " .. tostring(raised.block) .. " / " .. tostring(plain.block))
+    end
+    local untold, none, other, shield = pvpRow("WARRIOR").block, pvpRow("WARRIOR", { [16] = 2000, [5] = 2001 }).block,
+        pvpRow("WARRIOR", { [16] = 2000, [17] = 2002 }).block, pvpRow("WARRIOR", { [17] = 1017 }).block
+    expect(ns.Stats.HasShield() and untold == 0,
+        "a player target whose gear the game doesn't tell blocks with the character's own shield: " .. tostring(untold))
+    expect(none == 0 and other == 0, "a player target with no shield, or something else in its off hand, blocks nothing: "
+        .. tostring(none) .. " / " .. tostring(other))
+    expect((shield or 0) > 0, "a player target the game shows a shield on blocks nothing: " .. tostring(shield))
+    -- (its off hand's number alone told, no link: a shield all the same)
+    F.targetLinksUntold = true
+    local byNumber = pvpRow("WARRIOR", { [17] = 1017 }).block
+    F.targetLinksUntold = nil
+    expect(byNumber == shield, "a shield told by its item's number alone isn't seen: " .. tostring(byNumber))
+    -- (the target's row marked by the game's crosshair, the font having no ◎: an empty box in Ikar's screenshot of
+    -- 2026-12-02, "use the crosshair"; its drawn part alone, as tall as the row less two, on the numerals' left edge
+    -- and the row's middle: "too small and off center" in a line of text)
+    F.target = UnitLevel("player") + 2
+    ns.Hub.Object("KaLiHUD_Attr_MELEE_ROLL").OnClick(ns.HubButtons.Get("KaLiHUD_Attr_MELEE_ROLL") or UIParent,
+        "LeftButton")
+    F.RunTimers()
+    local card, box = ns.StatCard.PinnedFrame("MELEE_ROLL"), false
+    for i = 1, card and card.used or 0 do
+        box = box or tostring(card.texts[i]:GetText() or ""):find("◎", 1, true) ~= nil
+    end
+    local mark = card and card.TargetMark
+    local markShown, markHeight = mark and mark:IsShown(), mark and mark:GetHeight()
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    -- (no target, no mark: drawn again without it)
+    F.target = nil
+    ns.Hub.Object("KaLiHUD_Attr_MELEE_ROLL").OnClick(ns.HubButtons.Get("KaLiHUD_Attr_MELEE_ROLL") or UIParent,
+        "LeftButton")
+    F.RunTimers()
+    local after = ns.StatCard.PinnedFrame("MELEE_ROLL")
+    local gone = not (after and after.TargetMark and after.TargetMark:IsShown())
+    ns.StatCard.Unpin()
+    F.RunTimers()
+    expect(card and markShown and markHeight == 14 and not box and gone,
+        "the target's row has no crosshair, one of the wrong size, a mark the game's font lacks, or one left without "
+        .. "a target: " .. tostring(markHeight))
 end
 
 -- the words of 2026-12-01 (Ikar: "they don't explain how the formula is done", "wil la player understand why the hell

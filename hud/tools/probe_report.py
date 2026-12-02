@@ -267,6 +267,21 @@ def effects(db):
             print(f"    {key} {e.get('name', '')}{points}, level {e.get('level')}, seen {e.get('n')}: {said}")
 
 
+def target_gear(db):
+    """What the game told of the players targeted: their main hand, off hand and chest, with and without an inspection."""
+    found = db.get("targetGear") or {}
+    if not found:
+        print("  none yet: target players, some of them inspected, then /reload")
+        return
+    for state in sorted(found):
+        for when in sorted(found[state]):
+            counts = found[state][when]
+            said = ", ".join(f"{k} {counts[k]}" for k in sorted(counts))
+            print(f"  {state}, {when}: {said}")
+    print("  (an off hand untold while the main hand is told: an empty off hand. Everything untold while not inspected:"
+          " the game tells a player's gear only once inspected.)")
+
+
 def regen(db):
     found = db.get("regenMeasures") or {}
     rows = [found[k] for k in sorted(found)] if isinstance(found, dict) else found
@@ -276,14 +291,20 @@ def regen(db):
     for m in rows:
         # (the health the game keeps secret: its own figures alone, standing and sitting, nothing measured)
         secret = m.get("health") == "secret"
-        standing, sitting = (m.get("standing game"), m.get("sitting game")) if secret else (m.get("standing"), m.get("sitting"))
+        if secret:
+            same = m.get("standing game") is not None and m.get("standing game") == m.get("sitting game")
+            print(f"  {m.get('at')} {m.get('class')} level {m.get('level')}, spirit {m.get('spirit')}: nothing measured, "
+                  f"the game hides the health from add-ons; its own figure standing {m.get('standing game')}, sitting "
+                  f"{m.get('sitting game')}{' (it does not follow sitting)' if same else ''}, the spirit's "
+                  f"{m.get('standing spirit')} and {m.get('sitting spirit')}")
+            continue
+        standing, sitting = m.get("standing"), m.get("sitting")
         ratio = sitting / standing if standing and sitting and standing > 0 else None
         spoiled = " SPOILED: " + str(m.get("spoiled")) if m.get("spoiled") else ""
         full = " (the health full meanwhile: short)" if m.get("standing full") or m.get("sitting full") else ""
-        what = "the health secret, the game's own figure only: " if secret else ""
         buffs = m.get("buffs")
         buffs = ", ".join(str(v) for v in buffs.values()) if isinstance(buffs, dict) else buffs
-        print(f"  {m.get('at')} {m.get('class')} level {m.get('level')}, spirit {m.get('spirit')}: {what}standing "
+        print(f"  {m.get('at')} {m.get('class')} level {m.get('level')}, spirit {m.get('spirit')}: standing "
               f"{standing}, sitting {sitting} a second, ratio {ratio and round(ratio, 3)} (4/3 = 1.333 the game's "
               f"sheet, 1.5 the original server){full}{spoiled}; the game's own figure standing {m.get('standing game')}, "
               f"sitting {m.get('sitting game')}, the spirit's {m.get('standing spirit')} and {m.get('sitting spirit')}; "
@@ -342,6 +363,8 @@ def main():
     effects(db)
     print("\n== The health regained standing and sitting (/khprobe regen)")
     regen(db)
+    print("\n== A player target's gear, as the game tells it (its main hand, off hand, chest)")
+    target_gear(db)
     print("\n== The block value against the strength and the shield")
     block(db)
     print("\n== The class's own share of the dodge and the critical strike (what the game's figure leaves), by level")

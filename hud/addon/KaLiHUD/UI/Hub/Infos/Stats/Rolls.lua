@@ -36,6 +36,13 @@ end
 local function chance(v)
     return max(0, min(100, v))
 end
+-- A player target's figures, an average player's of its level and class, never the character's own (Ikar 2026-12-02:
+-- "never copy my stats to a target. If unknown, use estimated averages"; its own can't be read): `foe.estimate()`,
+-- AttackTables.lua's Tried.Estimate, read as the roll is made: defenseOver and skillOver (its defence and its weapon
+-- skill past its level's most: none), dodge, parry, block, shield, hit, crit; nil for a creature.
+local function estimateOf(foe)
+    return foe.player and type(foe.estimate) == "function" and foe.estimate() or nil
+end
 -- The higher of a rule's two figures while it is unknown, its one otherwise.
 local function higher(v)
     if type(v) == "table" then
@@ -96,17 +103,18 @@ Rolls.ORDERS = {
 Rolls.ORDERS.wand = Rolls.ORDERS.ranged
 
 -- The enemies a card's rows stand against: one of the character's level (I), one and two above (II, III), a raid boss
--- three above (IV), the game's own four (the thresholds' tiers); then the target (◎) when it is one to attack, at its
+-- three above (IV), the game's own four (the thresholds' tiers); then the target (its crosshair) when it is one to
+-- attack, at its
 -- level: a world boss at the level's cap as a raid boss, a skull's (« ?? ») ten above at least, a player its own
--- (no glancing, no crushing, its own avoidance, never a raid boss's figures), their questions said. `target`:
--- { level = its own, nil for a skull; boss = a raid boss; player = a player }.
+-- (no glancing, no crushing, an average player's avoidance, never a raid boss's figures), their questions said.
+-- `target`: { level = its own, nil for a skull; boss = a raid boss; player = a player; estimate = Tried.Estimate }.
 function Rolls.Foes(level, target)
     local foes = {}
     for n = 0, 3 do
         foes[n + 1] = { level = level + n, above = n, boss = n == 3, numeral = n + 1, asks = {} }
     end
     if target then
-        local f = { target = true, player = target.player == true, asks = {} }
+        local f = { target = true, player = target.player == true, estimate = target.estimate, asks = {} }
         if target.boss then
             f.above, f.boss = 3, true
         elseif not target.level then
@@ -136,7 +144,7 @@ end
 -- - parried 5 % and 0.1 % a point, 0.6 % a point once past 10, the skill counted to its most alone; two levels above,
 --   Forever's own 10.8 % where the sums give less (PARRY_FOREVER); a raid boss's two figures of the game's texts
 --   while unknown, a skill short on top; asked above the character's level and past 10 points (PARRY_NEAR, BOSS_PARRY).
--- A player 5 % and 0.04 % a point either way, its dodge and parry its own (none here, its question), none of a
+-- A player 5 % and 0.04 % a point either way, its dodge and parry an average player's (estimateOf), none of a
 -- creature's questions. Then the rules each comes from. `shots`: a ranged weapon's or a wand's, never parried: none
 -- of the parry's questions (they had stood on the shots' rows, an asterisk for a figure no shot meets: the review of
 -- 2026-12-01).
@@ -144,8 +152,17 @@ local function weaponBase(foe, skill, most, asks, shots)
     local W, dual = R.WEAPON, ns.Rule("DUAL_MORE")
     local gap = foe.level * 5 - skill
     if foe.player then
-        local miss = chance(W.miss[1] + gap * PER_POINT)
-        return miss, miss + dual, 0, nil, nil, "PVP"
+        -- (a player as an average one of its level, its own unread (Ikar 2026-12-02: "in pvp either we both can crit,
+        -- or neither can", then "never copy my stats to a target. If unknown, use estimated averages"; it had had
+        -- none, then the character's own): missed 5 % and 0.04 % a point of its defence past the skill, its defence
+        -- its level's most; dodged and parried at its base chances, moved 0.04 % a point of its level's most past the
+        -- skill, as the character's against its blows (Rolls.Taken's `over`)
+        local m = estimateOf(foe)
+        local miss = chance(W.miss[1] + (gap + (m and m.defenseOver or 0)) * PER_POINT)
+        local shift = gap * PER_POINT
+        local dodge = (m and m.dodge > 0) and chance(m.dodge + shift) or 0
+        local parry = (m and m.parry > 0) and chance(m.parry + shift) or 0
+        return miss, miss + dual, 0, dodge, parry, "PVP", "PVP", "PVP"
     end
     local past = gap > W.miss[3]
     local miss = chance(W.miss[1] + gap * (past and W.miss[4] or W.miss[2]))
@@ -195,7 +212,11 @@ Rolls.WeaponBase = weaponBase
 -- against a raid boss uncounted). Then where the crit comes from. (The white hits' ceiling too, Stats/Caps.lua's.)
 function Rolls.CritTaken(level, skill, foe)
     local defense, most = foe.level * 5, level * 5
-    if foe.player or defense <= skill then
+    if foe.player then
+        -- (its defence past its level's most: none of an average player's, estimateOf)
+        local m = estimateOf(foe)
+        return (defense + (m and m.defenseOver or 0) - most) * PER_POINT
+    elseif defense <= skill then
         return (defense - most) * PER_POINT
     end
     return (skill - most) * PER_POINT + (defense - skill) * R.WEAPON.crit
@@ -271,22 +292,29 @@ function Rolls.Weapon(kind, me, foe, into)
     if kind == "white" and not foe.player and me.glancing then
         glance = min(chance(me.glancing(skill, foe.level * 5) or 0), 100 - miss - dodge - parry)
     end
+    -- (a player blocks at its base chance with a shield the game shows on it alone, a weapon's blows and its shots,
+    -- never a wand's magic; moved as its dodge: weaponBase. A blocked blow counted whole, as the blows taken's)
+    local block = 0
+    local m = kind ~= "wand" and estimateOf(foe)
+    if m and m.shield and m.block > 0 then
+        block = min(chance(m.block + (foe.level * 5 - skill) * PER_POINT), 100 - miss - dodge - parry - glance)
+    end
     local taken, critFrom = critTaken(me.level, skill, foe, asks)
     local crit = (me.crit or 0) - taken
     from(t, missFrom, melee and dodgeFrom or nil, melee and parryFrom or nil, kind == "white" and "GLANCING" or nil,
-        nil, critFrom, nil)
-    t.miss, t.dodge, t.parry, t.glance, t.block = miss, dodge, parry, glance, 0
+        block > 0 and "PVP" or nil, critFrom, nil)
+    t.miss, t.dodge, t.parry, t.glance, t.block = miss, dodge, parry, glance, block
     t.critLost = 0
     local lands = chance(100 - miss - dodge - parry)
     if kind == "white" then
-        local room = chance(lands - glance)
+        local room = chance(lands - glance - block)
         t.crit = min(max(0, crit), room)
         t.hit = room - t.crit
         -- (what of the crit the table has no room for: lost to white hits, the « crit cap »)
         t.critLost = max(0, crit - room)
     else
-        t.crit = lands * chance(crit) / 100
-        t.hit = lands - t.crit
+        t.crit = (lands - block) * chance(crit) / 100
+        t.hit = lands - block - t.crit
     end
     t.crush = 0
     t.landed = lands
@@ -297,7 +325,7 @@ function Rolls.Weapon(kind, me, foe, into)
     -- (its rating, `damage`: a plain hit's damage the 100, its crits 200 %, a glancing blow less the game's cut at this
     -- defence, `glanceCut` (me.glancingPenalty, in percent), a wand's shot less what the level resists)
     t.glanceCut = glance > 0 and me.glancingPenalty and me.glancingPenalty(skill, foe.level * 5) or 0
-    t.damage = (t.hit + t.crit * R.CRIT_DAMAGE.weapon / 100 + glance * (1 - t.glanceCut / 100))
+    t.damage = (t.hit + block + t.crit * R.CRIT_DAMAGE.weapon / 100 + glance * (1 - t.glanceCut / 100))
         * (1 - t.resisted / 100)
     return t
 end
@@ -367,7 +395,7 @@ end
 -- level and the defence (Rules.lua's ENEMY.critSeen, where the same code says 5 %), the original game's where it
 -- has none (the dodge, parry and block 0.04 % a point of its skill past the defence's most lower, as much higher below
 -- it). `me`: level, defense (the skill), dodge, parry, block (the sheet's), shield (worn: no block without). A player
--- strikes no crushing blow, and its crits are its own, unread: none counted, its question says it. The Défense lines
+-- strikes no crushing blow; its skill, hit and crits an average player's (estimateOf), its question says it. The Défense lines
 -- and thresholds read it too (AttackTables.lua's Tried.Blows): one sum for both.
 function Rolls.Taken(me, foe, into)
     local t = fresh(into)
@@ -376,8 +404,14 @@ function Rolls.Taken(me, foe, into)
         asked(asks, k)
     end
     local skill, most, have = foe.level * 5, me.level * 5, me.defense or me.level * 5
+    -- (a player as an average one: its weapon skill its level's most, no hit of its gear, estimateOf; its crits
+    -- below)
+    local m = estimateOf(foe)
+    if m then
+        skill = skill + m.skillOver
+    end
     local diff = skill - have
-    local miss = chance(R.ENEMY.miss - diff * PER_POINT)
+    local miss = chance(R.ENEMY.miss - diff * PER_POINT - (m and m.hit or 0))
     local over = (skill - most) * PER_POINT
     if over ~= 0 then
         asked(asks, "AVOID_LEVEL")
@@ -388,10 +422,20 @@ function Rolls.Taken(me, foe, into)
     local avoided = min(100, miss + dodge + parry + block)
     -- (its crits' and its crushing blows' chances, `critChance` and `crushChance`, the Défense lines' and thresholds';
     -- each within what those before it on the roll leave)
-    -- (as seen in Forever, whatever the level and the defence: Rules.lua's ENEMY)
-    local critChance = foe.player and 0 or R.ENEMY.critSeen
+    -- (a creature's as seen in Forever, whatever the level and the defence: Rules.lua's ENEMY. A player's an
+    -- average player's base (Ikar 2026-12-02: "in pvp either we both can crit, or neither can"), less 0.04 % a
+    -- point of the defence past its level's most, as the character's on it (Rolls.CritTaken); with no estimate
+    -- given, the game's own sum for any attacker, the same 5 % and 0.04 % a point of its skill past the defence
+    -- (Camelot's GetEnemyCritChance))
+    local critChance = R.ENEMY.critSeen
+    if m then
+        critChance = chance(m.crit - (have - foe.level * 5) * PER_POINT)
+    elseif foe.player then
+        critChance = chance(R.ENEMY.crit + diff * PER_POINT)
+    else
+        asked(asks, "ENEMY_CRIT")
+    end
     local crit = min(critChance, 100 - avoided)
-    asked(asks, "ENEMY_CRIT")
     local crushChance = 0
     local past = skill - min(have, most)
     if not foe.player and past >= R.ENEMY.crushFrom then
@@ -399,7 +443,8 @@ function Rolls.Taken(me, foe, into)
     end
     local crush = min(crushChance, max(0, 100 - avoided - crit))
     local avoidFrom = over ~= 0 and "AVOID" or "SHEET"
-    from(t, "ENEMY", avoidFrom, avoidFrom, nil, avoidFrom, not foe.player and "ENEMY_CRIT" or nil, "CRUSH")
+    from(t, foe.player and "PVP" or "ENEMY", avoidFrom, avoidFrom, nil, avoidFrom, foe.player and "PVP" or "ENEMY_CRIT",
+        "CRUSH")
     t.miss, t.dodge, t.parry, t.glance, t.block, t.missBase = miss, dodge, parry, 0, block, nil
     t.crit, t.crush, t.critChance, t.crushChance = crit, crush, critChance, crushChance
     t.hit = max(0, 100 - avoided - crit - crush)

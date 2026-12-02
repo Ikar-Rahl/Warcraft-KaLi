@@ -27,21 +27,36 @@ for _, kind in ipairs(DB.CHAT_KINDS) do
     KINDS[kind.key] = kind
 end
 
--- Its rows, in order: its heading, the trigger words before the kinds, the three columns' words, a line a kind in
--- the game's words (the channels' saying what they are), the time, the reset
-expect(#rows == 5 + #DB.CHAT_KINDS and rows[1].Title and rows[1].Title:GetText() == L.OPT_CHAT_SHOW_HEAD
-    and rows[2].row.name == L.OPT_CHAT_WORDS
-    and rows[2].row.kind == "text" and rows[3].row.kind == "captions" and rows[4].row.kind == "checks"
+-- Its rows, in order: the chat shown while typing (Ikar 2026-12-02: "discussion replier a la saisie shoudl be deplier
+-- instead, and in the discussion tab"; it stood on « Comportement et sons », « Discussion repliée à la saisie »), then
+-- the messages' heading, the trigger words before the kinds, the three columns' words, a line a kind in the game's
+-- words (the channels' saying what they are), the time, the reset
+expect(rows[1].row.kind == "check" and rows[1].row.key == "chatPeekOnType" and rows[1].row.name == L.OPT_CHAT_PEEK
+    and L.OPT_CHAT_PEEK == "Discussion dépliée à la saisie",
+    "the chat's page doesn't open on the chat shown while typing, « Discussion dépliée à la saisie »: "
+    .. tostring(rows[1].row.name))
+do
+    local peek, was = rows[1], ns.db.options.chatPeekOnType
+    peek.Check:SetChecked(not was)
+    F.RunScript(peek.Check, "OnClick")
+    F.RunTimers()
+    expect(ns.db.options.chatPeekOnType == not was, "its box on the chat's page doesn't set it")
+    ns.db.options.chatPeekOnType = was
+    ns.Options.Changed()
+end
+expect(#rows == 6 + #DB.CHAT_KINDS and rows[2].Title and rows[2].Title:GetText() == L.OPT_CHAT_SHOW_HEAD
+    and rows[3].row.name == L.OPT_CHAT_WORDS
+    and rows[3].row.kind == "text" and rows[4].row.kind == "captions" and rows[5].row.kind == "checks"
     and rows[#rows - 1].row.name == L.OPT_CHAT_SHOW_TIME and rows[#rows].row.name == L.OPTIONS_DEFAULTS,
     "the chat's page isn't its heading, the trigger words, the columns' words, a line a kind, the time and the reset: "
     .. #rows)
 do
-    local caps = rows[3].Texts
+    local caps = rows[4].Texts
     expect(caps and #caps == 3 and caps[1]:GetText() == L.OPT_CHAT_SHOW and caps[2]:GetText() == L.OPT_CHAT_SHOW_NPC
         and caps[3]:GetText() == L.OPT_CHAT_SHOW_WORD and L.OPT_CHAT_SHOW_NPC == "PNJ aussi",
         "the columns of the kinds' boxes aren't named « Déplier », « PNJ aussi », « Seulement avec un mot déclencheur »")
     local names = {}
-    for i = 4, #rows - 2 do
+    for i = 5, #rows - 2 do
         names[#names + 1] = rows[i].row.name
     end
     expect(table.concat(names, "|") == "Chuchoter|Groupe|Raid|Instance|Guilde|Officier|Dire|Crier|Emote|"
@@ -55,7 +70,7 @@ do
     local function x(f)
         return (select(4, f:GetPoint()))
     end
-    local whisper, caps = row("Chuchoter"), rows[3].Texts
+    local whisper, caps = row("Chuchoter"), rows[4].Texts
     local b1, b2, b3 = x(whisper.Checks[1]), x(whisper.Checks[2]), x(whisper.Checks[3])
     expect(b2 - b1 == b3 - b2 and b2 - b1 >= 100, "a kind's three boxes don't stand in three columns: "
         .. tostring(b1) .. " " .. tostring(b2) .. " " .. tostring(b3))

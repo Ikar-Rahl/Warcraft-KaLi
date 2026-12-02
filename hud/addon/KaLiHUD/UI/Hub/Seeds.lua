@@ -484,7 +484,8 @@ function Seeds.ResetItem(name)
     for _, key in ipairs(type(obj.options) == "table" and obj.options or {}) do
         ns.db.options[key] = nil
     end
-    Hub.Unplace(name)
+    -- (its name and its icon of the player's too, how it shows: the reset is asked first)
+    Hub.Forget(name)
     Hub.Changed()
     return true
 end

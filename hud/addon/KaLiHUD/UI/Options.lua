@@ -193,7 +193,6 @@ local function behaviourRows()
     local list = {
         { kind = "header", text = L.OPTIONS_BEHAVIOUR_HEAD },
         slider("minimapAutoZoom", L.OPT_MM_AUTOZOOM, 1, seconds, L.OPT_MM_AUTOZOOM_TIP),
-        check("chatPeekOnType", L.OPT_CHAT_PEEK, L.OPT_CHAT_PEEK_TIP),
         check("meterUnfoldCombat", L.OPT_METER_COMBAT, L.OPT_METER_COMBAT_TIP),
         check("folderCombatClose", L.OPT_FOLDER_COMBAT, L.OPT_FOLDER_COMBAT_TIP),
         check("hideExternalXP", L.OPT_HIDE_EXT_XP, L.OPT_HIDE_EXT_XP_TIP),
@@ -215,9 +214,9 @@ end
 -- the trigger words first, typed in a box; then a kind of message a line, in the game's own words for them (the
 -- channels' with two of them named), three boxes each: shown for it, for the NPCs' too where the game has such
 -- messages, only with a trigger word (those two greyed while the first is unticked); then how long it stays, the
--- slider's top « Jamais ». The page's reset leaves the words, which are the player's own. Nothing on this page is
--- drawn by the HUD: a change draws nothing again (each did, the reset thirty-one times in a row: the review of
--- 2026-12-01). The words are the character's own; the emote's third box asks for one aimed at you.
+-- slider's top « Jamais ». The page's reset leaves the words, which are the player's own. Nothing of the messages'
+-- rows is drawn by the HUD: a change draws nothing again (each did, the reset thirty-one times in a row: the review of
+-- 2026-12-01). First on the page, the chat shown while typing, which the plate draws. The words are the character's own; the emote's third box asks for one aimed at you.
 local CHAT_KIND_NAMES = { Whisper = "Chuchoter", Party = "Groupe", Raid = "Raid", Instance = "Instance",
     Guild = "Guilde", Officer = "Officier", Say = "Dire", Yell = "Crier", Emote = "Emote" }
 local function chatTime(value)
@@ -234,6 +233,9 @@ local function chatRows()
             end }
     end
     local list = {
+        -- (the folded chat shown while a line is typed: with what else shows it, here since 2026-12-02, Ikar: "in the
+        -- discussion tab"; it stood on « Comportement et sons »)
+        check("chatPeekOnType", L.OPT_CHAT_PEEK, L.OPT_CHAT_PEEK_TIP),
         { kind = "header", text = L.OPT_CHAT_SHOW_HEAD },
         { kind = "text", name = L.OPT_CHAT_WORDS, tip = L.OPT_CHAT_WORDS_TIP, hint = L.OPT_CHAT_WORDS_HINT,
             get = function()

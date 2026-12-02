@@ -237,7 +237,6 @@ end
 -- else the text glyph; the question mark for a game's macro that's gone.
 local function dress(o, id)
     local m = all()[id]
-    local look = ns.Hub.LookOf(m)
     o.label = m and m.name or id
     local atlas = m and (m.icon or m.note and Macros.NOTE_ICON or not m.macro and Macros.ICON) or nil
     local _, gameIcon = Macros.Game(m and m.macro)
@@ -247,11 +246,8 @@ local function dress(o, id)
     o.iconR, o.iconG, o.iconB = c[1], c[2], c[3]
     -- a note's left click its editor's (openNote); a macro's its secure button's alone
     o.OnClick = m and m.note and o.openNote or nil
-    -- its name by its icon, its icon alone or its name alone (Hub.LookOf)
-    o.text = look ~= "icon" and o.label or nil
-    if look == "name" then
-        o.atlas, o.icon = nil, nil
-    end
+    -- what of its name and its icon shows, as any element's (Hub.Shows, its record's iconOnly and nameOnly); no value
+    o.text = nil
 end
 
 -- The macro as an element of the hub: a launcher, its icon and its name by it, as its look says (Ikar 2026-11-16:
@@ -284,16 +280,22 @@ end
 
 -- ---------- Making, changing, copying ----------
 
--- Its icon and name, its icon alone or its name alone (Hub.LOOKS): drawn again, the bar laid out anew (its width).
-function Macros.SetLook(id, look)
+-- Its button drawn again, the bar laid out anew (its width): what of it shows changed (Hub.SetShows).
+function Macros.Redress(id)
+    if objects[id] then
+        dress(objects[id], id)
+    end
+    ns.InfoBar.Update(id)
+    ns.InfoBar.Request()
+end
+
+-- Its name (every element's « Renommer… », Hub.Rename; its editor's too): none given, none changed.
+function Macros.Rename(id, name)
     local m = all()[id]
-    if m then
-        ns.Hub.SetLook(m, look)
-        if objects[id] then
-            dress(objects[id], id)
-        end
-        ns.InfoBar.Update(id)
-        ns.InfoBar.Request()
+    if m and name and name ~= m.name then
+        m.name = name
+        Macros.Redress(id)
+        Hub.Changed()
     end
 end
 
@@ -387,10 +389,18 @@ function Macros.PickIcon(id)
     if not m then
         return
     end
+    -- its own icon offered back while it wears one of the library's, as any element's (Hub.PickIcon): a note's book,
+    -- its own commands' glyph, a game macro's icon
+    local own
+    if m.icon then
+        local atlas = m.note and Macros.NOTE_ICON or not m.macro and Macros.ICON or nil
+        local _, gameIcon = Macros.Game(m.macro)
+        own = { atlas = atlas, file = not atlas and (gameIcon or 134400) or nil }
+    end
     ns.IconPicker.Open(id, ns.HubButtons.Get(id), m.name, m.icon or (m.note and Macros.NOTE_ICON)
         or (not m.macro and Macros.ICON) or nil, function(atlas)
         Macros.SetIcon(id, atlas)
-    end)
+    end, nil, own)
 end
 
 -- Its saved data changed under it (UI/Hub/History.lua, Restore): its button set and drawn as it says; gone, running
@@ -432,6 +442,8 @@ function Macros.AskDelete(id)
             ns.History.Do("delete", data, Macros.Delete, data)
         end),
     }
+    -- (a note's question says it's a note)
+    StaticPopupDialogs.KALIHUD_MACRO_DELETE.text = m.note and L.NOTE_DELETE_ASK or L.MACRO_DELETE_ASK
     StaticPopup_Show("KALIHUD_MACRO_DELETE", m.name, nil, id)
 end
 
@@ -523,25 +535,14 @@ function Macros.Menu(id)
     if ns.Seeds.InLockedFolder(id) then
         return { copyEntry }
     end
+    -- (its name, its icon, what of them shows and its deletion: every element's, Menus.Element)
     local entries = {
         { text = L.MACRO_EDIT, func = function()
             ns.MacroEditor.Open(id)
         end },
-        { text = L.FOLDER_ICON, held = true, func = function()
-            Macros.PickIcon(id)
-        end },
         copyEntry,
     }
-    entries[#entries + 1] = ns.Hub.LookEntry(function()
-        return all()[id]
-    end, function(look)
-        Macros.SetLook(id, look)
-    end)
     entries[#entries + 1] = Macros.PasteEntry(nil, id)
-    entries[#entries + 1] = { divider = true }
-    entries[#entries + 1] = { text = L.MACRO_DELETE, held = true, func = function()
-        Macros.AskDelete(id)
-    end }
     return entries
 end
 

@@ -13,7 +13,7 @@ local percent, SCHOOL_ORDER, min = Shared.percent, Shared.SCHOOL_ORDER, Shared.m
 
 -- ---------- The attack tables ----------
 -- (Ikar 2026-11-29 and 30: Rolls.lua's head.) A line each kind of attack, its card the bars: what a blow
--- comes to, level by level (I, II, III, IV, the target ◎), each outcome in its colour (StatCard.lua's ROLL_COLORS),
+-- comes to, level by level (I, II, III, IV, the target its crosshair), each outcome in its colour (StatCard.lua's ROLL_COLORS),
 -- each figure the game doesn't give its asterisk, the panel of its question saying what is known, the cases and why
 -- the bar draws what it draws. « Application, mêlée » and « Application, techniques » under Mêlée, « Application,
 -- main gauche » with two weapons; « Application, distance » under Distance, « Application, baguette » under Baguette;
@@ -477,11 +477,45 @@ function Tried.RollTarget()
     end
     local theirs = ns.Plain(ns.Call(UnitLevel, "target"))
     local player = ns.Call(UnitIsPlayer, "target") == true
+    -- (a player's own figures unread: an average player's, Tried.Estimate)
+    local estimate = player and Tried.Estimate or nil
     if type(theirs) == "number" and theirs > 0 then
-        return { level = theirs, player = player }
+        return { level = theirs, player = player, estimate = estimate }
     end
     local capped = level() >= (ns.Plain(ns.Call(GetMaxPlayerLevel)) or 60)
-    return { boss = capped and ns.Call(UnitClassification, "target") == "worldboss", player = player }
+    return { boss = capped and ns.Call(UnitClassification, "target") == "worldboss", player = player, estimate = estimate }
+end
+
+-- A player target as an average player of its level and its class, never the character's own figures (Ikar
+-- 2026-12-02; of a row with none of its own, "in pvp either we both can crit, or neither can"; of one given the
+-- character's own, a hunter of 22 dodging, blocking and striking as his shaman of 30, "and never copy my stats to a
+-- target. If unknown, use estimated averages"): Rules.lua's PLAYER, its base chances; its parry its class's (the
+-- game tells a target's class), its shield its own where the game shows one (Tried.TargetShield); its defence and its
+-- weapon skill its level's most, no hit of its gear (Rolls' estimateOf). Its table filled again.
+Tried.estimate = {}
+function Tried.Estimate()
+    local P, m = ns.RULES.PLAYER, Tried.estimate
+    -- (its class secret where the game hides who a unit is, a match of players: no parry counted then)
+    local _, class = ns.Plain(ns.Call(UnitClass, "target"))
+    m.defenseOver, m.skillOver, m.hit, m.crit = 0, 0, P.hit, P.crit
+    m.dodge, m.parry = P.dodge, P.parries[class or ""] and P.parry or 0
+    m.block, m.shield = P.block, Tried.TargetShield()
+    return m
+end
+
+-- Whether the game shows a shield in the target's off hand (Ikar 2026-12-02, of a hunter's row, inspected, a polearm in
+-- her hands, that blocked with the character's own shield: "why do I see blocked on targets with no shield ?"; then, of
+-- the character's shield kept where the game tells nothing of the target's gear: "Anyway, the default shoudl be no
+-- shield, not copy me ..."): its off hand's item by its number, else by its link, a shield; anything else, nothing
+-- there or nothing told, none. What the game tells of a player's gear without an inspection isn't written anywhere
+-- (its documentation gives the inspection alone, NotifyInspect then INSPECT_READY): the probe counts it
+-- (KaLiHUD_Probe's « target gear »).
+function Tried.TargetShield()
+    local item = ns.Plain(ns.Call(GetInventoryItemID, "target", 17))
+    if type(item) ~= "number" then
+        item = ns.Plain(ns.Call(GetInventoryItemLink, "target", 17))
+    end
+    return Tried.Shield(item) == true
 end
 
 -- A line's figure: what a blow of its kind comes to on average against an enemy of the character's level, its rating
@@ -550,7 +584,7 @@ function Tried.RollWord(kind, key)
     return L["ROLL_" .. key:upper()]
 end
 
--- The bars of a line's card (StatCard.lua's bars): each enemy's row (Rolls.Foes: I to IV, the target ◎), its outcomes
+-- The bars of a line's card (StatCard.lua's bars): each enemy's row (Rolls.Foes: I to IV, the target its crosshair: StatCard.lua's TARGET_MARK), its outcomes
 -- in the kind's order with their figures, the asterisk of its own questions (the kind's on the column's title), its
 -- hover (below), the legend, the kind's words. On a card kept open while something is under the pointer
 -- (Tried.cardKept, Tried.what), the rows are what they would be with it, as its head and its effects: a row that would
@@ -792,7 +826,7 @@ function Tried.Bars(line)
             t = ns.Rolls.Shown(line.kind, w)
         end
         local changed = t ~= now and Tried.RollChanged(order, now, t)
-        local r = { numeral = foe.target and "◎" or ROMAN[foe.numeral], label = Tried.RollLabel(foe), target = foe.target,
+        local r = { numeral = not foe.target and ROMAN[foe.numeral] or nil, label = Tried.RollLabel(foe), target = foe.target,
             segs = {}, t = t, now = now, changed = changed, foe = foe }
         -- (its rating after the bar, in the blue where what is under the pointer would change it)
         r.rating = percentText(Tried.Tenth(t.damage or 0))

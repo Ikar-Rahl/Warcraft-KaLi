@@ -393,6 +393,33 @@ T.Add("db", "an element's look on the bar: its icon and its text, its icon alone
     T.Eq(info.fixed, 2, "repairs counted")
 end)
 
+T.Add("db", "an element's name and icon of the player's, its name and its icon shown or not; any that can't be gone, the element kept", function()
+    local icon = next(DB.FOLDER_CHOICES.icon)
+    local db, info = DB.Open({
+        version = 1,
+        options = {},
+        gold = {},
+        items = {
+            Gold = { side = "left", order = 10, label = "Mes sous", icon = icon, showName = true, showIcon = false },
+            Bags = { label = "Sacs" },
+            Odd = { side = "right", order = 10, label = "", icon = "no such icon", showName = "yes", showIcon = 0 },
+            Long = { side = "right", order = 20, label = string.rep("a", DB.NAME_BYTES + 1) },
+        },
+    })
+    T.Eq(db.items.Gold.label, "Mes sous", "its name kept")
+    T.Eq(db.items.Gold.icon, icon, "its icon, one of the library's, kept")
+    T.Eq(db.items.Gold.showName, true, "its name shown kept")
+    T.Eq(db.items.Gold.showIcon, false, "its icon hidden kept")
+    T.Eq(db.items.Bags and db.items.Bags.label, "Sacs", "how it shows kept with no place saved")
+    T.Eq(db.items.Odd and db.items.Odd.label, nil, "an empty name goes")
+    T.Eq(db.items.Odd and db.items.Odd.icon, nil, "an icon not the library's goes")
+    T.Eq(db.items.Odd and db.items.Odd.showName, nil, "a choice that isn't true or false goes")
+    T.Eq(db.items.Odd and db.items.Odd.showIcon, nil, "nor is a number one")
+    T.Eq(db.items.Odd and db.items.Odd.order, 10, "that element kept where it stands")
+    T.Eq(db.items.Long and db.items.Long.label, nil, "a name too long goes")
+    T.Eq(info.fixed, 5, "repairs counted")
+end)
+
 T.Add("db", "a folder's and a macro's look: its icon alone or its name alone, true, never both", function()
     local db, info = DB.Open({
         version = 1,

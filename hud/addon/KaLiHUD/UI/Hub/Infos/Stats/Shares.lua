@@ -485,7 +485,8 @@ end
 -- 2026-11-29), the block's chance shown with one alone (Ikar the same day: "You can hide blocks when there is no
 -- shield."), the enemy's blows counting none without one (Rolls.Taken).
 function Tried.Shield(link)
-    if type(link) ~= "string" then
+    -- (by its link, or its number alone: a target's off hand, AttackTables.lua's TargetShield)
+    if type(link) ~= "string" and type(link) ~= "number" then
         return false
     end
     local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant, link)

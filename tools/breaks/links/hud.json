@@ -522,6 +522,12 @@
    "part": "smoke"
   }
  },
+ "chat options: the chat shown while typing on the page of what the HUD does too": {
+  "hud": {
+   "at": "the chat shown while typing is still on the page of what the HUD does",
+   "part": "smoke"
+  }
+ },
  "click outside: a press on a folder's button shuts its list before its click": {
   "hud": {
    "at": "a press on a folder's button shuts its list before its own click",
@@ -929,12 +935,6 @@
  "folders: one opening on a click stays open once left in a fight": {
   "hud": {
    "at": "a folder opening on a click, open as a fight starts or opened in it, stays open once left in it",
-   "part": "smoke"
-  }
- },
- "folders: one showing its name alone still shows its icon": {
-  "hud": {
-   "at": "a folder showing its name alone shows its icon",
    "part": "smoke"
   }
  },
@@ -1720,18 +1720,6 @@
    "part": "smoke"
   }
  },
- "macros: a macro on the bar its icon alone, its name not by it": {
-  "hud": {
-   "at": "a macro on the bar doesn't show its name by its icon",
-   "part": "smoke"
-  }
- },
- "macros: one showing its name alone still shows its icon": {
-  "hud": {
-   "at": "a macro showing its name alone shows its icon",
-   "part": "smoke"
-  }
- },
  "mail: its envelope shown on the bar with no mail": {
   "hud": {
    "at": "with no mail the envelope's frame still shows on the bar",
@@ -1950,12 +1938,6 @@
  "one right-click: the hub's menu not on another addon's object while the padlock is open": {
   "hud": {
    "at": 0,
-   "part": "smoke"
-  }
- },
- "one right-click: the zone given a hub menu": {
-  "hud": {
-   "at": "the zone offers a hub menu",
    "part": "smoke"
   }
  },
@@ -2300,6 +2282,24 @@
    "part": "smoke"
   }
  },
+ "probe: a player target's gear not counted": {
+  "hud": {
+   "at": "the probe doesn't count what the game tells of a player target's gear, at once and a second on, insp",
+   "part": "smoke"
+  }
+ },
+ "probe: a player target's gear not counted a second on": {
+  "hud": {
+   "at": "the probe doesn't count what the game tells of a player target's gear, at once and a second on, insp",
+   "part": "smoke"
+  }
+ },
+ "probe: a ratio given where the game hides the health": {
+  "hud": {
+   "at": "the probe gives a ratio where the game hides the health, or doesn't say that nothing was measured:",
+   "part": "smoke"
+  }
+ },
  "probe: a spell's outcome counted as a blow": {
   "hud": {
    "at": "the probe doesn't count combat's outcomes as it should:",
@@ -2346,6 +2346,11 @@
   "hud": {
    "at": "a zone the game names no faction for says no PvP state:",
    "part": "smoke"
+  }
+ },
+ "pvp: a player target's off hand read by its link alone": {
+  "hud": {
+   "part": "rows"
   }
  },
  "pvp: a zone the game names no faction for, no state": {
@@ -2922,51 +2927,9 @@
    "part": "smoke"
   }
  },
- "second round 10: a launcher told to show its name by its icon doesn't": {
-  "hud": {
-   "at": "a launcher told to show its name doesn't:",
-   "part": "smoke"
-  }
- },
  "second round 10: a saved look that isn't one is kept": {
   "hud": {
    "part": "tests"
-  }
- },
- "second round 10: an element told to show its icon alone keeps its text": {
-  "hud": {
-   "at": "an element told to show its icon alone keeps its text: 0c",
-   "part": "smoke"
-  }
- },
- "second round 10: an element told to show its text alone keeps its icon": {
-  "hud": {
-   "at": "an element told to show its text alone keeps its icon: 29 for 29",
-   "part": "smoke"
-  }
- },
- "second round 10: an element's look on the bar follows it into a folder's list": {
-  "hud": {
-   "at": "an element shown by its icon alone on the bar loses its text in a folder's list of texts",
-   "part": "smoke"
-  }
- },
- "second round 10: an element's menu has no choice of its icon or its text": {
-  "hud": {
-   "at": "an element's menu has no « Affichage », or no text alone in it",
-   "part": "smoke"
-  }
- },
- "second round 10: its icon or its text offered to an element with no icon": {
-  "hud": {
-   "at": "« Affichage » is offered to an element with no icon to show or hide",
-   "part": "smoke"
-  }
- },
- "second round 10: the look an element comes with is kept as a saved one": {
-  "hud": {
-   "at": "an element told to show its icon and its text again doesn't, or keeps a look saved: 29",
-   "part": "smoke"
   }
  },
  "second round 11: the clock has a setting of its own for its hours again": {

@@ -76,9 +76,12 @@ local function mark(atlas)
     frame.Worn:SetShown(cell ~= nil)
 end
 
--- The icon picked, then the picker shut (Ikar 2026-11-17: "when an icon is selected, close the icon page").
+-- The icon picked, then the picker shut (Ikar 2026-11-17: "when an icon is selected, close the icon page"). The own
+-- icon's row gives nil: its own again.
 local function onClick(cell)
-    mark(cell.atlas)
+    if cell.atlas then
+        mark(cell.atlas)
+    end
     local picked = pick
     frame:Hide()
     if picked then
@@ -149,6 +152,22 @@ local function build()
     frame.Hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.Hint:SetPoint("TOPLEFT", frame.Title, "BOTTOMLEFT", 0, -3)
     frame.Hint:SetText(ns.G("MACRO_POPUP_CHOOSE_ICON", "Sélectionnez une icône :"))
+    -- The element's own icon, offered back while it wears one of the library's (Picker.Open's `own`; Ikar
+    -- 2026-12-02, "Fix all": gold given another icon had no way back to its coin but its reset): a row over the
+    -- library, the icon in a cell as the library's, its word by it, the whole row clicked.
+    local own = CreateFrame("Button", nil, frame)
+    own:SetHeight(CELL)
+    own.Icon = own:CreateTexture(nil, "ARTWORK")
+    own.Icon:SetPoint("CENTER", own, "LEFT", CELL / 2, 0)
+    own.Text = own:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    own.Text:SetPoint("LEFT", own, "LEFT", CELL + 4, 0)
+    local ownHover = own:CreateTexture(nil, "HIGHLIGHT")
+    ownHover:SetAllPoints()
+    ownHover:SetColorTexture(HOVER[1], HOVER[2], HOVER[3], HOVER[4])
+    own:RegisterForClicks("LeftButtonUp")
+    own:SetScript("OnClick", click)
+    own:Hide()
+    frame.Own = own
     frame.Grid = CreateFrame("Frame", nil, frame)
     frame.Grid:SetFrameLevel(frame:GetFrameLevel() + 3)
     frame.Worn = frame.Grid:CreateTexture(nil, "BACKGROUND")
@@ -288,7 +307,30 @@ end
 
 -- The library for `id` (a folder, a macro, or the macro editor), next to its button `owner` (beside the window
 -- `beside` when given), under `title`, `icon` on its lighter square; onPick(atlas) for each icon clicked.
-function Picker.Open(id, owner, title, icon, onPick, beside)
+-- The own icon's row (Picker.Open's `own`): { atlas } or { file, coords } its own icon, « Icône d'origine »; {} none,
+-- « Sans icône ».
+local function dressOwn(own)
+    local o = frame.Own
+    local tex = o.Icon
+    local shown = own.atlas and Buttons.FitAtlas(tex, own.atlas, ICON)
+    if shown then
+        local c = ns.Hub.IsGlyph(own.atlas) and ns.Folders.TINT or WHITE
+        tex:SetVertexColor(c[1], c[2], c[3])
+    elseif own.file then
+        local c = own.coords
+        tex:SetTexture(own.file)
+        tex:SetTexCoord(c and c[1] or 0.08, c and c[2] or 0.92, c and c[3] or 0.08, c and c[4] or 0.92)
+        tex:SetSize(ICON, ICON)
+        tex:SetVertexColor(1, 1, 1)
+        shown = true
+    end
+    tex:SetShown(shown and true or false)
+    o.Text:SetText(shown and L.ICON_OWN or L.ICON_NONE)
+    o:SetWidth(CELL + 4 + o.Text:GetStringWidth() + 4)
+end
+
+-- `own`, while it wears one of the library's: its own icon offered back over the library (dressOwn), onPick(nil).
+function Picker.Open(id, owner, title, icon, onPick, beside, own)
     if not frame then
         build()
     end
@@ -297,6 +339,13 @@ function Picker.Open(id, owner, title, icon, onPick, beside)
     local edge = inset + PAD
     frame.Title:SetText(title)
     local top = edge + frame.Title:GetStringHeight() + 3 + frame.Hint:GetStringHeight() + PAD
+    frame.Own:SetShown(own ~= nil)
+    if own then
+        dressOwn(own)
+        frame.Own:ClearAllPoints()
+        frame.Own:SetPoint("TOPLEFT", edge, -top)
+        top = top + CELL + PAD
+    end
     local gridW, gridH = layout(top, edge)
     local width = 2 * edge + gridW
     frame.Title:ClearAllPoints()

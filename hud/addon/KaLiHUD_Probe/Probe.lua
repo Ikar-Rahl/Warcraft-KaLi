@@ -1092,9 +1092,12 @@ end
 -- ticks: a window's edges, between two, had swung a rate by a fifth, more than the 4/3 the game's sheet says and the
 -- 3/2 of the original server are apart), the window's own where fewer than two rises came; their ratio; the game's own
 -- figures read in each (its whole and its spirit's); the buffs it had (one that regenerates, eaten or cast, spoils it).
--- The health the game keeps secret (UnitHealth's docs: SecretReturns, wherever this build keeps anything secret): its
--- own figures alone, standing and sitting, nothing measured, and said so (the review of 2026-11-27: it had asked for a
--- quarter of the health lost, again and again).
+-- The health the game keeps secret: its own figures alone, standing and sitting, nothing measured, and said so (the
+-- review of 2026-11-27: it had asked for a quarter of the health lost, again and again). This build keeps it secret
+-- always: UnitHealth's docs say SecretReturns with no condition, where UnitHealthMax's and UnitPower's have one, and
+-- Ikar's two runs of 2026-12-02, out of a fight, in the open, found it so. Its last line had read « the game's own
+-- figure, 7.48 a second standing, 7.48 sitting, ratio 1.00 », a ratio of one figure read twice ("the result were
+-- suspicious", "Is it because I was full health ?"): it says that nothing was measured, and what the figure tells.
 local measuring, rises
 local function regenMeasure()
     if measuring then
@@ -1146,7 +1149,8 @@ local function regenMeasure()
         end)
     end
     call(DoEmote, "STAND")
-    say(secret and "regen: the game keeps your health secret: its own figures read, 10 s standing, then 10 s sitting"
+    say(secret and "regen: the game hides your health from add-ons, full or not, so nothing can be measured; its own "
+        .. "figures read, 10 s standing, then 10 s sitting"
         or "regen: 10 s standing, then 10 s sitting; don't move")
     phase("standing", 1, 11, function()
         call(DoEmote, "SIT")
@@ -1158,14 +1162,17 @@ local function regenMeasure()
             local list = store("regenMeasures")
             list[#list + 1] = m
             measuring = nil
-            local a, b = m.standing, m.sitting
             if secret then
-                a, b = m["standing game"], m["sitting game"]
+                local a, b = m["standing game"], m["sitting game"]
+                say(string.format("regen: nothing measured, the game hides your health from add-ons. Its own figure reads "
+                    .. "%s a second standing and %s sitting%s; /reload to save", tostring(a), tostring(b),
+                    a ~= nil and a == b and ": it doesn't follow sitting" or ""))
+                return
             end
+            local a, b = m.standing, m.sitting
             local ratio = a and b and a > 0 and b / a
-            say(string.format("regen: %s%s a second standing, %s sitting, ratio %s; /reload to save",
-                secret and "the game's own figure, " or "", tostring(a), tostring(b),
-                ratio and string.format("%.2f", ratio) or "?"))
+            say(string.format("regen: %s a second standing, %s sitting, ratio %s; /reload to save", tostring(a),
+                tostring(b), ratio and string.format("%.2f", ratio) or "?"))
         end)
     end)
 end
@@ -1197,6 +1204,31 @@ local function gathered()
         .. "%d regen measures", total(c.out, 2), total(c.wand, 2), total(c.spell, 2), total(c.incoming, 2), kinds,
         #(KaLiHUDProbeDB.regenMeasures or {})))
     say("the game told outcomes for: " .. (#units > 0 and table.concat(units, ", ") or "none yet"))
+end
+
+-- A player target's gear, as the game tells it (Ikar 2026-12-02: "you don't know if the game show target equipement ?";
+-- its documentation gives the inspection alone, NotifyInspect then INSPECT_READY, and says nothing of a player merely
+-- targeted): at each player targeted, and a second later, its main hand, its off hand and its chest by their numbers
+-- and its main hand by its link, each told, untold or secret, counted apart while the game's inspect window shows
+-- that player. An attack table's row for a player gives it a shield where its off hand reads as one
+-- (AttackTables.lua's TargetShield).
+local GEAR = { { "main hand id", GetInventoryItemID, 16 }, { "main hand link", GetInventoryItemLink, 16 },
+    { "off hand id", GetInventoryItemID, 17 }, { "chest id", GetInventoryItemID, 5 } }
+local function targetGear(when)
+    if not truly(call(UnitIsPlayer, "target")) or truly(call(UnitIsUnit, "target", "player")) then
+        return
+    end
+    local inspect = InspectFrame
+    local inspected = type(inspect) == "table" and inspect.IsShown and inspect:IsShown() and type(inspect.unit) == "string"
+        and truly(call(UnitIsUnit, inspect.unit, "target"))
+    local bucket = slot(slot(store("targetGear"), inspected and "inspected" or "not inspected"), when)
+    for _, g in ipairs(GEAR) do
+        local ok, v = pcall(g[2], "target", g[3])
+        local how = not ok and "failed" or issecretvalue and issecretvalue(v) and "secret" or v ~= nil and "told"
+            or "untold"
+        local key = g[1] .. " " .. how
+        bucket[key] = (bucket[key] or 0) + 1
+    end
 end
 
 local measure = CreateFrame("Frame")
@@ -1247,6 +1279,17 @@ measure:SetScript("OnEvent", function(_, event, unit, ...)
         if not ok then
             fail("steady", err)
         end
+        -- (a player's gear as the game tells it, now and a second on: targetGear)
+        ok, err = pcall(targetGear, "at once")
+        if not ok then
+            fail("target gear", err)
+        end
+        C_Timer.After(1, function()
+            local ok2, err2 = pcall(targetGear, "a second on")
+            if not ok2 then
+                fail("target gear", err2)
+            end
+        end)
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- (the sheet's figures as the fight starts, while they may still be plain)
         local ok, err = pcall(steadyRead)

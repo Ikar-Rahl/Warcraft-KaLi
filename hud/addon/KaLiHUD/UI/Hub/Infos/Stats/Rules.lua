@@ -58,6 +58,17 @@ ns.RULES = {
     -- 196,769 logged blows whatever the level and the defence (forever-bugs #620, 2026-11-24: non-tank shamans 51 of
     -- 10,746, 0.47 %), 6 of the probe's 3,781 (0.16 %); two threads of the official forums of 2026-11-08, "Mobs can't
     -- crit"; Blizzard silent, its hotfix of 2026-11-25 for the pets' same 0 % alone. A fix would bring the 5 % back.
+    -- A player target: the game shows an add-on none of another player's figures, and the character's own are never
+    -- taken for them (Ikar 2026-12-02: "and never copy my stats to a target. If unknown, use estimated averages"; a
+    -- hunter of 22 had dodged, blocked and struck as his shaman of 30). An average player of its level then, by the
+    -- original game's base chances: 5 % of dodge; 5 % of parry for a class that parries (`parries`: those that learn
+    -- it, SkillLineAbility's class mask 15); 5 % of block with a shield the game shows in its off hand alone; 5 % of
+    -- crit (the game's own base for any attacker, BASE_ENEMY_CRIT_CHANCE); no hit of its gear; its defence and its
+    -- weapon skill its level's most. Its gear and its talents move them, unread: asked on its row (PLAYER).
+    PLAYER = { dodge = 5, parry = 5, block = 5, crit = 5, hit = 0,
+        parries = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true }, known = "original",
+        from = "the original game's base chances; Camelot's PaperDollFrameStats.lua (BASE_ENEMY_CRIT_CHANCE); "
+            .. "SkillLineAbility (who learns Parry)" },
     ENEMY = { crit = 5, critSeen = 0.3, miss = 5, crushFrom = 15, known = "game",
         from = "Camelot's PaperDollFrameStats.lua (miss, crushing, the crit's rule); forever-bugs #620 and the probe (critSeen)" },
     -- A weapon's blows on a creature, by the points of its defence (five a level) past the weapon's skill, the

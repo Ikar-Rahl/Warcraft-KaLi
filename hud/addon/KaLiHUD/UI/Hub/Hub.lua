@@ -217,8 +217,12 @@ function Hub.Object(name)
     return ldb and ns.Call(ldb.GetDataObjectByName, ldb, name)
 end
 
--- What an element is called in menus and tooltips.
+-- What an element is called on the bar, in menus and tooltips: the name the player gave it (Hub.Rename), else its own.
 function Hub.Label(name, obj)
+    local saved = ns.db and ns.db.items[name]
+    if saved and type(saved.label) == "string" then
+        return saved.label
+    end
     obj = obj or Hub.Object(name)
     return type(obj) == "table" and type(obj.label) == "string" and obj.label or name
 end
@@ -326,6 +330,13 @@ local function build()
     end
     table.sort(list, inOrder)
     entries, index = list, named
+    -- (a look saved the earlier way, read once as the two choices: Hub.LookOnce)
+    for _, e in ipairs(list) do
+        local s = saved[e.name]
+        if s and s.look then
+            Hub.LookOnce(e)
+        end
+    end
 end
 
 -- The elements in their order: read it, never change it.
@@ -501,9 +512,10 @@ end
 -- written from eighteen places in six files, one of which knew its rules; an offline check now fails the table named
 -- anywhere else). The others read it and ask. None of these draws: Hub.Changed after the last of them.
 
--- An element's saved place, nil with none: read it, never change it.
+-- An element's saved place, nil with none (how it shows alone isn't one): read it, never change it.
 function Hub.Saved(name)
-    return ns.db.items[name]
+    local s = ns.db.items[name]
+    return s and s.side ~= nil and s or nil
 end
 
 -- Every saved place by its element's name, for a loop: read them, never change them. One may be taken away as the
@@ -515,15 +527,37 @@ end
 -- write, for one moved among others in one go.
 Hub.Write = write
 
--- No place saved: back where it goes by default, at the next drawing.
+-- What of its record is how it shows, not where it stands (Hub.Shows, Rename, SetIcon): its name and its icon of the
+-- player's, its two choices. A place forgotten or saved anew keeps them: they're the player's, gone with no question
+-- asked otherwise; a reset alone takes them (Seeds.ResetItem, asked first).
+local LOOK_KEYS = { "label", "icon", "showName", "showIcon" }
+local function lookOnly(saved)
+    local kept
+    for _, key in ipairs(LOOK_KEYS) do
+        if saved and saved[key] ~= nil then
+            kept = kept or {}
+            kept[key] = saved[key]
+        end
+    end
+    return kept
+end
+
+-- No place saved: back where it goes by default, at the next drawing; how it shows kept.
 function Hub.Unplace(name)
+    ns.db.items[name] = lookOnly(ns.db.items[name])
+end
+
+-- Nothing saved of it, its place nor how it shows: as it comes.
+function Hub.Forget(name)
     ns.db.items[name] = nil
 end
 
--- A place saved anew, all that was saved of it before forgotten (its angle, its look): on `side` at `order` there, in
--- `folder` for one in a folder.
+-- A place saved anew, all that was saved of its place before forgotten (its angle, its pocket): on `side` at `order`
+-- there, in `folder` for one in a folder; how it shows kept.
 function Hub.PlaceAt(name, side, order, folder)
-    ns.db.items[name] = { side = side, order = order, folder = side == "folder" and folder or nil }
+    local saved = lookOnly(ns.db.items[name]) or {}
+    saved.side, saved.order, saved.folder = side, order, side == "folder" and folder or nil
+    ns.db.items[name] = saved
 end
 
 -- Its folder gone (UI/Hub/Folders.lua's Delete): hidden if it stood in it (`stood`: it did, by its saved place or by
@@ -633,71 +667,295 @@ function Hub.SetShown(name, shown)
     end
 end
 
--- A folder's or a macro's look (Ikar 2026-11-16: "macro should display their name when they have one, and as any
--- other, should be able to show name, icon, or both"), saved as `iconOnly` or `nameOnly` (true), else both: "both",
--- "icon" or "name". On the bar and round the map as it says; in a list with text, its name by its icon unless its name
--- alone (HubButtons' textOf).
-Hub.LOOKS = { "both", "icon", "name" }
-function Hub.LookOf(t)
-    return type(t) == "table" and (t.iconOnly and "icon" or t.nameOnly and "name") or "both"
-end
+-- ---------- How an element shows ----------
+-- Every element shows and is set the same way, a separator alone apart (Ikar 2026-12-02: "All shoudl have the same
+-- exact basic functionality. Seperator are an exception ... Folder and macro should have the same menu option. User
+-- shoudl not have to care what category an element is to understand what they can or cannot do with it"): a name, an
+-- icon (none yet for some), a value (none for a folder, a macro, a note, a launcher: nil, read as any), and two
+-- choices, its name shown or not, its icon shown or not ("So 2 checkbos, show name, show icon"); its value always,
+-- where it has one ("if it has a value, it should not have an option to not displayed, this is useless, so the
+-- options is never about the value. But in the code, the value can be null, but it still shoudl be there so it is
+-- handeled uniformly"). Its name and its icon can be the player's own (« Renommer… », « Changer l'icône… »:
+-- "everything has a name, except external sources no ? so everything can be renamed, note has a name too").
+-- Each kept where the element keeps the rest of itself: a folder's and a macro's in its own record (`name`, `icon`,
+-- `iconOnly`, `nameOnly`), any other's with its place (`db.items[name]`: `label`, `icon`, `showName`, `showIcon`;
+-- none saved, as it comes). On the bar; round the map its icon, its name's first letters where it has none; in a
+-- folder's list, the folder's style ("Element in the folder have their style, set in the folder setting, separate
+-- from the settings of how to display the folder itself"). Not for the frames others draw, Blizzard's map widgets and
+-- other addons' map buttons, nor what a locked folder holds: their entries greyed, saying why ("fine for external
+-- sources"). It never shows nothing: an element with no value keeps its name or its icon.
 
-function Hub.SetLook(t, look)
-    t.iconOnly, t.nameOnly = look == "icon" or nil, look == "name" or nil
-end
-
--- Its menu's entry: « Affichage », the three as radios; `get` gives the saved table, `set(look)` changes it.
-function Hub.LookEntry(get, set)
-    local items = {}
-    for _, look in ipairs(Hub.LOOKS) do
-        items[#items + 1] = { text = ns.L["LOOK_" .. look], radio = true, held = true, checked = function()
-            return Hub.LookOf(get()) == look
-        end, func = function()
-            set(look)
-        end }
+-- A folder's or a macro's own record; nil for any other element.
+local function recordOf(e)
+    if e and e.isFolder then
+        return ns.Folders.Get(e.name)
+    elseif e and e.isMacro then
+        return ns.Macros.Get(e.name)
     end
-    return { text = ns.L.LOOK, held = true, items = items }
 end
 
--- Any other element's look on the bar (the review of 2026-11-17, second round's 10; Ikar: "Agreed"): one of ours or
--- another addon's object with an icon, as "both" (its icon and its text, a launcher's name), "icon" (its value on
--- hover) or "text" (a launcher's name alone), saved with its place (`db.items[name].look`); none saved, as it comes: a
--- launcher its icon alone, any other both. On the bar only: in a list its folder's style decides, round the map its
--- icon stands alone. One with no icon has no choice to make.
-Hub.ITEM_LOOKS = { "both", "icon", "text" }
-
-function Hub.DefaultLook(obj)
-    return type(obj) == "table" and obj.type == "launcher" and "icon" or "both"
+-- Its value: its text, its name left out where it begins with it (an attribute's « Force 45 », its value « 45 »);
+-- nil for one with none, or with nothing but its name.
+function Hub.Value(obj)
+    if type(obj) ~= "table" or obj.type ~= "data source" or obj.isFolder or obj.isSeparator then
+        return nil
+    end
+    local text = obj.text ~= nil and tostring(obj.text) or nil
+    if text == nil and obj.value ~= nil then
+        text = tostring(obj.value) .. (obj.suffix and (" " .. tostring(obj.suffix)) or "")
+    end
+    local label = obj.label
+    if text and type(label) == "string" and label ~= "" then
+        if text == label then
+            return nil
+        elseif text:sub(1, #label + 1) == label .. " " then
+            text = text:sub(#label + 2)
+        end
+    end
+    return text ~= "" and text or nil
 end
 
--- Whether `name` has that choice: ours but the zone, or another addon's object, with an icon.
-function Hub.HasLook(name)
+-- The icon the player chose for it, the library's (Data/Icons.lua); nil for its own. A folder's and a macro's is in
+-- its record, its object's own.
+function Hub.ChosenIcon(name)
+    local saved = ns.db and ns.db.items[name]
+    return saved and saved.icon or nil
+end
+
+-- Whether it has an icon to show: chosen, or its own.
+local function hasIcon(name, obj)
+    return Hub.ChosenIcon(name) ~= nil
+        or type(obj) == "table" and (type(obj.atlas) == "string" or obj.icon ~= nil)
+end
+
+-- Its name shown as it comes: a folder's and a macro's always; a launcher's where it has no icon to show instead;
+-- a value's where its text begins with it (an attribute), or another addon's with no icon (its name said what it is).
+local function namedAsItComes(e, obj)
+    if e and (e.isFolder or e.isMacro) then
+        return true
+    elseif type(obj) ~= "table" or obj.type ~= "data source" then
+        return not hasIcon(e and e.name, obj)
+    end
+    local text, label = obj.text ~= nil and tostring(obj.text) or "", obj.label
+    if type(label) == "string" and label ~= "" and (text == label or text:sub(1, #label + 1) == label .. " ") then
+        return true
+    end
+    return not (e and e.ours) and not hasIcon(e and e.name, obj)
+end
+
+-- Its name shown, its icon shown, as they come out: what was chosen, else as it comes; no icon to show, none; and
+-- never nothing at all (no value, neither: its name).
+function Hub.Shows(name, obj)
     local e = Hub.Entry(name)
-    if not e or e.native or e.foreign or e.isFolder or e.isMacro or e.isSeparator or Hub.IsFixed(name) then
-        return false
+    obj = obj or (e and e.obj)
+    local showName, showIcon
+    local record = recordOf(e)
+    if record then
+        showName, showIcon = not record.iconOnly, not record.nameOnly
+    else
+        local saved = ns.db.items[name]
+        showName, showIcon = saved and saved.showName, saved and saved.showIcon
+        if showName == nil then
+            showName = namedAsItComes(e, obj)
+        end
+        if showIcon == nil then
+            showIcon = true
+        end
     end
-    local obj = e.obj
-    return type(obj) == "table" and (type(obj.atlas) == "string" or obj.icon ~= nil)
+    showIcon = showIcon and hasIcon(name, obj)
+    if not showName and not showIcon and Hub.Value(obj) == nil then
+        showName = true
+    end
+    return showName, showIcon
 end
 
--- The look chosen for it, nil for none (as it comes).
-function Hub.ItemLook(name)
+-- Its text on the bar: its name where shown, then its value; another addon's name in gold before it, as it was
+-- (ours write theirs in their own text, « Force 45 »).
+function Hub.BarText(name, obj, showName)
+    local value = Hub.Value(obj)
+    local named = showName and Hub.Label(name, obj) or nil
+    if named and value then
+        if not (Hub.IsOurs(name) or Hub.IsCopy(name)) then
+            named = NORMAL_FONT_COLOR:WrapTextInColorCode(named)
+        end
+        return named .. " " .. value
+    end
+    return named or value
+end
+
+-- Why its look, its name and its icon can't change; nil where they can. Another's frame (Blizzard's widgets, other
+-- addons' map buttons), what a locked folder holds and the locked folder itself (Ikar 2026-11-23: "No edit, no
+-- reset").
+function Hub.Unchangeable(name)
+    local e = Hub.Entry(name)
+    if not e then
+        return ns.L.LOOK_THEIRS_TIP
+    elseif e.native or e.foreign then
+        return ns.L.LOOK_THEIRS_TIP
+    elseif ns.Seeds.InLockedFolder(name) or e.isFolder and ns.Seeds.IsLockedFolder(name) then
+        return ns.L.FOLDER_LOCKED_TIP
+    end
+end
+
+-- Its record, to write how it shows: made with no place where it has none, so it stays where it goes by default
+-- (Hub.Saved: no place); left out again once nothing is in it.
+local function itemRecord(name)
     local saved = ns.db.items[name]
-    return saved and saved.look or nil
+    if not saved then
+        saved = {}
+        ns.db.items[name] = saved
+    end
+    return saved
+end
+local function tidy(name)
+    if ns.db.items[name] and next(ns.db.items[name]) == nil then
+        ns.db.items[name] = nil
+    end
 end
 
--- Chooses it, its place saved with it where it stands; the one it comes with saves none.
-function Hub.SetItemLook(name, look)
+-- One of its two choices, the name or the icon, shown or not; drawn again, the bar laid out anew (its width). A
+-- folder's and a macro's in its record, any other's with its place, none saved where it is as it comes. Never one
+-- that would show nothing: with no value, the one it shows alone stays (its menu's box greyed, saying so).
+function Hub.SetShows(name, which, on)
+    local e = Hub.Entry(name)
+    if not e or e.isSeparator then
+        return
+    end
+    if not on then
+        local n, i = Hub.Shows(name, e.obj)
+        local other = n
+        if which == "name" then
+            other = i
+        end
+        if not other and Hub.Value(e.obj) == nil then
+            return
+        end
+    end
+    local record = recordOf(e)
+    if record then
+        if which == "name" then
+            record.iconOnly = not on or nil
+        else
+            record.nameOnly = not on or nil
+        end
+        if e.isFolder then
+            ns.Folders.Redress(name)
+        else
+            ns.Macros.Redress(name)
+        end
+    else
+        local saved = itemRecord(name)
+        if which == "name" then
+            if on == namedAsItComes(e, e.obj) then
+                saved.showName = nil
+            else
+                saved.showName = on
+            end
+        elseif on then
+            saved.showIcon = nil
+        else
+            saved.showIcon = false
+        end
+        tidy(name)
+    end
+    Hub.Changed()
+end
+
+-- Its name as the player's (« Renommer… »): a folder's and a macro's their own, any other's in place of its own,
+-- its own again where the name given is its own or none.
+function Hub.Rename(name, text)
+    local e = Hub.Entry(name)
+    if not e or e.isSeparator then
+        return
+    end
+    text = Hub.CleanName(text)
+    if e.isFolder then
+        ns.Folders.Rename(name, text)
+        return
+    elseif e.isMacro then
+        ns.Macros.Rename(name, text)
+        return
+    end
+    local own = type(e.obj) == "table" and e.obj.label or nil
+    itemRecord(name).label = text ~= own and text or nil
+    tidy(name)
+    Hub.Changed()
+end
+
+-- Its icon, one of the library's (« Changer l'icône… »): a folder's and a macro's their own, any other's in place
+-- of its own.
+function Hub.SetIcon(name, atlas)
+    local e = Hub.Entry(name)
+    if not e or e.isSeparator then
+        return
+    end
+    if e.isFolder then
+        ns.Folders.SetIcon(name, atlas)
+    elseif e.isMacro then
+        ns.Macros.SetIcon(name, atlas)
+    else
+        itemRecord(name).icon = atlas
+        tidy(name)
+    end
+    Hub.Changed()
+end
+
+-- The icon library next to its button, as a folder's (UI/Hub/IconPicker.lua); one action, undone from the bar's menu.
+function Hub.PickIcon(name)
     local e = Hub.Entry(name)
     if not e then
         return
+    elseif e.isFolder then
+        ns.Folders.PickIcon(name)
+    elseif e.isMacro then
+        ns.Macros.PickIcon(name)
+    else
+        local obj = e.obj or {}
+        -- its own icon offered back while it wears one of the library's (its own none: back to none)
+        local own = Hub.ChosenIcon(name) and {
+            atlas = type(obj.atlas) == "string" and obj.atlas or nil,
+            file = type(obj.atlas) ~= "string" and obj.icon or nil,
+            coords = type(obj.iconCoords) == "table" and obj.iconCoords or nil,
+        } or nil
+        ns.IconPicker.Open(name, ns.HubButtons.Get(name), Hub.Label(name, obj),
+            Hub.ChosenIcon(name) or (type(obj.atlas) == "string" and obj.atlas or nil), function(atlas)
+                ns.History.Do("edit", name, Hub.SetIcon, name, atlas)
+            end, nil, own)
     end
-    if not ns.db.items[name] then
-        write(name, {})
-    end
-    ns.db.items[name].look = look ~= Hub.DefaultLook(e.obj) and look or nil
-    Hub.Changed()
 end
+
+-- Its name asked (« Renommer… »), the one it shows filled in; one action. A folder's question says it's a folder's.
+function Hub.AskName(name)
+    local e = Hub.Entry(name)
+    ns.Folders.AskName(Hub.Label(name), function(text)
+        ns.History.Do("rename", name, Hub.Rename, name, text)
+    end, e and e.isFolder and ns.L.FOLDER_NAME_ASK or ns.L.ITEM_NAME_ASK)
+end
+
+-- A look saved the earlier way (`look`: "both", "icon" or "text", 2026-11-17 to 2026-12-02), read as the two
+-- choices once: a launcher's name with its icon ("both"), its name alone ("text"); any other's value alone ("text"),
+-- its icon by its value ("icon": the value shown now, as all; its name hidden where it shows as it comes, a
+-- resistance's « Feu 12 » as « 12 »); none where it was as it came.
+local function lookOnce(e)
+    local saved = ns.db.items[e.name]
+    local look = saved and saved.look
+    if not look then
+        return
+    end
+    saved.look = nil
+    local launcher = type(e.obj) == "table" and e.obj.type == "launcher"
+    if look == "text" then
+        saved.showIcon = false
+        if launcher then
+            saved.showName = true
+        end
+    elseif look == "both" and launcher then
+        saved.showName = true
+    elseif look == "icon" and not launcher and namedAsItComes(e, e.obj) then
+        saved.showName = false
+    end
+end
+Hub.LookOnce = lookOnce
 
 -- A new folder, named by the player, where it was asked for (Ikar 2026-11-20: "it shoudl appear where the user put
 -- it., not on the right"): in `item`'s place, `item` put in it; else where the bar's menu was opened, `at` ({ x, y },

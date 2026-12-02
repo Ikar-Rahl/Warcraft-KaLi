@@ -571,10 +571,20 @@ end
 -- F.enchants by slot; 1000 and the slot, and none, by default), and its name, "[Objet <slot>]".
 F.itemIDs, F.enchants = {}, {}
 -- (and its id alone, the same item's: a number, no string)
-function GetInventoryItemID(_, slot)
+-- The target's gear as the game tells it, F.targetItems, an item's number by slot: a player near enough to be drawn,
+-- or inspected; nil, nothing told of any of its slots (the default: too far, never inspected).
+function GetInventoryItemID(unit, slot)
+    if unit == "target" then
+        return F.targetItems and F.targetItems[slot] or nil
+    end
     return F.itemIDs[slot] or 1000 + slot
 end
-function GetInventoryItemLink(_, slot)
+function GetInventoryItemLink(unit, slot)
+    if unit == "target" then
+        -- (its links untold while its numbers are, F.targetLinksUntold: what the game draws known, the rest not)
+        local id = not F.targetLinksUntold and F.targetItems and F.targetItems[slot]
+        return id and ("|cffffffff|Hitem:" .. id .. ":::::::::60:::::|h[Objet " .. slot .. "]|h|r") or nil
+    end
     return "|cffffffff|Hitem:" .. (F.itemIDs[slot] or 1000 + slot) .. ":" .. (F.enchants[slot] or "")
         .. "::::::::60:::::|h[Objet " .. slot .. "]|h|r"
 end
@@ -1991,6 +2001,14 @@ function UnitIsUnit(a, b)
 end
 -- The target a player (F.targetPlayer), its rank (F.targetClass, « normal » else: « worldboss » a world boss's); the
 -- level's cap, Forever's 60 (the attack tables' target row).
+-- (its class where it is given one, F.targetClassFile: the game tells a target's class)
+local classOf = UnitClass
+function UnitClass(unit)
+    if unit == "target" and F.targetClassFile then
+        return F.targetClassFile, F.targetClassFile, 0
+    end
+    return classOf(unit)
+end
 function UnitIsPlayer(unit)
     return unit == "player" or (unit == "target" and F.targetPlayer == true)
 end

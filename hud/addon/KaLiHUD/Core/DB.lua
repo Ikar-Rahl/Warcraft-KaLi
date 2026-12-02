@@ -215,7 +215,8 @@ DB.SIDES = {
     folder = true, hidden = true,
 }
 DB.SHOW_MODES = { always = true, hover = true }
--- An element's look on the bar, chosen by the player (UI/Hub/Hub.lua's SetItemLook).
+-- An element's look on the bar as it was saved until 2026-12-02 (`look`), read once as its two choices (UI/Hub/Hub.lua's
+-- LookOnce).
 DB.ITEM_LOOKS = { both = true, icon = true, text = true }
 -- A folder's settings (UI/Hub/Folders.lua): what its list shows, which way it runs and opens, how it opens, the icon
 -- it wears (Data/Icons.lua's).
@@ -348,7 +349,7 @@ local function badMacro(id, m)
         or #m.name > DB.NAME_BYTES
 end
 
--- A folder's or a macro's look (UI/Hub/Hub.lua's Hub.LookOf): its icon alone or its name alone, true, never both
+-- A folder's or a macro's look (UI/Hub/Hub.lua's Hub.Shows): its icon alone or its name alone, true, never both
 -- (its name alone goes); how many were wrong.
 function DB.RepairLook(t)
     local fixed = 0
@@ -552,10 +553,28 @@ function DB.Open(saved)
             item.slot = nil
             fixed = fixed + 1
         end
-        -- its look on the bar (UI/Hub/Hub.lua's SetItemLook): one that isn't goes, the element as it comes
-        if saved.items[name] == item and type(item) == "table" and item.look ~= nil and not DB.ITEM_LOOKS[item.look] then
-            item.look = nil
-            fixed = fixed + 1
+        -- how it shows (UI/Hub/Hub.lua's Shows, Rename, SetIcon): its name and its icon of the player's, its name and its
+        -- icon shown or not, the look of before read once; one that can't be goes, the element as it comes
+        if saved.items[name] == item and type(item) == "table" then
+            if item.look ~= nil and not DB.ITEM_LOOKS[item.look] then
+                item.look = nil
+                fixed = fixed + 1
+            end
+            if item.label ~= nil and not (type(item.label) == "string" and item.label ~= ""
+                and #item.label <= DB.NAME_BYTES) then
+                item.label = nil
+                fixed = fixed + 1
+            end
+            if item.icon ~= nil and not DB.FOLDER_CHOICES.icon[item.icon] then
+                item.icon = nil
+                fixed = fixed + 1
+            end
+            for _, key in ipairs({ "showName", "showIcon" }) do
+                if item[key] ~= nil and type(item[key]) ~= "boolean" then
+                    item[key] = nil
+                    fixed = fixed + 1
+                end
+            end
         end
     end
     -- a folder in a folder (UI/Hub/Folders.lua), never in itself: one in a ring of them goes back where it goes by

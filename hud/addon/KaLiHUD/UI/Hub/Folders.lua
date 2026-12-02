@@ -104,16 +104,15 @@ local function shutsOnLeaving(id)
     return mode == "leave" or mode == "hover"
 end
 
--- The folder's button as its settings say: its icon, a white glyph in the folders' colour, and its name by it; or its
--- icon alone, or its name alone (Hub.LookOf).
+-- The folder's button: its icon, a white glyph in the folders' colour, and its name; which of them shows, as any
+-- element's (Hub.Shows, its record's iconOnly and nameOnly). No value.
 local function dress(o, id)
     local f = all()[id]
-    local look = Hub.LookOf(f)
     local icon = Folders.Setting(id, "icon")
     local c = Hub.IsGlyph(icon) and Folders.TINT or WHITE
-    o.atlas, o.iconR, o.iconG, o.iconB = look ~= "name" and icon or nil, c[1], c[2], c[3]
+    o.atlas, o.iconR, o.iconG, o.iconB = icon, c[1], c[2], c[3]
     o.label = f and f.name or id
-    o.text = look ~= "icon" and o.label or nil
+    o.text = nil
 end
 
 -- Its button drawn again, one of those changed.
@@ -123,6 +122,7 @@ local function redress(id)
     end
     ns.InfoBar.Update(id)
 end
+Folders.Redress = redress
 
 -- Every folder's id, in the order they were made: read it, never change it. The list is taken again when next asked
 -- for once told to forget (Hub.Changed: saved data changed under it).
@@ -270,20 +270,6 @@ function Folders.SetIcon(id, atlas)
     local f = all()[id]
     if f then
         f.icon = atlas ~= ICON and atlas or nil
-        redress(id)
-    end
-end
-
--- Its icon alone on its button, or its name by it.
-function Folders.SetIconOnly(id, on)
-    Folders.SetLook(id, on and "icon" or "both")
-end
-
--- Its icon and name, its icon alone or its name alone (Hub.LOOKS).
-function Folders.SetLook(id, look)
-    local f = all()[id]
-    if f then
-        Hub.SetLook(f, look)
         redress(id)
     end
 end
@@ -808,9 +794,10 @@ function Folders.PickIcon(id)
         return
     end
     Folders.SetOpen(id, false)
+    -- (the folders' own icon offered back while it wears another, as any element's: Hub.PickIcon)
     ns.IconPicker.Open(id, Buttons.Get(id), f.name, Folders.Setting(id, "icon"), function(atlas)
         Folders.SetIcon(id, atlas)
-    end)
+    end, nil, f.icon ~= nil and f.icon ~= ICON and { atlas = ICON } or nil)
 end
 
 -- What its list shows: icons alone or with their text (`styles`, its radios), then, for a list with text, two boxes
@@ -893,30 +880,11 @@ function Folders.Menu(id)
             { title = L.TYPE_LOCKED_FOLDER },
             { text = L.FOLDER_LOCKED_DRAG, disabled = true, tooltip = L.FOLDER_LOCKED_TIP },
             { text = L.FOLDER_OPEN, held = true, items = radios("open", OPENINGS, named("FOLDER_OPEN_")) },
-            { divider = true },
-            { text = L.ITEM_REMOVE, held = true, tooltip = L.DELETE_HIDES_TIP, func = function()
-                Folders.SetOpen(id, false)
-                ns.History.Do("hide", id, Hub.SetShown, id, false)
-            end },
         }
     end
-    -- each held during a fight, as all that changes how the folder or its list stands (UI/Hub/Menus.lua)
-    local bundled = ns.Seeds.FolderSpec(id) ~= nil
-    local entries = {
-        { text = L.FOLDER_RENAME, held = true, func = function()
-            Folders.AskName(all()[id] and all()[id].name, function(name)
-                ns.History.Do("rename", id, Folders.Rename, id, name)
-            end)
-        end },
-        { text = L.FOLDER_ICON, held = true, func = function()
-            Folders.PickIcon(id)
-        end },
-        Hub.LookEntry(function()
-            return all()[id]
-        end, function(look)
-            Folders.SetLook(id, look)
-        end),
-    }
+    -- each held during a fight, as all that changes how the folder or its list stands (UI/Hub/Menus.lua); its name,
+    -- its icon, what of them shows and its removal are every element's (Menus.Element)
+    local entries = {}
     -- How its list stands, in a submenu of its own, « Liste » (the review of 2026-11-20: some sixteen entries in the
     -- folder's menu): its look, apart from its button's above (Ikar 2026-11-20: "you also have 2 affichage in folder
     -- option, and the second has none for name only"), its flow, as many to a line, the way it opens, how.
@@ -967,19 +935,6 @@ function Folders.Menu(id)
         ns.Macros.New(id, nil, true)
     end }
     entries[#entries + 1] = ns.Macros.PasteEntry(id)
-    entries[#entries + 1] = { divider = true }
-    -- « Add-ons » and « Suite », made by KaLi HUD, are taken off the HUD as the locked ones; the player's own is
-    -- deleted, asked first.
-    if bundled then
-        entries[#entries + 1] = { text = L.ITEM_REMOVE, held = true, tooltip = L.DELETE_HIDES_TIP, func = function()
-            Folders.SetOpen(id, false)
-            ns.History.Do("hide", id, Hub.SetShown, id, false)
-        end }
-    else
-        entries[#entries + 1] = { text = L.FOLDER_DELETE, held = true, func = function()
-            Folders.AskDelete(id)
-        end }
-    end
     return entries
 end
 

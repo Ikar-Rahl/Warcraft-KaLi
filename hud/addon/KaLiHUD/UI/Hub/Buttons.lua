@@ -26,6 +26,8 @@ local ART = {
     ["ui-hud-minimap-calendar-button"] = { 0.022, 0.043, 0.978, 0.978 },
     ["ui-hud-minimap-addon-indicator"] = { 0.109, 0.068, 0.913, 0.886 },
     ["ui-hud-minimap-mail-icon"] = { 0.062, 0.083, 0.938, 0.917 },
+    -- (the attack tables' target row, StatCard.lua's TARGET_ATLAS: its art the top left quarter, texels 4 to 70 of 128)
+    ["TargetCrosshairs"] = { 0.031, 0.031, 0.547, 0.547 },
 }
 -- The folders' icons' too (Data/Icons.lua).
 for _, icon in ipairs(ns.ICONS) do
@@ -215,7 +217,8 @@ local function onClick(self, mouseButton)
         -- its own right-click, which its secure button ran before this (UI/Hub/Macros.lua's Arm): nothing of ours
         -- but the tooltip's going, below
     elseif mouseButton == "RightButton" and (Hub.IsOurs(self.name) or obj.isFolder) then
-        -- the zone, which has no hub menu: its quick menu, when it has one
+        -- one of ours or a folder whose entry is gone under it (each has its hub menu, above, since 2026-12-02, the
+        -- zone too): its quick menu, when it has one, never its left click's
         if obj.menu then
             ns.HubMenus.OpenQuick(self, self.name, obj)
         end
@@ -310,8 +313,10 @@ end
 -- The icon from the object: an atlas cropped to its art (the question mark for one the game lacks: icon._missing), or a
 -- file with its coordinates; set again only when one of them or the size changed. Returns the width it takes, nil
 -- without one.
-local function setIcon(icon, obj, size)
-    local atlas = type(obj.atlas) == "string" and obj.atlas or nil
+-- (chosen: the library's icon the player gave it, in place of its own: Hub.ChosenIcon)
+local WHITE_ICON = { 1, 1, 1 }
+local function setIcon(icon, obj, size, chosen)
+    local atlas = chosen or type(obj.atlas) == "string" and obj.atlas or nil
     local file = not atlas and obj.icon or nil
     local c = file and type(obj.iconCoords) == "table" and obj.iconCoords or nil
     local l, r, t, b = 0.08, 0.92, 0.08, 0.92
@@ -341,34 +346,48 @@ local function setIcon(icon, obj, size)
     return icon._w
 end
 
--- What a button on the bar or in a list says: a data source its text (or value), with its label when it has no icon
--- and isn't ours; a launcher nothing by its icon, its name withLabel.
+-- Its text with the player's name for it in place of its own (Hub.Rename), where it begins with its own.
+local function renamed(name, obj, text)
+    local own = type(obj.label) == "string" and obj.label ~= "" and obj.label or nil
+    local label = Hub.Label(name, obj)
+    if not text or not own or label == own then
+        return text
+    elseif text == own then
+        return label
+    elseif text:sub(1, #own + 1) == own .. " " then
+        return label .. text:sub(#own + 1)
+    end
+    return text
+end
+
+-- What a button in a list or round the map says: a data source its text (or value), with its label when it has no
+-- icon and isn't ours; a launcher nothing by its icon, its name withLabel. Its name the player's where renamed.
 local function textOf(name, obj, hasIcon, withLabel)
     if obj.type == "launcher" then
         if withLabel then
             return Hub.Label(name, obj)
         end
-        -- a macro of ours: its name as its look says (Hub.LookOf)
-        if obj.isMacro then
-            return obj.text
-        end
-        return not hasIcon and obj.label or nil
+        return not hasIcon and Hub.Label(name, obj) or nil
     end
-    -- a folder showing its icon alone on the bar: its name by it in a list with text
+    -- a folder: its name by it in a list with text
     if withLabel and obj.isFolder and obj.text == nil then
-        return obj.label
+        return Hub.Label(name, obj)
     end
     local text = obj.text ~= nil and tostring(obj.text) or nil
     if obj.value ~= nil and text == nil then
         text = tostring(obj.value) .. (obj.suffix and (" " .. tostring(obj.suffix)) or "")
     end
-    -- (another addon's without its icon: its name before its text; ours write theirs, a copy of ours too: an
-    -- attribute's copy had said its name twice, Ikar 2026-12-02, "name: name value")
+    -- (another addon's without its icon: its name before its text, said once where its text begins with it; ours
+    -- write theirs, a copy of ours too: an attribute's copy had said its name twice, Ikar 2026-12-02, "name: name
+    -- value")
     if not (Hub.IsOurs(name) or Hub.IsCopy(name)) and not hasIcon and type(obj.label) == "string"
         and obj.label ~= text then
-        text = NORMAL_FONT_COLOR:WrapTextInColorCode(obj.label) .. (text and (" " .. text) or "")
+        if text and text:sub(1, #obj.label + 1) == obj.label .. " " then
+            text = text:sub(#obj.label + 2)
+        end
+        return NORMAL_FONT_COLOR:WrapTextInColorCode(Hub.Label(name, obj)) .. (text and (" " .. text) or "")
     end
-    return text
+    return renamed(name, obj, text)
 end
 
 -- ---------- A list's values ----------
@@ -440,12 +459,17 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
     if b.secure and InCombatLockdown() then
         return b._width or b:GetWidth()
     end
-    local iconW = setIcon(b.Icon, obj, Hub.IconSize())
+    local chosen = Hub.ChosenIcon(b.name)
+    local iconW = setIcon(b.Icon, obj, Hub.IconSize(), chosen)
     local hasIcon = iconW ~= nil
-    -- on the bar, the look the player chose for it (Hub.SetItemLook): its text alone, its icon alone, or both
-    local look = hasIcon and not round and not withLabel and Hub.ItemLook(b.name) or nil
-    if look == "text" then
-        hasIcon = false
+    -- on the bar, as the player chose (Hub.Shows: Ikar 2026-12-02, "2 checkbos, show name, show icon"): its name or
+    -- not, its icon or not, its value always where it has one
+    local onBar = not round and not withLabel
+    local showName
+    if onBar then
+        local showIcon
+        showName, showIcon = Hub.Shows(b.name, obj)
+        hasIcon = hasIcon and showIcon
     end
     -- in a list showing texts alone (UI/Hub/Folders.lua's Values): no icon by one that has a text
     if hasIcon and not round and list and list.names then
@@ -458,6 +482,10 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
     -- (iconGrey: the zone's PvP state in its colour)
     if b.Icon._missing then
         b.Icon:SetVertexColor(1, 1, 1)
+    elseif chosen then
+        -- (a library's white glyph in the folders' colour, as a folder's: Hub.IsGlyph)
+        local c = Hub.IsGlyph(chosen) and ns.Folders.TINT or WHITE_ICON
+        b.Icon:SetVertexColor(c[1], c[2], c[3])
     else
         b.Icon:SetVertexColor(obj.iconR or 1, obj.iconG or 1, obj.iconB or 1)
     end
@@ -506,16 +534,16 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
     end
     b:SetHeight(h)
     Buttons.SizeText(b.Text)
-    local text = textOf(b.name, obj, hasIcon, withLabel)
-    if look == "icon" then
-        text = nil
-    elseif look == "both" and obj.type == "launcher" then
-        -- a launcher says nothing by its icon as it comes: its name, asked for
-        text = Hub.Label(b.name, obj)
+    local text
+    if onBar then
+        text = Hub.BarText(b.name, obj, showName)
+    else
+        text = textOf(b.name, obj, hasIcon, withLabel)
     end
     local name, value
     if list and withLabel then
         name, value = Buttons.Split(obj)
+        name = name and Hub.Label(b.name, obj)
     end
     local apart = list and list.align and name ~= nil
     local empty = list and list.dim and value ~= nil and Buttons.IsEmpty(value)

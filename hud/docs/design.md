@@ -1235,7 +1235,7 @@ boxes too) unless its own switch is off.
   our own code).** A folder is an element of the hub like any other, wherever it's put, showing its icon and its name,
   its icon alone (Ikar 2026-11-15) or its name alone (« Affichage » under « Renommer… » in its menu, `iconOnly` or
   `nameOnly`, as a macro's; Ikar 2026-11-16: "should be able to show name, icon, or both"; in a list with text its
-  name by its icon unless its name alone); a click opens its list next to it, in the thin border and the plate's
+  name by its icon unless its name alone; every element's two boxes since 2026-12-02, « Every element the same »); a click opens its list next to it, in the thin border and the plate's
   background, darkened as the info bar carved into the plate is, carved or not (`Plate.CHANNEL`; Ikar 2026-11-16: "the
   menu background should match the darkened version of the bottom bar, even if she is not darkened"). **One folder
   open at a time (Ikar 2026-11-16: "only one folder open at a time, opening another close the previous"):** opening
@@ -1374,7 +1374,8 @@ boxes too) unless its own switch is off.
   components. They could either reuse an existing macro, or write their own"; "I want both").** An element of the hub
   like any other, in a folder, on the bar or round the map, its name by its icon, its icon alone or its name alone
   (« Affichage » in its menu, as a folder's; Ikar 2026-11-16: "macro should display their name when they have one,
-  and as any other, should be able to show name, icon, or both"): a left click runs it, its own commands (`macrotext`) or one
+  and as any other, should be able to show name, icon, or both"; every element's two boxes since 2026-12-02, « Every
+  element the same »): a left click runs it, its own commands (`macrotext`) or one
   of the game's macros by name (`macro`, so the game's macro window still edits it), through Blizzard's
   `SecureActionButtonTemplate`, as an action button runs a macro: in combat too, on the player's click only. Acting on
   the release, as the hub's clicks are registered (`useOnKeyDown` false: an addon's secure button is told nothing of
@@ -2306,7 +2307,8 @@ Not fixed, and ruled the same day, the three asked again in plain words, each wi
     « Nom seul ». Saved with its place (`db.items[name].look`; the one it comes with saves none; `DB.Open` drops one
     that isn't), one action each, undone from the bar's menu. On the bar only: in a list its folder's style
     decides, round the map its icon stands alone. The experience and the performance have no icon, so no choice: my
-    example of the performance by its icon alone was wrong.
+    example of the performance by its icon alone was wrong. Replaced on 2026-12-02 by every element's two boxes
+    (« Every element the same »).
   - 11, the clock by the game's own settings: "Agreed." **Built:** « Format 24 heures » and « Afficher l'heure du
     royaume » are gone from its menu, the options page and the saved data (`DB.Open` drops them); the clock reads
     the game's two, of its clock's window (`timeMgrUseMilitaryTime`, `timeMgrUseLocalTime`), each second with the
@@ -4007,7 +4009,7 @@ butcher the task. Do carefull analysis of all the cases." Each kind of attack a 
 (`UI/Hub/Infos/Rolls.lua` the rolls, pure; `Stats.lua`'s « The attack tables » the lines; `StatCard.lua`'s `bars`):
 « Coups » and « Techniques » under Mêlée, « Coups, main gauche » with two weapons, « Tirs » under Distance and under
 Baguette, « Coups reçus » under Défense; each school's spell power and each resistance its bars on its card. A row an
-enemy level (I to IV, the thresholds' tiers) and the target (◎, a gold frame), each outcome's share in the roll's
+enemy level (I to IV, the thresholds' tiers) and the target (◎, a gold frame; the game's crosshair since 2026-12-02, « Every target its row »), each outcome's share in the roll's
 order, Ikar's (missed, dodged, parried, glancing, blocked, hit, crit, crushing), its figure on it where it fits, all of
 them in the bar's tooltip on the card kept open (with the stretch of the roll for a kind that rolls once, the crit a
 white hit loses, the level's resistance). The line says what lands against an enemy of the character's level. Sources
@@ -4598,8 +4600,199 @@ Ikar, in game, the damage taken's card: « Blessure infectée +6 », the +6 in g
   (Tried.RollTarget): a friendly creature the figures of an enemy of its level, a player the player's row and its
   asterisk (none of a creature's sums on the cards of levels, as before). Not the character itself (UnitIsUnit), its
   level's row the first already. Nothing in a fight, as before. Held: the scenario rows; two breaks, caught.
+  Its mark, the sketch's ◎, isn't in the game's font: an empty box on the three cards of his screenshot (a player of
+  37, 2026-12-02), as the → had been (Would.lua's ARROW). Ikar: "use the crosshair": the game's `TargetCrosshairs`
+  (StatCard.lua's TARGET_ATLAS). Written in the line as an atlas, then: "the icon is too small and off center". Its
+  art fills the top left quarter of its square (texels 4 to 70 of 128, read from the game's file), so it came out half
+  its size, up and to the left: now a texture of the card's own, its drawn part alone (Buttons' ART), 14 high, on the
+  numerals' left edge and the row's middle; its own yellow, the numerals' gold (a gold tint had turned it orange); greyed
+  then tinted blue where what is under the pointer would change the row. Held: the scenario rows (shown, its height,
+  gone without a target); three breaks, caught. Not offline: its crop (the fake's atlases have no margin); seen in game.
+- **A player target as the character itself** (Ikar 2026-12-02, of the same screenshot: "You are telling me I can
+  crit him but he can't crit me ?", then "I feel like there is rule for PVE and PVP in application, and they are
+  different", "check if the game do calculation differently", "in pvp either we both can crit, or neither can, but
+  wide changes liek that, non for one, 9 for the other, are bullshit", "blocked shoudl also show, if the player has a
+  shield. Everything as if you are calculating for the player, the target player has the same stats"). The game's
+  own code (Camelot's PaperDollFrameStats.lua) has one sum for any attacker, a creature or a player: its 5 % to miss
+  and to crit, 0.04 % a point of its weapon skill past the defence; the PvP tables the cards use (a spell's 13 % at
+  three levels above and 7 % a level, 0.04 % a point for a weapon) are the original game's server, which no client
+  code shows. A player's row had counted its dodge, parry, block and crits as none (unread), the character's against
+  it in full: « Cible · 37 », 108,5 % dealt, no crit taken. Now `Tried.Mirror` gives a player target the character's
+  own figures, read as each roll is made (with what is tried): its defence and its main hand's skill past its
+  level's most, its dodge, parry and block with its shield, its hit and its crit (Rolls' `mirrorOf`). Against its
+  blows, dodged, parried and blocked as the character, moved 0.04 % a point of its level's most past the skill (as
+  the character's against its blows: Rolls.Taken's `over`), a blocked blow counted whole, a wand's magic never
+  blocked; its blows its skill and hit the character's, its crits the character's less 0.04 % a point of the
+  character's defence past its level's most. The character's figures unread, the game's own sum for its crits.
+  Its question (ROLL_ASK_PLAYER) says the card counts it with the character's figures and why. With the figures of
+  the screenshot (defence 158, mace 147, dodge 5.8, block 5.3 and a shield, hit 6, crit 10.4) against a player of
+  37: dealt 0.84 missed, 7.32 dodged, 6.82 blocked, 8.68 crits, about 100.5 %; taken none missed, 4.52 dodged, 4.02
+  blocked, 11.48 crits. Spells unchanged (its resistances aren't counted, as a creature's). Held: the smoke's block
+  (a player's blows and one struck, both as the character), the scenario rows; eight breaks, caught, nine more
+  onto the code as it is. Not seen in game.
 - **A copy's name written twice** (Ikar 2026-12-02: "when I drag a stat, why does it show name: name value ?", then "not
   duriong dragging, after I copy it somewhere"). A copy (Hub.NewCopy) is no item of the HUD's by its own name, so the
   bar took it for another addon's element: with no icon, its name in gold before its text (Buttons.lua's textOf), and an
   attribute's text starts with its name. A copy is the HUD's own as its item is (Hub.IsCopy). Held: the scenario lines;
   a break, caught.
+
+## Every element the same, 2026-12-02
+
+Ikar, asked what an element of the bar can do: "Why some component have no affichage to begin with ? any components
+  ...", then "this seems like an architecture shortcomming. All shoudl have the same exact basic functionality.
+  Seperator are an exception, it specifically shoudl ask not to have theses options. Folder and macro should have the
+  same menu option. User shoudl not have to care what category an element is to understand what they can or cannot do
+  with it." His rulings on the four points put to him: 1, "fine for external sources" (greyed, saying why); 2, "If a
+  component has no value, then it should have no option to display it, fine, but if it has a value, it should not have
+  an option to not displayed, this is useless, so the options is never about the value. But in the code, the value can
+  be null, but it still shoudl be there so it is handeled uniformly"; 3, "everything has a name, except external sources
+  no ? so everything can be renamed, note has a name too. Element in the folder have their style, set in the folder
+  setting, separate from the settings of how to display the folder itself"; 4, "So 2 checkbos, show name, show icon. 4
+  combinations".
+- **One model** (UI/Hub/Hub.lua, « How an element shows »). Every element has a name, an icon (none yet for some) and a
+  value (`Hub.Value`: nil for a folder, a macro, a note, a launcher, read as any). Two choices, its name shown, its icon
+  shown (`Hub.Shows`); its value always. Never nothing: with no value, the one it shows alone stays. As it comes: a
+  folder's and a macro's name shown; an attribute's (its text starts with its name); another addon's with no icon;
+  others' icon and value.
+- **Kept where the element keeps the rest of itself.** A folder's and a macro's in their own records (`iconOnly`,
+  `nameOnly`, `name`, `icon`, as before); any other's in `db.items[name]` beside its place: `label`, `icon`, `showName`,
+  `showIcon`, none saved where it is as it comes. A record of how it shows alone, with no place, is no saved place
+  (`Hub.Saved`): renaming an element doesn't pin it where it stands. A place saved anew or forgotten keeps them
+  (`PlaceAt`, `Unplace`); the element's « Réinitialiser », asked first, takes them (`Hub.Forget`), so nothing of the
+  player's goes unasked. `DB.Open` drops a name that isn't one (empty, over `NAME_BYTES`), an icon not the library's, a
+  choice that isn't true or false.
+- **One menu** (UI/Hub/Menus.lua's `Element`): its own entries, then « Affichage » (« Afficher le nom », « Afficher
+  l'icône »), « Renommer… », « Changer l'icône… », its place, « Réinitialiser », its removal (`removal`: one entry for
+  all, its word saying what happens: a folder, a macro, a copy deleted, asked first; KaLi HUD's folders and anything
+  else taken off). The folder's and the macro's menus keep only what is theirs (a folder's list and how it opens; a
+  macro's edit, copy, paste). A separator: none of the four. Greyed with the reason in the tooltip (`Hub.Unchangeable`):
+  Blizzard's widgets and other addons' map buttons (`LOOK_THEIRS_TIP`), a locked folder and what it holds
+  (`FOLDER_LOCKED_TIP`); the icon's box with no icon yet (`LOOK_NO_ICON_TIP`); the box that would leave it showing
+  nothing (`LOOK_LAST_TIP`). A greyed entry stays greyed out of a fight (`AddEntries`: `Hold` had made it usable
+  again). The zone gets its menu (it still never moves, nor goes).
+- **Where it applies.** On the bar. In a folder's list the folder's style decides, apart from how the folder itself
+  shows, as before; a renamed element says its new name there too (Buttons.lua's `renamed`). Round the map, its icon
+  (the one chosen, if any), its name's first letters where it has none. Another addon's name before its value in gold,
+  as it was.
+- **Before.** The look saved from 2026-11-17 (`look`: « Icône et texte », « Icône seule », « Texte seul »; a launcher's
+  « Icône et nom », « Nom seul ») is read once as the two choices (`Hub.LookOnce`): a text alone its icon hidden (a
+  launcher's name shown too), a launcher's both its name shown; « Icône seule » now shows its value beside its icon, as
+  every element's value shows (its name hidden where it showed as it came: a resistance's « Feu 12 » as « 12 »).
+- **The review of the same day** (Ikar: "Do a full review of the uncommited changes"; then "Fix all. Also, why a note
+  type is marked "macro" ?"). The two boxes' grey was worked out once, as the menu opened; a box ticked keeps it open
+  (Blizzard's checkbox answers `MenuResponse.Refresh`, which redraws the entries it has, never the generator), so a
+  folder's icon unticked left its name's box usable: unticked too, it showed its name by Hub.Shows' fallback, and its
+  icon's box ticked next hid its name. Now `AddEntries` takes `disabled` and `tooltip` as functions, asked at each
+  drawing, and `Hub.SetShows` refuses a choice that would show nothing. « Renommer… » had asked « Nom du dossier : »
+  of everything (`Folders.AskName` without its question): « Nouveau nom : » now, a folder's its own. The icon library
+  offers the element's own icon back while it wears one of the library's, a row over it, « Icône d'origine » (« Sans
+  icône » for one that had none), giving `nil`: gold had no way back to its coin but its reset, another addon's none,
+  a game macro none. A note said « Supprimer la macro… » and was asked about « la macro »: `NOTE_DELETE`,
+  `NOTE_DELETE_ASK`; a folder's deletion question names its notes too. Held: the scenario showing (both boxes from one
+  menu, both questions, a note's deletion, its own icon back, « Icône seule » of before); 9 breaks, caught. The own
+  icon's row wasn't sketched first: a row in the library's own cell, its word by it, to be looked at in game.
+  Held: the scenario showing (gold's four ways, undone as one; renamed, given back its name; an icon of the library's;
+  kept across a move and a place reset, taken by its reset; a launcher, no value; a readout, no icon; a folder and a
+  macro in their records; the calendar and a locked folder's contents greyed; a separator without; a folder's list; the
+  old look read once), a test of the saved file (KaLiHUD_Tests' db), the smoke's menus; 31 breaks, all caught. Not seen
+  in game.
+
+## The status bars' left click, 2026-12-02
+
+Ikar: "left click on a reputation or honnor bar shoudl open corresponding page, only when not in combat, with
+corresponding tooltip". A left click on the reputation bar opens the character window's Reputation tab, on the
+honour bar its Player vs. Player tab, the game's own `ToggleCharacter` (Camelot's CharacterFrame.lua, where the
+PvP tab's frame is `PVPRankFrame`: CHARACTER_MODE_TAB_FRAMES); the experience bar's opens nothing (UI/StatusBars.lua's
+OPENS). Out of a fight alone: during one, refused with the game's words (`ns.CombatRefused`), as the readouts' own.
+What opens takes the tooltip away. The tooltip says it before the right click's line (left then right), the
+reputation's in the experience readout's words, which opens the same tab (`HINT_XP`), the honour's its tab's game
+name; during a fight « … : après le combat » (`HINT_AFTER_COMBAT`, as the drag's). Held: a smoke block (both tabs,
+refused in a fight with the error, the hints and their order, none for the experience); five breaks, caught.
+Not seen in game.
+
+**The evening of 2026-12-02, in game.** Ikar, a hunter of level 22 targeted and inspected, a polearm in her hands.
+- **A player target's shield is its own.** "why do I see blocked on targets with no shield ?" Her row blocked 3.8 % of
+  the character's blows: the mirror gave her the character's shield (his "blocked shoudl also show, if the player has a
+  shield" had been read as the character's). Now `Tried.TargetShield` reads the target's off hand
+  (`GetInventoryItemLink("target", 17)`): a shield there, it blocks, at the character's block chance, moved by the
+  levels as before; another item, or none while another of its slots answers (its main hand, its chest, its legs, its
+  feet: its gear is then told, a player near enough to be drawn or inspected), it blocks nothing. Nothing told of its
+  gear: the character's shield, as the rest of the mirror; the question's panel says both. Whether the game tells a
+  player's gear without an inspection isn't known: with one it does (his screenshot). The fake tells a target's gear
+  apart now (`F.targetItems`, none by default). His screenshot's figures were an older load's (the blocked blow not yet
+  counted whole: 103.5 % where the file gave 107.4 %): the same with her shield read, 84.0 hit + 2 × 11.7 crit.
+- **A blocked blow's colour.** "bloquer color are a bit too clsoe to erafler, can you go for a light green ? close to
+  the white of toucher": `a2c96f` for `096058`, black ink. The lightest green the palette's own rule allows (neighbours
+  apart by 16 at least, 13 for the colour-blind, the dataviz validator): from the hit's pearl after it 16.5 and 13.7,
+  from the parry's light blue before it on the blows taken, where no glancing stands between, 16.5 and 15.7. A
+  greener one (`90c880`) came 14.6 from the parry's blue; lighter ones under 16 from the pearl. Not seen in game.
+- **The chat shown while typing, on « Discussion ».** "discussion replier a la saisie shoudl be deplier instead, and in
+  the discussion tab": `chatPeekOnType`'s box is the first row of the chat's page, off « Comportement et sons »; in
+  French « Discussion dépliée à la saisie » (« repliée » said the opposite of what it does; the other languages said
+  it right, unchanged). The page's reset covers it, the other page's no longer.
+- **The probe's `/khprobe regen` measures nothing in this build, and says so.** Ikar: "the result were suspicious", then,
+  of a second run in the open, "Is it because I was full health ?" No: the game hides the current health from add-ons
+  always. `UnitHealth`'s documentation says `SecretReturns` with no condition, where `UnitHealthMax`'s and
+  `UnitPower`'s have one (`SecretWhenUnitHealthMaxRestricted`, `SecretWhenUnitPowerRestricted`), and both his runs of
+  the day, out of a fight (12:48 and 19:17), found it secret. The probe then reads the game's own figure standing and
+  sitting, which doesn't follow sitting (7.48 a second both, three quarters of the spirit's 9.98): its last line had
+  given their « ratio 1.00 » as a result. It says « nothing measured » now, and the report too. The note above that
+  the health is secret « wherever this build keeps anything secret » was wrong: always. What sitting adds can only be
+  read by eye, from the health on the character's own frame.
+- Held: the scenario `rows` (a target's gear untold, none in its off hand, another item, a shield), `kinds` (the page's
+  first row, its box, its French name), the smoke (the box gone from the other page, the probe's last line), eight
+  breaks, all caught. The colour has no test.
+
+**A player target as an average player, never the character, 2026-12-02 (late evening).** Ikar, of the shield kept
+where the game tells nothing of a target's gear: "Anyway, the default shoudl be no shield, not copy me ..."; then: "and
+never copy my stats to a target. If unknown, use estimated averages." It undoes the same day's « A player target as the
+character itself » ("the target player has the same stats"), which had a hunter of 22 dodge, block and strike as his
+shaman of 30.
+- **The estimate** (`Rules.lua`'s `PLAYER`, `Tried.Estimate`, Rolls' `estimateOf`): the original game's base chances,
+  5 % of dodge, 5 % of parry for a class that parries (warrior, paladin, hunter, rogue: those that learn it,
+  SkillLineAbility's class mask 15; the target's class is the game's `UnitClass`, secret where it hides who a unit is,
+  no parry counted then), 5 % of block with a shield alone, 5 % of crit (the game's own base for any attacker), no hit
+  of its gear, its defence and its weapon skill its level's most. The sums are the same as before, each moved 0.04 %
+  a point by the levels, both ways: both crit, dodge and parry the other, his first objection kept ("in pvp either we
+  both can crit, or neither can"). Nothing of the character's is read for it any more.
+- **Its shield** is one the game shows in its off hand, by the item's number or its link (`Tried.TargetShield`); none
+  otherwise, whatever the character wears.
+- **Does the game tell a target's gear without an inspection?** ("you don't know if the game show target equipement ?")
+  Not found written: the game's documentation and the wikis give the inspection alone (`NotifyInspect`, then
+  `INSPECT_READY`); Blizzard's own code reads another unit's slots in its inspect window alone; none of the installed
+  add-ons reads them otherwise. With the inspect window open it does (his screenshot). The probe counts it now, at
+  each player targeted and a second on (`targetGear`: its main hand, its off hand and its chest by their numbers, its
+  main hand by its link, told or not, inspected apart); `probe_report.py` says it.
+- **The question's panel** (`ROLL_ASK_PLAYER`): « Cible joueur : comptée comme un joueur moyen de son niveau », its
+  figures listed, « jamais vos propres chiffres ».
+- **The health regained sitting: a third more, seen by eye.** Ikar, the same evening: "15 per tick standing, 20
+  sitting": the sheet's 7.48 a second standing and the spirit's 9.98 sitting, two seconds a tick; the game's text
+  (33 %), not the original server's half more. The probe couldn't measure it (the health is secret, above).
+- Held: the scenario `rows` (a hunter and a mage: the dodge the same, the parry its class's; the character's own dodge,
+  parry and block raised change nothing of the row; no shield told, none, another item, a shield, a shield by its
+  number alone), the smoke (the probe's count), fifteen breaks, all caught. Not seen in game.
+
+**The asterisks' texts are the player's, 2026-12-02 (night).** Ikar, of « un joueur moyen de son niveau, jamais vos
+propres chiffres » in a player target's panel: "wtf is "jamais vos propres chiffre" on the tooltip ? Review all
+tooltips, are they actually usefull ?"; of the review: "Fix them all, go through all stats asterisk. They are for the
+player. Write them as such." The phrase told what the add-on had done before, which no player ever saw.
+- **The review** (French, all read): the 113 option and menu tooltips and the click hints say what a thing does, in a
+  sentence or two: kept. The 31 panels behind the asterisks averaged 600 characters, the longest over 1,100, and about
+  half of each was written for whoever checks the add-on, not for who plays.
+- **What went, in the four languages:** the tester's line (« Pour en être sûr : vos coups parés, comptés en jeu…
+  Quelques centaines suffisent », in 22 panels); the proofs (counts of blows, dates, the beta, the wikis and forums by
+  name: they stay here and in `Rules.lua`); the add-on about itself (« en rouge, sans le cacher », « il perd son
+  astérisque », « /kh stats garde chaque carte »); a doubt the asterisk already says (« sans garantie que Forever les
+  applique »); rules recited past the row; side facts that change nothing for the player; two dates in the race
+  tooltips.
+- **What a panel is now:** two to four labelled lines, of « Ce que dit le jeu », « Ce que montre la carte », « Mesuré
+  dans Forever » (the figure alone), « Ce que la carte ne compte pas », « Cas particuliers » (those that change what
+  the player does: from behind, no parry), and « Ce que vous pouvez faire » where there is something to do (wear it,
+  wait for the fight's end, /reload, /kh report) in place of « Pour en être sûr ». The line that opens a panel on the
+  player's own figures (« Ici, … ») is unchanged. French 19,100 characters to 12,300; the longest panel 731.
+- Two titles reworded: the shots' (« Tirs : deux tirages, comme testé dans Forever », where it said two sources
+  disagree) and the level's resistance (« …, le jeu ne dit pas lequel », where it said « selon les sources »); the
+  add-on's own error says the value is right and how to report it.
+- Held: the smoke, for every language: no asterisk's text holds the tester's label, a year, a count of blows or a
+  source's name, none runs past 900 bytes; two breaks, and the one that named a line by its bare word moved to a text
+  that still stands.
