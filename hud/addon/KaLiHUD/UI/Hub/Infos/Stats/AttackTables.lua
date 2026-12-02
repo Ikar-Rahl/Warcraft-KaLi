@@ -470,7 +470,9 @@ end
 -- The target as Rolls.Foes takes it: an enemy, its level (none for a skull's), a player, a world boss at the level's
 -- cap (a raid boss's three levels then); nil for none.
 function Tried.RollTarget()
-    if not (ns.Call(UnitExists, "target") and ns.Call(UnitCanAttack, "player", "target")) then
+    -- (any target, friendly or not, a creature or a player: Ikar 2026-12-02, "Why friendly do not trigger it ?", then
+    -- "everything ?"; it had been an enemy alone. Not the character itself, its level's row the first already.)
+    if not ns.Call(UnitExists, "target") or ns.Plain(ns.Call(UnitIsUnit, "target", "player")) == true then
         return nil
     end
     local theirs = ns.Plain(ns.Call(UnitLevel, "target"))

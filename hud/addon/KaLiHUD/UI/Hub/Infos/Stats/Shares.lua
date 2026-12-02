@@ -183,7 +183,7 @@ function Tried.DualCard(data, s, tried)
                     end
                 end
             end
-            for _, row in ipairs(sourceRows(holder, list)) do
+            for _, row in ipairs(sourceRows(holder, list, d.lower)) do
                 if row.group then
                     current = row.left
                 end

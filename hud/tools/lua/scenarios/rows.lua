@@ -294,6 +294,19 @@ do
         and skull:find(unknown .. row(melee, string.format(L.STAT_CAP_EITHER, P(13), P(19))) .. asked, 1, true),
         "a target of one of the four levels or a skull has no rows of its own, or a player a creature's: "
         .. flat(near) .. " / " .. flat(boss) .. " / " .. flat(player) .. " / " .. flat(skull))
+    -- (a friendly target its rows too, as any; not the character itself: Ikar 2026-12-02, "Why friendly do not
+    -- trigger it ?", then "everything ?")
+    do
+        F.targetFriendly = true
+        local friendly = with("MELEE_HIT", mine + 1)
+        F.targetFriendly, F.targetSelf = nil, true
+        local itself = with("MELEE_HIT", mine)
+        F.targetSelf = nil
+        expect(friendly:find(who(mine + 1) .. row(melee, P(4.5)), 1, true) ~= nil
+            and not itself:find(who(mine), 1, true),
+            "a friendly target has no rows of its own, or the character itself has: " .. flat(friendly) .. " / "
+            .. flat(itself))
+    end
     -- (a weapon skill's tooltip the same: the target's rows after the four, whatever its level; none for a player)
     do
         local function tooltip(theirs, isPlayer)

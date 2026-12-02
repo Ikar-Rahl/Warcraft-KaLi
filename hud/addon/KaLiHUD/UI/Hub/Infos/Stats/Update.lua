@@ -206,7 +206,9 @@ end
 -- out again as the values change, out of a fight (kept in it, the auras hidden then): `lowered`.
 Tried.lowered = {}
 function Tried.Lowers(s)
-    if not s.sources or s.dual or s.numbers or Stats.IsRegen(s) then
+    -- (the threat, neither better nor worse lowered, never red: Tried.NEUTRAL; the values lower is better are dual
+    -- lines, their own colours DualText's)
+    if not s.sources or s.dual or s.numbers or Stats.IsRegen(s) or Tried.WayOf(s.key) == "neutral" then
         return false
     end
     -- (its tally, kept: the same sources, the sets' next pieces beside, which count for nothing here; the profile of

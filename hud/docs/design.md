@@ -4560,3 +4560,46 @@ see-through, not hidden).
   the name as the game picks it, « %s|1이;가; », each form kept (467 sentences); a name declined (Russian, nine) or a
   French elision (one), which only the game's grammar rebuilds, left out. Only the client's language makes its table at
   load; the file holds the eleven.
+
+## « Blessure infectée », 2026-12-02
+
+Ikar, in game, the damage taken's card: « Blessure infectée +6 », the +6 in green, its total red; the debuff's tooltip «
+  Les dégâts physiques subis sont augmentés de 10. » "Why does blessure infecter is noted as giving +6, while the game
+  tooltip say +10 ? And why the +6 is green ?"
+- **The figure.** The game gave no points for the aura (AuraData's), so the card took the spell's own (3427: 3, and a
+  quarter a level from 15) worked out at the character's level, 30: 6. That is the server's way for the character's own
+  spells; this one is a creature's, its level the caster's. An aura the game says isn't the character's
+  (`isFromPlayerOrPlayerPet` false) whose figure grows with the level is held against its own tooltip (`auraSays`,
+  `heldAgainstWords`, UI/Hub/Infos/Stats/Changes.lua), as a talent's words are (talentValue): the data's figure where
+  its words state it; else, for a spell of one effect whose words state one figure, that figure (10); else the asterisk
+  (its tooltip hidden). A debuff's tooltip by the game's call for debuffs. Not the formula: what the server takes the
+  level from for a creature's spell is not known here (10 is 3 + 0.25 × 28 from level 0, or the creature at 43 from 15).
+- **The colour.** The card's source rows were coloured by their sign, green for any raise, where the damage taken is
+  lower better (`Tried.LOWER_BETTER`): its total was red. A dual card's rows are told it now (`sourceRows`' `lower`,
+  `rightOf`, `signed`): a raise red, a cut green. The plain cards' path is left as it was: the critical strikes taken,
+  the other value lower better, have no signed row.
+  Held: the scenario debuff (a creature's aura at its tooltip's figure, in red; its tooltip hidden, the asterisk; the
+  character's own at its level; a cut green); ten breaks, all caught. Not seen in game.
+- **Good green, bad red, everywhere** (Ikar 2026-12-02: "the color rule shoudl be everywhere, good = green, bad = red.
+  Is that always the case ?"). Every green and red of the attributes and the bar read: the sheet's values, a skill's
+  bonus and thresholds, the regeneration, the healing, the stealth, the creature types, the ammunition at 0, a threshold
+  reached, the arrows of what is tried (told lower is better), the attack tables' changes, the damage taken's line and
+  total: good and bad already. Wrong: the damage taken's sources (above), and the threat, coloured by sign, its line red
+  when lowered, its arrows green or red: more is a tank's wish, less the others', so neither colour (`Tried.NEUTRAL`,
+  `Tried.WayOf`: its rows signed in white, its arrows the « ± »'s yellow, never red as lowered; its figure was white
+  already). Red also marks the addon's own mistake on a card, with its question, and green an enchantment's name, the
+  game's tooltips' own colour: neither is a value. The critical strikes taken, the other value lower is better, have no
+  signed source; the « lowered » red, for the values higher is better, skips the dual lines, whose colours are their own
+  (DualText). Held: the scenario debuff; eight breaks, all caught.
+- **Every target its row** (Ikar 2026-12-02, of the « Application » cards: "Whne I select a target, I still see no line
+  for my appalications against it, why ?"; told the row stood for an enemy alone, the game asked whether it could be
+  attacked (UnitCanAttack): "Why friendly do not trigger it ?", then "everything ?"). Any target now, friendly or not, a
+  creature or a player, on the « Application » cards, the cards of levels and a weapon skill's tooltip
+  (Tried.RollTarget): a friendly creature the figures of an enemy of its level, a player the player's row and its
+  asterisk (none of a creature's sums on the cards of levels, as before). Not the character itself (UnitIsUnit), its
+  level's row the first already. Nothing in a fight, as before. Held: the scenario rows; two breaks, caught.
+- **A copy's name written twice** (Ikar 2026-12-02: "when I drag a stat, why does it show name: name value ?", then "not
+  duriong dragging, after I copy it somewhere"). A copy (Hub.NewCopy) is no item of the HUD's by its own name, so the
+  bar took it for another addon's element: with no icon, its name in gold before its text (Buttons.lua's textOf), and an
+  attribute's text starts with its name. A copy is the HUD's own as its item is (Hub.IsCopy). Held: the scenario lines;
+  a break, caught.

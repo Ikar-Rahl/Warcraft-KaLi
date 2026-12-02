@@ -66,9 +66,10 @@ local function cardSources(data, s, what, again)
     end
     local word = channel and CHANNEL_WORDS[channel]
     data.sourcesTitle = L.STAT_SOURCES .. (word and (" (" .. G(word[1], word[2]) .. ")") or "")
-    data.sources = sourceRows(s, list)
+    data.sources = sourceRows(s, list, Tried.WayOf(s.key))
     if would then
-        data.sources, data.would, data.wide = mergeRows(data.sources, sourceRows(s, would.list)), would, true
+        data.sources, data.would, data.wide = mergeRows(data.sources, sourceRows(s, would.list, Tried.WayOf(s.key))),
+            would, true
     end
 end
 
@@ -335,11 +336,11 @@ local function showCard(owner, s, keep, again)
         if w.unsure then
             data.value, data.detail = ask(w.unsure), Infos.Color(plainText(text), WAS_HEX) .. " " .. ARROW
         elseif w.value then
-            data.value = Tried.WithArrow(Infos.Color(figure(w.value), WOULD_HEX), w.delta, Tried.LOWER_BETTER[s.key])
+            data.value = Tried.WithArrow(Infos.Color(figure(w.value), WOULD_HEX), w.delta, Tried.WayOf(s.key))
             data.detail = Infos.Color(plainText(text), WAS_HEX) .. " " .. Infos.Color(change, WOULD_HEX) .. " "
                 .. ARROW
         else
-            data.detail = Tried.WithArrow(Infos.Color(change, WOULD_HEX), w.delta, Tried.LOWER_BETTER[s.key])
+            data.detail = Tried.WithArrow(Infos.Color(change, WOULD_HEX), w.delta, Tried.WayOf(s.key))
         end
     elseif keep and text and s.would and Tried.what and not ns.InCombat() then
         -- (a hand's: what its line would say, the game's question after an estimate, said at the foot; a change it
@@ -467,6 +468,13 @@ Tried.FIGURES = {
 -- (a share up and points down); none where it can't be said or doesn't change. `change`: a number, or "mixed".
 Tried.ARROWS = { up = "UI-HUD-ActionBar-PageUpArrow-Up", down = "UI-HUD-ActionBar-PageDownArrow-Up" }
 Tried.LOWER_BETTER = { CRITTAKEN = true, DAMAGETAKEN = true }
+-- Neither better nor worse up or down: the threat, a tank's to raise, the others' to lower (its figure in white, its
+-- rows and its arrows in no green nor red, never red as lowered: Ikar 2026-12-02, "good = green, bad = red").
+Tried.NEUTRAL = { THREAT = true }
+-- Which way a line is better: true lower (LOWER_BETTER), "neutral" neither, nil higher.
+function Tried.WayOf(key)
+    return Tried.LOWER_BETTER[key] or Tried.NEUTRAL[key] and "neutral" or nil
+end
 function Tried.Arrow(change, lowerBetter)
     if change == "mixed" then
         return Infos.Color("±", "ffffd100")
@@ -474,6 +482,10 @@ function Tried.Arrow(change, lowerBetter)
         return ""
     end
     local up = change > 0
+    if lowerBetter == "neutral" then
+        -- (which way, in the « ± »'s yellow: neither better nor worse)
+        return ("|A:%s:12:10:0:0:255:209:0|a"):format(up and Tried.ARROWS.up or Tried.ARROWS.down)
+    end
     local good = up ~= (lowerBetter == true)
     return ("|A:%s:12:10:0:0:%d:%d:%d|a"):format(up and Tried.ARROWS.up or Tried.ARROWS.down, good and 32 or 255,
         good and 255 or 32, 32)
@@ -566,7 +578,7 @@ function Tried.LineOf(s, tried)
     elseif plainText(figure) == plainText((read(s))) then
         return nil
     end
-    return Tried.WithArrow(Infos.Color(plainText(figure), WOULD_HEX), w.delta, Tried.LOWER_BETTER[s.key])
+    return Tried.WithArrow(Infos.Color(plainText(figure), WOULD_HEX), w.delta, Tried.WayOf(s.key))
 end
 
 -- (for the files after this one)

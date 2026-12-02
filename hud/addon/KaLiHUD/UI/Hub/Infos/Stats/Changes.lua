@@ -11,6 +11,8 @@ local Stats, G, SOURCES = Shared.Stats, Shared.G, Shared.SOURCES
 -- INVSLOT_LAST_EQUIPPED another game mode's own).
 local FIRST_SLOT, LAST_SLOT = 1, 19
 local FILTERS = { "HELPFUL", "HARMFUL" }
+-- The figures an aura's own tooltip states, by its auraInstanceID (auraSays, below): read anew with the auras.
+local auraWords = {}
 
 -- What is tried on the values, in one table, every file of the attributes' own: `would`, what would be, the card kept
 -- open trying what is under the pointer (wouldBe, far below) by reading a value's sources a second time with it set,
@@ -327,6 +329,7 @@ end
 -- The character's buffs then its debuffs, as the game gives them, kept for the pass; how many buffs, `helpful`.
 Tried.NONE = {}
 function Tried.ReadAuras()
+    auraWords = {}
     local list = {}
     for _, filter in ipairs(FILTERS) do
         for i = 1, 255 do
@@ -421,9 +424,61 @@ local function fixedPoints(fixed)
 end
 Stats.FixedPoints = fixedPoints
 
+-- The figures an aura's own tooltip states, its text's line, as the game words it: { [figure] = true } and how many;
+-- nil where the game gives none of it (its text hidden in a fight). A debuff's by the game's call for debuffs.
+local function auraSays(aura)
+    local instance = ns.Plain(aura.auraInstanceID)
+    if not instance or not C_TooltipInfo then
+        return nil
+    end
+    local said = auraWords[instance]
+    if said == nil then
+        local data
+        if ns.Plain(aura.isHarmful) then
+            data = ns.Plain(ns.Call(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, "player", instance))
+        else
+            data = ns.Plain(ns.Call(C_TooltipInfo.GetUnitBuffByAuraInstanceID, "player", instance))
+        end
+        local lines = type(data) == "table" and ns.Plain(data.lines)
+        local line = type(lines) == "table" and ns.Plain(lines[2])
+        local text = type(line) == "table" and ns.Plain(line.leftText)
+        if type(text) ~= "string" then
+            return nil
+        end
+        local found, n = {}, 0
+        for figure in text:gmatch("%d+[.,]?%d*") do
+            local v = tonumber((figure:gsub(",", ".")))
+            if v and not found[v] then
+                found[v], n = true, n + 1
+            end
+        end
+        said = { found = found, n = n }
+        auraWords[instance] = said
+    end
+    return said
+end
+
+-- An aura cast by another whose figure grows with its caster's level, the game giving none of it (Ikar 2026-12-02,
+-- in game: « Blessure infectée », 3 and a quarter a level, said +6 at his level 30 where its tooltip says « augmentés
+-- de 10 »): the caster's level isn't the character's. The data's figure at the character's level where its words state
+-- it; else, for a spell of one effect whose words state one figure, that figure, as a talent's (talentValue); else
+-- unknown, the mark in its place.
+local function heldAgainstWords(aura, v, count)
+    local said = auraSays(aura)
+    if said and said.found[math.abs(v)] then
+        return v
+    elseif said and said.n == 1 and count == 1 then
+        local only = next(said.found)
+        return v < 0 and -only or only
+    end
+    -- (else unknown: the mark in its place)
+    return nil
+end
+
 -- An aura's value for one of its spell's effects: AuraData's points, numbered by the spell's effects or by its auras
 -- alone, which their count tells; when it gives none (or 0), the spell's own as the game's data has them, where they
--- are whoever casts it (an elixir's, a scroll's); nil else.
+-- are whoever casts it (an elixir's, a scroll's), held against the aura's own words where they grow with the level of
+-- a caster the game says isn't the character (heldAgainstWords); nil else.
 local function pointOf(aura, count, auras, index, place, fixed)
     local points = ns.Plain(aura.points)
     local v
@@ -437,6 +492,10 @@ local function pointOf(aura, count, auras, index, place, fixed)
     end
     if type(v) ~= "number" or v == 0 then
         v = fixedPoints(fixed)
+        if v and type(fixed) == "string" and fixed:find("@", 1, true)
+            and ns.Plain(aura.isFromPlayerOrPlayerPet) == false then
+            v = heldAgainstWords(aura, v, count)
+        end
     end
     return v
 end

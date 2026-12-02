@@ -272,6 +272,12 @@ hover(2005, 42)
 expect(text("STRENGTH") == blue("STRENGTH", strength + 10) and text("STAMINA") == before.STAMINA,
     "a copy's line doesn't follow, or a shut folder's does: " .. changed(before))
 gone()
+-- (its text as its item's, its name once: Ikar 2026-12-02, "name: name value")
+do
+    local shown = ns.HubButtons.Get(copy)
+    local written = shown and shown.Text:GetText() or ""
+    expect(written == text("STRENGTH"), "a copy of an attribute on the bar writes its name twice: " .. written)
+end
 ns.Hub.DeleteCopy(copy)
 ns.Folders.SetOpen(stats, true)
 F.RunTimers()

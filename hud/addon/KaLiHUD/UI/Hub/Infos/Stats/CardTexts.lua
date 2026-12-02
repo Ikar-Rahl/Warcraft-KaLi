@@ -12,7 +12,7 @@ local TIER = Shared.TIER
 -- sum where the game gives it.
 -- A group's sum, for its name's row: where each of its rows has an amount, whole and sure; unsigned for one that
 -- holds what the value stands on (the items' own armour), signed for changes alone.
-local function sumOf(entries)
+local function sumOf(entries, lower)
     local sum, stands, percents = 0, false, true
     for _, e in ipairs(entries) do
         if type(e.points) ~= "number" or e.share or e.unsure then
@@ -21,24 +21,24 @@ local function sumOf(entries)
         sum, stands, percents = sum + e.points, stands or e.base == true, percents and e.percent == true
     end
     local text = percents and percentText(sum) or number(sum)
-    return stands and text or sum ~= 0 and signed(sum, text) or ""
+    return stands and text or sum ~= 0 and signed(sum, text, lower) or ""
 end
 
 -- A group of rows under its name, the name with the group's sum where it holds several: one row alone kept its name
 -- too, an item alone under no « Équipement » reading as a spell (Ikar 2026-11-19: "Unclear"). An item's own share
 -- and what it adds (the same slot's, one after the other) on one row: « 300 +20 ».
-local function groupRows(rows, name, entries)
+local function groupRows(rows, name, entries, lower)
     local grouped = #entries > 0
     if grouped then
-        rows[#rows + 1] = { left = name, right = #entries > 1 and sumOf(entries) or "", group = true }
+        rows[#rows + 1] = { left = name, right = #entries > 1 and sumOf(entries, lower) or "", group = true }
     end
     local last
     for _, e in ipairs(entries) do
         if last and last.entry.base and last.entry.item and e.item and not e.base and e.slot == last.entry.slot then
-            last.row.right = last.row.right .. " " .. rightOf(e)
+            last.row.right = last.row.right .. " " .. rightOf(e, lower)
         else
             -- (on a card kept open, its hover the item's tooltip, a slot's, or its spell's: StatCard.lua's tipFor)
-            local row = { left = e.name, right = rightOf(e), indent = grouped,
+            local row = { left = e.name, right = rightOf(e, lower), indent = grouped,
                 tip = e.tip or (e.slot and { slot = e.slot }) or nil }
             rows[#rows + 1] = row
             last = { entry = e, row = row }
@@ -52,9 +52,9 @@ end
 -- slot by slot: an item's own armour, what it adds (its stats, its « Équipé : » spells), its enchantment; next to it
 -- the sets' bonuses, « Ensembles d'objets », the game's own name for them (its « Ensembles d'équipement » are the
 -- outfits saved in the equipment manager); a line, then the rest under « Bonus »: buffs and debuffs, talents, passive
--- spells, what's left.
+-- spells, what's left. (lower: a value lower is better, its changes coloured so: signed)
 local MISTAKE = { 1, 0.125, 0.125 }
-local function sourceRows(s, list)
+local function sourceRows(s, list, lower)
     local rows, stands, gear, sets, rest, items = {}, {}, {}, {}, {}, 0
     local nexts = {}
     for _, e in ipairs(list) do
@@ -76,7 +76,7 @@ local function sourceRows(s, list)
     -- its base first, then what's named of it
     for _, e in ipairs(stands) do
         if e.other and not e.mistake then
-            rows[#rows + 1] = { left = e.name, right = rightOf(e), color = not e.origin and Infos.GREY or nil,
+            rows[#rows + 1] = { left = e.name, right = rightOf(e, lower), color = not e.origin and Infos.GREY or nil,
                 tip = e.tip }
         end
     end
@@ -87,7 +87,7 @@ local function sourceRows(s, list)
     end
     for _, e in ipairs(stands) do
         if not e.other then
-            rows[#rows + 1] = { left = e.name, right = rightOf(e), tip = e.tip, match = e.match }
+            rows[#rows + 1] = { left = e.name, right = rightOf(e, lower), tip = e.tip, match = e.match }
         end
     end
     -- what the card can't account for of the game's base, in red, the foot saying it's the addon's to be reported
@@ -114,8 +114,8 @@ local function sourceRows(s, list)
             bySlot[#bySlot + 1] = e
         end
     end
-    groupRows(rows, L.STAT_GEAR, bySlot)
-    groupRows(rows, L.STAT_SETS, sets)
+    groupRows(rows, L.STAT_GEAR, bySlot, lower)
+    groupRows(rows, L.STAT_SETS, sets, lower)
     -- what a set's next pieces would give, after what the sets give: not had yet, so in grey, its figure too, and in
     -- no sum
     for _, e in ipairs(nexts) do
@@ -127,9 +127,10 @@ local function sourceRows(s, list)
             rows[#rows + 1] = { rule = true }
         end
         -- (no sum of changes that multiply each other: the haste's, the speed's)
-        rows[#rows + 1] = { left = L.STAT_BONUS, right = s.sources.multiplies and "" or sumOf(rest), group = true }
+        rows[#rows + 1] = { left = L.STAT_BONUS, right = s.sources.multiplies and "" or sumOf(rest, lower),
+            group = true }
         for _, e in ipairs(rest) do
-            rows[#rows + 1] = { left = e.name, right = rightOf(e), indent = true,
+            rows[#rows + 1] = { left = e.name, right = rightOf(e, lower), indent = true,
                 color = e.mistake and MISTAKE or (e.other or e.idle) and Infos.GREY or nil, tip = e.tip }
         end
     end

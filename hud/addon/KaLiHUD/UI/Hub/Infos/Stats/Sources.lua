@@ -417,8 +417,15 @@ local function sourcesOf(s, withNext, full)
     return #list > 0 and list or nil, channel, t
 end
 
-local function signed(v, text)
-    return Infos.Color((v > 0 and "+" or "") .. text, v > 0 and Infos.GOOD or Infos.BAD)
+-- Green what makes the value better, red what makes it worse (Ikar 2026-12-02: "the color rule shoudl be everywhere,
+-- good = green, bad = red"). lower: Tried.WayOf's: true where lower is better (the damage taken's, the critical
+-- strikes taken's: what raises it red, « Blessure infectée »'s +6 had been green, its total red), "neutral" where it is
+-- neither (the threat: no colour).
+local function signed(v, text, lower)
+    if lower == "neutral" then
+        return (v > 0 and "+" or "") .. text
+    end
+    return Infos.Color((v > 0 and "+" or "") .. text, (v > 0) ~= (lower == true) and Infos.GOOD or Infos.BAD)
 end
 
 -- Points of a percent as the sheet writes a chance: whole, else to one decimal; below a tenth to two, which one would
@@ -473,7 +480,7 @@ end
 -- in at load from the language's `_MORE` of each (Tried.MORE_NAMES, Tried.MoreOf: far below).
 Tried.MORE = {}
 
-local function rightOf(e)
+local function rightOf(e, lower)
     local right = {}
     -- a speed's raise the strongest of its kind leaves out (speedOf)
     if e.idle then
@@ -487,13 +494,13 @@ local function rightOf(e)
     if e.base then
         right[1] = e.percent and percentText(e.points) or number(e.points)
     elseif e.points and e.points ~= 0 then
-        right[#right + 1] = signed(e.points, e.percent and percentText(e.points) or number(e.points))
+        right[#right + 1] = signed(e.points, e.percent and percentText(e.points) or number(e.points), lower)
     end
     if e.share and e.share ~= 0 then
-        right[#right + 1] = signed(e.share, Format.Percent(e.share))
+        right[#right + 1] = signed(e.share, Format.Percent(e.share), lower)
         local worth = e.worth and floor(e.worth + 0.5)
         if worth and worth ~= 0 then
-            right[#right + 1] = "(" .. signed(worth, number(worth)) .. ")"
+            right[#right + 1] = "(" .. signed(worth, number(worth), lower) .. ")"
         end
     end
     -- known in part (one of a spell's effects, an enchantment's stats, without an amount): the figure isn't the whole

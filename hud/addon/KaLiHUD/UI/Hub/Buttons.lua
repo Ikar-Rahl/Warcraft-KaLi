@@ -362,7 +362,10 @@ local function textOf(name, obj, hasIcon, withLabel)
     if obj.value ~= nil and text == nil then
         text = tostring(obj.value) .. (obj.suffix and (" " .. tostring(obj.suffix)) or "")
     end
-    if not Hub.IsOurs(name) and not hasIcon and type(obj.label) == "string" and obj.label ~= text then
+    -- (another addon's without its icon: its name before its text; ours write theirs, a copy of ours too: an
+    -- attribute's copy had said its name twice, Ikar 2026-12-02, "name: name value")
+    if not (Hub.IsOurs(name) or Hub.IsCopy(name)) and not hasIcon and type(obj.label) == "string"
+        and obj.label ~= text then
         text = NORMAL_FONT_COLOR:WrapTextInColorCode(obj.label) .. (text and (" " .. text) or "")
     end
     return text

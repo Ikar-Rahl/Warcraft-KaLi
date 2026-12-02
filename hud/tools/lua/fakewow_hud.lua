@@ -628,6 +628,15 @@ C_TooltipInfo = {
             end
         end
     end,
+    -- A debuff's, the same among F.auras' HARMFUL (its type on its name's line, « Maladie »).
+    GetUnitDebuffByAuraInstanceID = function(_, instance)
+        for _, aura in ipairs(F.auras.HARMFUL) do
+            if aura.auraInstanceID == instance and aura.says then
+                return { lines = { { leftText = aura.name, rightText = "Maladie" }, { leftText = aura.says },
+                    { leftText = "4 |4minute restante:minutes restantes;" } } }
+            end
+        end
+    end,
 }
 -- An item's skill line as Forever's French client words it (GlobalStrings: a no-break space before the colon).
 TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE = "Équiper\194\160: pêche augmentée de %1$d."
@@ -1974,7 +1983,11 @@ function UnitExists(unit)
     return unit == "player" or (unit == "target" and F.target ~= nil)
 end
 function UnitCanAttack(_, unit)
-    return unit == "target" and F.target ~= nil
+    return unit == "target" and F.target ~= nil and not F.targetFriendly
+end
+-- The target the character itself (F.targetSelf), else another.
+function UnitIsUnit(a, b)
+    return a == b or F.targetSelf == true and (a == "target" and b == "player" or a == "player" and b == "target")
 end
 -- The target a player (F.targetPlayer), its rank (F.targetClass, « normal » else: « worldboss » a world boss's); the
 -- level's cap, Forever's 60 (the attack tables' target row).
