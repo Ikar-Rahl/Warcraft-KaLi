@@ -14,6 +14,7 @@ QUESTLOG, TREE, SECTIONS, ITEMS, COVERAGE, WIDGETS, LOCK, MODEL = (
 LOCALE_DEDE = "quest/addon/KaLiQuest/Locale/deDE.lua"
 LOCALE_ESMX = "quest/addon/KaLiQuest/Locale/esMX.lua"
 LOCALE_FRFR = "quest/addon/KaLiQuest/Locale/frFR.lua"
+QUESTIE = "quest/addon/KaLiQuest/UI/Questie.lua"
 
 BREAKS = [
     # The API check, against what Forever has
@@ -218,4 +219,50 @@ BREAKS = [
     ("layout: a line reused by its place, a menu's line becoming another's", LAYOUT,
      'local function add(s, kind, key)\n    local line\n', 'local function add(s, kind, key)\n    key = #s.lines + 1\n    local line\n'),
     ("tracked: tracking changed, what's tracked not read again", SECTIONS, '        ns.On(event, Sections.TrackingChanged)\n', ''),
+    # Questie beside the addon (Ikar 2026-12-01)
+    ("questie: the entries KaLi's menu has, and those of Questie's tracker, shown", QUESTIE,
+     "        local keep = not e.isTitle and not (e.text and leftOut[e.text])\n", "        local keep = not e.isTitle\n"),
+    ("questie: an entry's error not caught", QUESTIE,
+     "            local ok, result = ns.SafeCall(e.func, input and input.buttonName)\n",
+     "            local ok, result = true, e.func(input and input.buttonName)\n"),
+    ("questie: a part of Questie gone not seen at login", QUESTIE,
+     '    if type(found.menu.GetMenuForQuest) ~= "function" then\n', "    if false then\n"),
+    ("questie: a menu of another form not seen", QUESTIE,
+     "    local problem = shapeProblem(entries, 1)\n", "    local problem = nil\n"),
+    ("questie: the check at login skipped", QUESTIE,
+     "            local entries, problem = questieMenu(id)\n", "            local entries, problem = nil, nil\n"),
+    ("questie: the box not greyed after an error", QUESTIE,
+     "    return Q.Loaded() and not broken\n", "    return Q.Loaded()\n"),
+    ("questie: « Garder les deux » not remembered", QUESTIE,
+     "        ns.account.questieKeepBoth = true\n", "        local _ = true\n"),
+    ("questie: Questie's tracker on not seen", QUESTIE,
+     "    return Q.Loaded() and questieTracks() and ", "    return Q.Loaded() and false and "),
+    # The review's fixes (Ikar 2026-12-01: "yes, fix all issues")
+    ("questie: an entry's error kept without its stack", QUESTIE,
+     "            local ok, result = ns.SafeCall(e.func, input and input.buttonName)\n",
+     "            local ok, result = pcall(e.func, input and input.buttonName)\n"),
+    ("questie: a tick's error not caught", QUESTIE,
+     "    local ok, result = ns.SafeCall(value)\n", "    local ok, result = true, value()\n"),
+    ("questie: dividers left astray", QUESTIE,
+     "        if e.isDivider and (#out == 0 or out[#out].isDivider) then\n", "        if false then\n"),
+    ("questie: an error of the addon's own leaves the section on", QUESTIE,
+     '        fail("KaLi Quest: " .. tostring(err))\n', "        local _ = err\n"),
+    ("questie: a Questie without RegisterOnReady not said", QUESTIE,
+     '        fail("Questie.API.RegisterOnReady missing")\n', "        local _ = nil\n"),
+    ("questie: Questie not ready once it says so not said", QUESTIE,
+     "        fail(\"Questie.API.isReady not true once Questie said it's ready\")\n", "        local _ = nil\n"),
+    ("questie: the fight's end listened to for good", QUESTIE,
+     '    ns.Off("PLAYER_REGEN_ENABLED", askAfterFight)\n    if not Q.asked', "    if not Q.asked"),
+    ("questie: the popup asked in a fight", QUESTIE,
+     "    if InCombatLockdown() then\n        ns.Off(", "    if false then\n        ns.Off("),
+    ("questie: Questie's switch failing after saving off sends to its option", QUESTIE,
+     "        if questieTracks() then\n            ns.Say(string.format(L.QUESTIE_OFF_FAILED",
+     "        if true then\n            ns.Say(string.format(L.QUESTIE_OFF_FAILED"),
+    ("questie: its box left without the heading of addon integration", OPTIONS,
+     '    list[#list + 1] = { kind = "header", text = L.OPTIONS_ADDONS }\n', ""),
+    ("questie: its box back among the tracker's, reset with them", OPTIONS,
+     "    list[#list + 1] = questie\n", "    checks[#checks + 1] = questie\n    list[#list + 1] = questie\n"),
+    # New defaults (Ikar 2026-12-02: "zoom 85, width 300, height 500 ... only for new users")
+    ("defaults: a new character at the sizes of before", DB,
+     "    width = 300, height = 500, zoom = 85, titleGap", "    width = 310, height = 530, zoom = 100, titleGap", "test:tests"),
 ]

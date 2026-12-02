@@ -19,7 +19,11 @@
 --     { kind = "header", text }                          a section heading
 --     { kind = "button", name, text, click(), tip, enabled() }   a name, then the game's button; with enabled(),
 --                                                        greyed with its name while it gives false
---     { kind = "check", name, tip, get(), set(value) }   a name, then the game's check box
+--     { kind = "check", name, tip, get(), set(value), enabled() }   a name, then the game's check box; with
+--                                                        enabled(), greyed and unticked with its name while it
+--                                                        gives false (Ikar 2026-12-01, Questie's entries: "checkbox
+--                                                        unticked, grayed, with the error message")
+--   A row's tip may be a function, asked each time its tooltip shows.
 --     { kind = "slider", name, tip, get(), set(value), min, max, step, format(value) }   the game's slider
 --     { kind = "choice", name, tip, get(), set(value), values, empty }   the game's dropdown, a radio for each of
 --                                                        { { value, label }, ... }, or of what a function gives;
@@ -92,8 +96,12 @@ end
 local function showTip(owner, row)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", -10, 0)
     GameTooltip:SetText((row.name and row.name ~= "") and row.name or row.text, 1, 1, 1)
-    if row.tip then
-        GameTooltip:AddLine(row.tip, nil, nil, nil, true)
+    local tip = row.tip
+    if type(tip) == "function" then
+        tip = tip()
+    end
+    if tip then
+        GameTooltip:AddLine(tip, nil, nil, nil, true)
     end
     GameTooltip:Show()
 end
@@ -225,15 +233,28 @@ local function makeCheck(self, row)
     b:SetScript("OnClick", function(button)
         set(button:GetChecked() and true or false)
     end)
+    -- Greyed, its name doesn't tick it either: the saved choice stays as it is.
     f.Hover:SetScript("OnMouseUp", function()
+        if not b:IsEnabled() then
+            return
+        end
         ns.SafeCall(function()
             set(not row.get())
         end)
     end)
     withTip(b, row)
     f.Check = b
+    if row.enabled then
+        showWhileDisabled(b)
+    end
+    -- With enabled(): greyed and unticked, with its name, while it gives false, its tooltip still saying why.
     function f:Update()
-        self.Check:SetChecked(row.get() and true or false)
+        local on = not row.enabled or row.enabled() and true or false
+        self.Check:SetEnabled(on)
+        self.Check:SetChecked(on and row.get() and true or false)
+        if row.enabled then
+            self.Text:SetFontObject(on and "GameFontNormal" or "GameFontDisable")
+        end
     end
     return f
 end

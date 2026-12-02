@@ -1684,6 +1684,16 @@ local function menuDescription()
         d.items[#d.items + 1] = item
         return item
     end
+    -- Greyed while enabled gives false: a value or a function, as the game's.
+    function d:SetEnabled(enabled)
+        self.enabled = enabled
+    end
+    function d:IsEnabled()
+        if type(self.enabled) == "function" then
+            return self.enabled() and true or false
+        end
+        return self.enabled ~= false
+    end
     function d:SetTag(tag, data)
         self.tag, self.data = tag, data
     end
@@ -2096,6 +2106,23 @@ function F.AcceptPopup()
     local p = F.popup
     F.popup = nil
     StaticPopupDialogs[p.which].OnAccept({}, p.data)
+end
+-- Its button i clicked, as the game's StaticPopup_OnClick: with selectCallbackByIndex, OnButton<i> (OnAccept and
+-- OnCancel first for 1 and 2); otherwise OnAccept, OnCancel, OnAlt.
+function F.ClickPopup(i)
+    local p = F.popup
+    F.popup = nil
+    local info = StaticPopupDialogs[p.which]
+    local fn
+    if info.selectCallbackByIndex then
+        fn = (i == 1 and (info.OnAccept or info.OnButton1)) or (i == 2 and (info.OnCancel or info.OnButton2))
+            or info["OnButton" .. i]
+    else
+        fn = ({ info.OnAccept, info.OnCancel, info.OnAlt })[i]
+    end
+    if fn then
+        fn({}, p.data, "clicked")
+    end
 end
 -- Font objects: a size of their own, or their parent's. A size of their own stays through a new parent, as in game,
 -- where text set to 11 directly no longer grew with the font objects it was pointed at (Ikar, 2026-11-10).

@@ -576,11 +576,16 @@ do
     F.RunTimers()
 end
 
-expect(db.options.height == 530, "a first run gets Ikar's default height")
+-- (Ikar 2026-12-02: "new default values for kali quest: zoom 85, width 300, height 500"; 310, 530 and 100 % before)
+expect(db.options.height == 500 and db.options.width == 300 and db.options.zoom == 85,
+    "a first run gets Ikar's defaults: 300 wide, 500 high, zoomed at 85 %: " .. tostring(db.options.width) .. " "
+    .. tostring(db.options.height) .. " " .. tostring(db.options.zoom))
 -- From here the rows follow the host's height, as they do once Edit Mode's height has been changed.
 db.options.height = nil
 resize(200)
-expect(KaLiQuestTracker:GetHeight() == 200, "a new host height reaches the rows at once")
+-- (the rows' own units: the host's 200 at the zoom)
+expect(near(KaLiQuestTracker:GetHeight(), 200 / (db.options.zoom / 100)), "a new host height reaches the rows at once: "
+    .. tostring(KaLiQuestTracker:GetHeight()))
 local scrollFrame = tracker.frames.scroll
 expect(scrollFrame:IsMouseWheelEnabled(), "a list taller than the tracker takes the wheel")
 F.RunScript(scrollFrame, "OnMouseWheel", -1)
@@ -1929,14 +1934,15 @@ end
 -- and zoomed with them.
 do
     local o = db.options
-    local width = o.width
+    -- (measured at these: 310 wide, at 100 %, the defaults until 2026-12-02)
+    local width, zoom = o.width, o.zoom
     local function placed(on)
         local point, rel, relPoint, x, y = QuestTimerFrame:GetPoint()
         local s = QuestTimerFrame:GetScale()
         return point == "TOP" and rel == (on or KaLiQuestHolder) and relPoint == "TOP", s, (x or 0) * s, (y or 0) * s
     end
     F.questTimerHeight = 59
-    o.width = 310
+    o.width, o.zoom = 310, 100
     ObjectiveTrackerManager:SetTextSize(18)
     ns.RequestRefresh()
     F.RunTimers()
@@ -1967,7 +1973,7 @@ do
     expect(ok and scale == 1 and math.abs(x) < 0.01 and math.abs(y + 10) < 0.01, "with Blizzard's tracker back, it's Blizzard's size and place again")
     SlashCmdList.KALIQUEST("tracker on")
     ObjectiveTrackerManager:SetTextSize(12)
-    o.width, F.questTimerHeight = width, nil
+    o.width, o.zoom, F.questTimerHeight = width, zoom, nil
     ns.RequestRefresh()
     F.RunTimers()
 end
@@ -2178,6 +2184,11 @@ do
     expect(#wrong == 0, "every saved number has its slider in Edit Mode's dialog, in the range loading keeps it in: "
         .. table.concat(wrong, ", "))
 end
+-- (the sizes below were measured at 100 %, the default until 2026-12-02; the dialog opens on today's, 85 %)
+expect(ns.EditPanel.handle:Value(lookRow("zoom")) == 85, "the dialog's zoom starts at its default, 85 %: "
+    .. tostring(ns.EditPanel.handle:Value(lookRow("zoom"))))
+setLook("zoom", 100)
+F.RunTimers()
 setLook("width", 300)
 F.RunTimers()
 -- Never Blizzard's tracker: a new size runs its OnSizeChanged, and its next update then ran tainted by the addon for the
@@ -2915,14 +2926,14 @@ do
     KaLiQuestDevDB.debug = false
 end
 
--- The options page: its check boxes end with a reset row, which puts them back to their defaults; the sections after
--- hold buttons only, and no reset row.
+-- The options page: its first section's check boxes end with a reset row, which puts them back to their defaults; the
+-- sections after have no reset row, and their boxes (addon integration's, Ikar 2026-12-02) keep their choice.
 do
     pageRow()
     local rows = ns.Options.page.frame.rows
     local checks, reset, resets, lastCheck = {}, nil, 0, 0
     for i, f in ipairs(rows) do
-        if f.Check then
+        if f.Check and not reset then
             checks[#checks + 1] = f
             lastCheck = i
         elseif f.Button and f.Button:GetText() == "Réinitialiser" then
@@ -2940,7 +2951,8 @@ do
     click(reset.Button)
     local left = {}
     for _, f in ipairs(checks) do
-        if f.row.get() ~= f.row.default or f.Check:GetChecked() ~= f.row.default then
+        -- a greyed box shows unticked whatever is saved
+        if f.row.get() ~= f.row.default or (f.Check:IsEnabled() and f.Check:GetChecked() ~= f.row.default) then
             left[#left + 1] = f.row.name
         end
     end
@@ -3381,6 +3393,276 @@ do
     ns.model:DeleteGroup(a.id)
     ns.RequestRefresh()
     F.RunTimers()
+end
+
+-- Questie beside the addon (UI/Questie.lua, Ikar 2026-12-01): a stand-in with the parts the addon uses, as Questie
+-- 12.12 has them. Its own per-quest menu shows in a section of KaLi's, but the entries KaLi's has or that serve
+-- Questie's tracker alone; an error turns the section off for the session, said once in chat, the option's box greyed
+-- and unticked; two trackers ask which to keep.
+do
+    local Q = ns.Questie
+    local chosen, disabled, onReady = {}, 0, nil
+    local function entry(text, fn)
+        return { text = text, func = fn or function()
+            chosen[#chosen + 1] = text
+        end }
+    end
+    local cancel = ns.G("CANCEL", "Annuler")
+    local modules = {
+        l10n = setmetatable({}, { __call = function(_, key)
+            return "Q:" .. key
+        end }),
+        TrackerData = { RefreshQuest = function(id)
+            return C_QuestLog.GetLogIndexForQuestID(id) and { Id = id } or nil
+        end },
+        TrackerMenu = {},
+        QuestieTracker = { Disable = function()
+            disabled = disabled + 1
+        end },
+    }
+    local showOnMap = entry("Q:Show on Map")
+    local tickFails = false
+    -- Dividers where the left-out entries would leave one first, two in a row or one last: those go.
+    local function menuOf()
+        return {
+            { text = "[10] La milice du peuple", isTitle = true },
+            { text = "Q:Objectives", menuList = { { text = "Gnolls : 3/8", menuList = { entry("Q:Set TomTom Target") } } } },
+            entry("Q:Share Quest"), { isDivider = true }, entry("Q:Focus Quest"), showOnMap,
+            { text = "Q:Hide Icons", func = function() end, disabled = function()
+                return true
+            end },
+            { text = "Q:Party", func = function() end, keepShownOnClick = true, checked = function()
+                if tickFails then
+                    error("smoke: a failing tick")
+                end
+                return true
+            end },
+            entry("Q:Show in Quest Log"), { isDivider = true }, entry("Q:Untrack Quest"), entry("Q:Abandon Quest"),
+            { isDivider = true }, entry("WoWHead URL"), { isDivider = true }, entry("Q:Lock Tracker"), entry(cancel),
+        }
+    end
+    function modules.TrackerMenu:GetMenuForQuest(quest)
+        return quest.Id and menuOf()
+    end
+    Questie = { db = { profile = { trackerEnabled = true } }, API = { isReady = true, RegisterOnReady = function(fn)
+        onReady = fn
+    end } }
+    QuestieLoader = { ImportModule = function(_, name)
+        return modules[name]
+    end }
+    F.addonList[#F.addonList + 1] = "Questie"
+    local function login()
+        Q.Reset()
+        F.popup, onReady = nil, nil
+        Q.Start()
+        if onReady then
+            onReady()
+        end
+        F.RunTimers()
+    end
+    local function menuFor(id)
+        F.lastMenu = nil
+        ns.Menus.Quest(UIParent, { id = id, title = "La milice du peuple" })
+        local items = F.lastMenu and F.lastMenu.items or {}
+        for i, item in ipairs(items) do
+            if item.kind == "title" and item.text == "Questie" then
+                local texts = {}
+                for j = i + 1, #items do
+                    texts[#texts + 1] = items[j].text or items[j].kind
+                end
+                return table.concat(texts, ","), items[i - 1] and items[i - 1].kind
+            end
+        end
+    end
+    -- The page as it shows when opened: its controls drawn from the values now.
+    local function questieRow()
+        local r = pageRow(ns.L.OPTION_QUESTIE)
+        ns.Options.Changed()
+        return r
+    end
+    local function chatSaid()
+        return printed("Les entrées de Questie sont retirées du menu des quêtes pour cette session")
+    end
+    -- An error the test caused: kept for /kq errors with its stack, then taken out so the end's count holds.
+    local function forget(text)
+        local found
+        for msg, e in pairs(KaLiQuestDevDB.errors) do
+            if msg:find(text, 1, true) then
+                found = e
+                KaLiQuestDevDB.errors[msg] = nil
+            end
+        end
+        for i = #F.errors, 1, -1 do
+            if F.errors[i]:find(text, 1, true) then
+                table.remove(F.errors, i)
+            end
+        end
+        return found and found.stack ~= nil
+    end
+
+    KaLiQuestDB.questieKeepBoth = nil
+    login()
+    expect(onReady ~= nil and F.popup and F.popup.which == "KALIQUEST_QUESTIE" and F.popup.text == ns.L.QUESTIE_CONFLICT,
+        "Questie's tracker on beside KaLi Quest's: once Questie is ready, the popup asks which to keep")
+    F.ClickPopup(3)
+    expect(KaLiQuestDB.questieKeepBoth == true, "« Garder les deux » is kept account-wide")
+    login()
+    expect(F.popup == nil, "and the question never comes again")
+
+    local id = C_QuestLog.GetQuestIDForLogIndex(2) or 12
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local found = C_QuestLog.GetQuestIDForLogIndex(i)
+        if found and found ~= 0 then
+            id = found
+            break
+        end
+    end
+    local section, before = menuFor(id)
+    expect(section == "Q:Objectives,divider,Q:Focus Quest,Q:Show on Map,Q:Hide Icons,Q:Party,divider,WoWHead URL"
+        and before == "divider",
+        "the quest menu ends with Questie's entries under a divider and its title, but its title, « Annuler » and those "
+        .. "KaLi's menu has or that serve its tracker alone, and the dividers they'd leave astray: " .. tostring(section))
+    F.MenuItem("Q:Focus Quest").choose()
+    F.MenuItem("Q:Set TomTom Target").choose()
+    expect(table.concat(chosen, ",") == "Q:Focus Quest,Q:Set TomTom Target", "its entries run Questie's own, submenus' too")
+    expect(F.MenuItem("Q:Hide Icons"):IsEnabled() == false, "and one Questie greys is greyed")
+    local party = F.MenuItem("Q:Party")
+    local response = MenuResponse
+    MenuResponse = { Open = 1, Refresh = 2, Close = 3, CloseAll = 4 } -- the game's, for this click alone
+    local answer = party.choose()
+    MenuResponse = response
+    expect(party.kind == "checkbox" and party.isSelected() == true and answer == 2,
+        "one Questie ticks is a tick box, its click keeping the menu open as Questie asks")
+    expect(menuFor(999999) == nil and not Q.Broken(), "a quest Questie doesn't know has no section, and nothing's off")
+
+    local row = questieRow()
+    expect(row and row.Check:IsEnabled() and row.Check:GetChecked(), "the options page has the entries' box, ticked")
+    local rows, at = ns.Options.page.frame.rows, nil
+    for i, f in ipairs(rows) do
+        if f == row then
+            at = i
+        end
+    end
+    local heading = at and rows[at - 1]
+    expect(heading and heading.Title and heading.Title:GetText() == ns.L.OPTIONS_ADDONS and row.Text:GetText() == "Questie",
+        "the box is named Questie, under the heading of addon integration")
+    tick(row, false)
+    expect(db.options.questieMenu == false and menuFor(id) == nil, "unticked, the menu has no Questie section")
+    F.RunScript(pageRow(nil, ns.G("RESET", "Réinitialiser")).Button, "OnClick")
+    expect(db.options.questieMenu == false, "the defaults of the section above leave the Questie box as it is")
+    tick(row, true)
+
+    showOnMap.func = function()
+        error("Questie changed")
+    end
+    menuFor(id)
+    F.MenuItem("Q:Show on Map").choose()
+    row = questieRow()
+    expect(Q.Broken() and chatSaid() and menuFor(id) == nil,
+        "an entry's error turns the section off for the session, said in chat")
+    expect(row and not row.Check:IsEnabled() and not row.Check:GetChecked() and db.options.questieMenu == true
+        and Q.Tip():find("Questie changed", 1, true), "the box greyed and unticked, the reason in its tip, the choice kept")
+    F.RunScript(row.Hover, "OnMouseUp")
+    expect(db.options.questieMenu == true, "a click on the greyed box's name leaves the choice as it is")
+    expect(forget("Questie changed"), "Questie's error is kept with its stack, for /kq errors and the report")
+    showOnMap.func = function() end
+
+    login()
+    tickFails = true
+    menuFor(id)
+    F.MenuItem("Q:Party").isSelected()
+    tickFails = false
+    expect(Q.Broken() and Q.Broken():find("smoke: a failing tick", 1, true) and forget("smoke: a failing tick"),
+        "an error in a tick Questie asks for turns the section off too: " .. tostring(Q.Broken()))
+
+    -- An error of the addon's own in drawing the section: here the game's menu refusing its title.
+    login()
+    local create = MenuUtil.CreateContextMenu
+    MenuUtil.CreateContextMenu = function(owner, generator)
+        return create(owner, function(o, d)
+            local title = d.CreateTitle
+            d.CreateTitle = function(self, text)
+                if text == ns.L.QUESTIE_TITLE then
+                    error("smoke: a failing section")
+                end
+                return title(self, text)
+            end
+            generator(o, d)
+        end)
+    end
+    menuFor(id)
+    MenuUtil.CreateContextMenu = create
+    expect(Q.Broken() and Q.Broken():find("smoke: a failing section", 1, true) and forget("smoke: a failing section")
+        and F.MenuItem("La milice du peuple") ~= nil,
+        "an error of the addon's own in the section turns it off as well, the menu above it whole: " .. tostring(Q.Broken()))
+
+    local api = Questie.API
+    Questie.API = nil
+    login()
+    expect(Q.Broken() == "Questie.API.RegisterOnReady missing" and menuFor(id) == nil,
+        "a Questie without its public ready: the section off, with why: " .. tostring(Q.Broken()))
+    Questie.API = api
+    api.isReady = false
+    login()
+    api.isReady = true
+    expect(Q.Broken() and Q.Broken():find("isReady", 1, true), "and one not ready when it says it is: " .. tostring(Q.Broken()))
+
+    local getMenu = modules.TrackerMenu.GetMenuForQuest
+    modules.TrackerMenu.GetMenuForQuest = nil
+    login()
+    expect(Q.Broken() == "TrackerMenu.GetMenuForQuest missing", "the check once Questie is ready finds a part gone: "
+        .. tostring(Q.Broken()))
+    modules.TrackerMenu.GetMenuForQuest = function()
+        return { { text = 12 } }
+    end
+    login()
+    expect(Q.Broken() and Q.Broken():find("entry 1's text is a number", 1, true), "or a menu of another form: " .. tostring(Q.Broken()))
+    modules.TrackerMenu.GetMenuForQuest = getMenu
+
+    KaLiQuestDB.questieKeepBoth = nil
+    F.combat = true
+    login()
+    expect(F.popup == nil, "in a fight, the question of two trackers waits")
+    F.combat = false
+    F.Fire("PLAYER_REGEN_ENABLED")
+    expect(F.popup and F.popup.which == "KALIQUEST_QUESTIE", "and comes once the fight is over")
+    F.popup, Q.asked = nil, nil
+    F.Fire("PLAYER_REGEN_ENABLED")
+    expect(F.popup == nil, "the fight's end is listened to once")
+
+    login()
+    expect(not Q.Broken() and F.popup ~= nil, "setup: the question again")
+    F.ClickPopup(2)
+    expect(db.options.tracker == false and not tracker.IsActive() and printed(ns.L.QUESTIE_KALI_OFF),
+        "« Désactiver KaLi Quest » turns its tracker off, as its box would")
+    login()
+    expect(F.popup == nil, "and with it off, nothing to ask")
+    tick(pageRow(ns.L.OPTION_TRACKER), true)
+    login()
+    F.ClickPopup(1)
+    expect(disabled == 1, "« Désactiver celui de Questie » calls Questie's own switch")
+    modules.QuestieTracker = { Disable = function()
+        Questie.db.profile.trackerEnabled = false
+        error("smoke: a failing switch")
+    end }
+    login()
+    F.ClickPopup(1)
+    Questie.db.profile.trackerEnabled = true
+    expect(printed(ns.L.QUESTIE_OFF_RELOAD) and forget("smoke: a failing switch"),
+        "Questie's switch failing once its setting is saved off: the chat says a reload takes its tracker away")
+    modules.QuestieTracker = nil
+    login()
+    F.ClickPopup(1)
+    expect(printed("Le suivi de Questie n'a pas pu être désactivé"), "and says so when Questie hasn't one")
+
+    Questie, QuestieLoader = nil, nil
+    table.remove(F.addonList)
+    Q.Reset()
+    KaLiQuestDB.questieKeepBoth = nil
+    F.popup = nil
+    row = questieRow()
+    expect(row and not row.Check:IsEnabled() and Q.Tip():find(ns.L.QUESTIE_NOT_LOADED, 1, true) and menuFor(id) == nil,
+        "without Questie, the box is greyed with why, and the menu has no section")
 end
 
 -- The probe: its passive checks ran after login. Now every command, then its report must hold no failed check.

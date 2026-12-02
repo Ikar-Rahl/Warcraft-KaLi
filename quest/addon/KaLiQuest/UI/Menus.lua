@@ -253,6 +253,8 @@ function Menus.Quest(owner, q)
                 QuestMapQuestOptions_AbandonQuest(q.id)
             end)
         end
+        -- Questie's own entries for the quest, in a section of their own (UI/Questie.lua).
+        ns.Questie.AddSection(description, q.id)
     end)
 end
 

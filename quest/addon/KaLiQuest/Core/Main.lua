@@ -9,6 +9,12 @@ local function onAddonLoaded(_, name)
     end
     ns.Off("ADDON_LOADED", onAddonLoaded)
     ns.Debug.Init()
+    -- Account-wide, what holds for every character: a choice once made for all (UI/Questie.lua's « Garder les
+    -- deux »). Something else than a table found there is left as it is, and nothing is remembered.
+    if KaLiQuestDB == nil then
+        KaLiQuestDB = {}
+    end
+    ns.account = type(KaLiQuestDB) == "table" and KaLiQuestDB or nil
     ns.firstRun = KaLiQuestCharDB == nil
     local data, fixedOrReason = ns.DB.Load(KaLiQuestCharDB)
     if not data then
@@ -48,6 +54,13 @@ ns.On("PLAYER_LOGIN", function()
     })
     ns.Tracking.Start()
     ns.Tracker.Start()
+end)
+
+-- Questie, once it's ready: its entries' check and the question of two trackers (UI/Questie.lua).
+ns.On("PLAYER_LOGIN", function()
+    if ns.db then
+        ns.Questie.Start()
+    end
 end)
 
 -- Its own handler, so the options page and the compartment's entry exist even if the tracker fails to start.

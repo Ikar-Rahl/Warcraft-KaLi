@@ -12,7 +12,7 @@
 ## Category-deDE: Quests
 ## Category-esES: Misiones
 ## Category-esMX: Misiones
-## SavedVariables: KaLiQuestDevDB
+## SavedVariables: KaLiQuestDB, KaLiQuestDevDB
 ## SavedVariablesPerCharacter: KaLiQuestCharDB
 ## IconTexture: Interface\AddOns\KaLiQuest\Media\Icon
 ## AddonCompartmentFunc: KaLiQuest_OnAddonCompartmentClick
@@ -53,6 +53,7 @@ UI\Sections.lua
 UI\Coverage.lua
 UI\Lock.lua
 UI\Menus.lua
+UI\Questie.lua
 UI\Rows.lua
 UI\Headers.lua
 UI\Tracker.lua

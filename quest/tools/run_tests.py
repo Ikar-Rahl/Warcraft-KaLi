@@ -48,7 +48,7 @@ checks.configure(
     ADDONS=QUEST / "addon",
     NEEDS_FILE="KaLiQuest/Data/Needs.lua",
     ALLOWED_GLOBALS={
-        "KaLiQuestDev", "KaLiQuestCharDB", "KaLiQuestDevDB", "SLASH_KALIQUEST1", "SLASH_KALIQUEST2",
+        "KaLiQuestDev", "KaLiQuestDB", "KaLiQuestCharDB", "KaLiQuestDevDB", "SLASH_KALIQUEST1", "SLASH_KALIQUEST2",
         "KaLiQuestTests", "KaLiQuestProbeDB", "SLASH_KQPROBE1", "SLASH_KQPROBE2",
         "KaLiQuest_Binding", "KaLiQuest_OnAddonCompartmentClick", "KaLiQuest_OnAddonCompartmentEnter",
         "KaLiQuest_OnAddonCompartmentLeave", "BINDING_HEADER_KALIQUEST", "BINDING_NAME_KALIQUEST_LOCK",

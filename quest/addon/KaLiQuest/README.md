@@ -52,6 +52,7 @@ Install it and the tracker is there. Type `/kq options`, or open **Options > Add
 
 - **[Spoken](https://www.curseforge.com/wow/addons/spoken),** which reads quest dialogue and books aloud, works alongside KaLi Quest.
 - **[Forever Quest Tint](https://www.curseforge.com/wow/addons/forever-quest-tint),** which marks the quests new to Forever, works alongside it too.
+- **[Questie](https://www.curseforge.com/wow/addons/questie)** works alongside it, with its own tracker off: when both trackers would show, KaLi Quest asks which to keep. Right-clicking a quest also shows Questie's own entries for it.
 
 ## Slash commands
 

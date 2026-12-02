@@ -218,6 +218,13 @@ BREAKS = [
     # Ikar 2026-11-22: "I waans't able to close kali receipe I opened during a fight"
     ("close: a window's X through Blizzard's HideUIPanel, refused in a fight", DEBUG,
      "    close:SetScript(\"OnClick\", function()\n        window:Hide()\n    end)\n", ""),
+    # Ikar 2026-12-01: "checkbox unticked, grayed, with the error message" (KaLi Quest's Questie entries)
+    ("page: a greyed check box shown ticked", "shared/addon/Page.lua",
+     "        self.Check:SetChecked(on and row.get() and true or false)\n",
+     "        self.Check:SetChecked(row.get() and true or false)\n", ("quest",)),
+    ("page: a greyed check box's name still ticks it", "shared/addon/Page.lua",
+     "        if not b:IsEnabled() then\n            return\n        end\n        ns.SafeCall(function()\n",
+     "        ns.SafeCall(function()\n", ("quest",)),
     # Three kinds of row for a list of choices (Ikar 2026-12-01, the kinds of chat message that show the folded
     # chat: "option A, checkbox"): a line of several boxes, the columns' words, a text box. KaLi HUD's page
     # alone has them. Then the review of 2026-12-01: a guard's arguments past six, a chat message in the debug log.

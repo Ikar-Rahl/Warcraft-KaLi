@@ -13,8 +13,13 @@ T.Add("DB", "a first run gets the current version and the defaults", function()
     T.Eq(db.options.progressFlash, true, "glow on by default")
     T.Eq(db.options.areaHighlight, true, "area highlight on by default, Ikar's defaults of 2026-11-07")
     T.Eq(db.options.findGroup, false, "the find-group eye off by default")
-    T.Eq(db.options.width .. "/" .. db.options.height .. "/" .. db.options.opacityCombat, "310/530/50", "width, height, opacity in combat")
-    T.Eq(db.options.zoom, 100, "zoom at 100 %, the text at Blizzard's tracker's smallest")
+    -- (Ikar 2026-12-02: "new default values for kali quest: zoom 85, width 300, height 500"; 310, 530 and 100 % before)
+    T.Eq(db.options.width .. "/" .. db.options.height .. "/" .. db.options.opacityCombat, "300/500/50", "width, height, opacity in combat")
+    T.Eq(db.options.zoom, 85, "zoom at 85 %")
+    -- ("No change if the user already had any value, only for new users": what a character has is saved with it)
+    local had = DB.Load({ version = DB.VERSION, options = { width = 310, height = 530, zoom = 100, heightDefaulted = true } })
+    T.Eq(had.options.width .. "/" .. had.options.height .. "/" .. had.options.zoom, "310/530/100",
+        "a character that had the defaults of before keeps them")
     T.Eq(db.options.bgOpacity, nil, "the background's opacity follows Blizzard's from Edit Mode until set")
     T.True(next(db.editMode.positions) == nil, "the tracker follows Blizzard's in every Edit Mode layout until moved")
     T.List(DB.RANGES.zoom, { 50, 200 }, "the zoom goes from 50 to 200 %, as Ikar took it on 2026-11-10")
@@ -158,16 +163,16 @@ T.Add("DB", "repair: broken filters, Journal order and sizes are dropped, good o
     saved.categoryOrder = { "pvp", "world" }
     saved.options.zoom = "big"
     saved.options.textSize, saved.options.editModeTextSize = 11, 12
-    saved.options.height = 500
+    saved.options.height = 640
     local db = DB.Load(saved)
     T.Eq(db.filters.state.ready, true, "a good tick stays")
     T.True(db.filters.state[5] == nil and db.filters.state.failed == nil, "odd keys and values go")
     T.Eq(db.filters["repeat"].daily, true, "another category untouched")
     T.List(db.categoryOrder, { "pvp", "world" }, "a good order stays")
-    T.Eq(db.options.zoom, 100, "a zoom that isn't a number goes back to 100 %")
+    T.Eq(db.options.zoom, DB.DEFAULTS.zoom, "a zoom that isn't a number goes back to its default")
     T.True(db.options.textSize == nil and db.options.editModeTextSize == nil,
         "the addon's own text size from before the zoom goes")
-    T.Eq(db.options.height, 500, "a height set here stays")
+    T.Eq(db.options.height, 640, "a height set here stays")
     saved.filters = { state = "ready" }
     saved.categoryOrder = { "pvp", 3 }
     db = DB.Load(saved)

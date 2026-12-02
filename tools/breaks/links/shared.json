@@ -763,6 +763,18 @@
    "part": "smoke"
   }
  },
+ "page: a greyed check box shown ticked": {
+  "quest": {
+   "at": "the box greyed and unticked, the reason in its tip, the choice kept",
+   "part": "smoke"
+  }
+ },
+ "page: a greyed check box's name still ticks it": {
+  "quest": {
+   "at": "a click on the greyed box's name leaves the choice as it is",
+   "part": "smoke"
+  }
+ },
  "page: a row doesn't light up under the pointer": {
   "quest": {
    "at": 0,

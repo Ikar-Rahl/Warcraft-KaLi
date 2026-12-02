@@ -345,6 +345,120 @@
    "part": "smoke"
   }
  },
+ "questie: Questie not ready once it says so not said": {
+  "quest": {
+   "at": "and one not ready when it says it is:",
+   "part": "smoke"
+  }
+ },
+ "questie: Questie's switch failing after saving off sends to its option": {
+  "quest": {
+   "at": "Questie's switch failing once its setting is saved off: the chat says a reload takes its tracker awa",
+   "part": "smoke"
+  }
+ },
+ "questie: Questie's tracker on not seen": {
+  "quest": {
+   "at": "Questie's tracker on beside KaLi Quest's: once Questie is ready, the popup asks which to keep",
+   "part": "smoke"
+  }
+ },
+ "questie: a Questie without RegisterOnReady not said": {
+  "quest": {
+   "at": "a Questie without its public ready: the section off, with why:",
+   "part": "smoke"
+  }
+ },
+ "questie: a menu of another form not seen": {
+  "quest": {
+   "at": "or a menu of another form:",
+   "part": "smoke"
+  }
+ },
+ "questie: a part of Questie gone not seen at login": {
+  "quest": {
+   "at": "the check once Questie is ready finds a part gone:",
+   "part": "smoke"
+  }
+ },
+ "questie: a tick's error not caught": {
+  "quest": {
+   "at": "F.MenuItem(\"Q:Party\").isSelected()",
+   "part": "smoke"
+  }
+ },
+ "questie: an entry's error kept without its stack": {
+  "quest": {
+   "at": "Questie's error is kept with its stack, for /kq errors and the report",
+   "part": "smoke"
+  }
+ },
+ "questie: an entry's error not caught": {
+  "quest": {
+   "at": "F.MenuItem(\"Q:Show on Map\").choose()",
+   "part": "smoke"
+  }
+ },
+ "questie: an error of the addon's own leaves the section on": {
+  "quest": {
+   "at": "an error of the addon's own in the section turns it off as well, the menu above it whole:",
+   "part": "smoke"
+  }
+ },
+ "questie: dividers left astray": {
+  "quest": {
+   "at": "the quest menu ends with Questie's entries under a divider and its title, but its title, « Annuler »",
+   "part": "smoke"
+  }
+ },
+ "questie: its box back among the tracker's, reset with them": {
+  "quest": {
+   "at": "the defaults of the section above leave the Questie box as it is",
+   "part": "smoke"
+  }
+ },
+ "questie: its box left without the heading of addon integration": {
+  "quest": {
+   "at": "the box is named Questie, under the heading of addon integration",
+   "part": "smoke"
+  }
+ },
+ "questie: the box not greyed after an error": {
+  "quest": {
+   "at": "an entry's error turns the section off for the session, said in chat",
+   "part": "smoke"
+  }
+ },
+ "questie: the check at login skipped": {
+  "quest": {
+   "at": "or a menu of another form:",
+   "part": "smoke"
+  }
+ },
+ "questie: the entries KaLi's menu has, and those of Questie's tracker, shown": {
+  "quest": {
+   "at": "the quest menu ends with Questie's entries under a divider and its title, but its title, « Annuler »",
+   "part": "smoke"
+  }
+ },
+ "questie: the fight's end listened to for good": {
+  "quest": {
+   "at": "the fight's end is listened to once",
+   "part": "smoke"
+  }
+ },
+ "questie: the popup asked in a fight": {
+  "quest": {
+   "at": "in a fight, the question of two trackers waits",
+   "part": "smoke"
+  }
+ },
+ "questie: « Garder les deux » not remembered": {
+  "quest": {
+   "at": "« Garder les deux » is kept account-wide",
+   "part": "smoke"
+  }
+ },
  "rows: Ctrl picks even when the player gave it to tracking": {
   "quest": {
    "at": "with Ctrl the tracking key, holding it says Suivre, not Multisélection: Multisélection (1 1 1)",

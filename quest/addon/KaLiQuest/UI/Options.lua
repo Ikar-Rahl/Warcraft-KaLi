@@ -122,6 +122,14 @@ local function rows()
     list[#list + 1] = { kind = "header", text = L.OPTIONS_LOOK }
     list[#list + 1] = { kind = "button", name = L.OPTION_EDIT_MODE, text = ns.G("HUD_EDIT_MODE_MENU", "Mode Édition"),
         tip = L.OPTION_EDIT_MODE_TIP, click = ns.EditFrame.OpenEditMode }
+    -- Other addons, a section of their own, each by its name (Ikar 2026-12-02: "there should be a section "Addon
+    -- integration" And questie should be there, simple name"). Questie's entries in a quest's menu (UI/Questie.lua):
+    -- greyed and unticked while Questie isn't there or its check failed this session, the tooltip saying which (Ikar
+    -- 2026-12-01). The defaults above are their section's only: this box keeps its choice.
+    list[#list + 1] = { kind = "header", text = L.OPTIONS_ADDONS }
+    local questie = check("questieMenu", L.OPTION_QUESTIE, true, ns.Questie.Tip)
+    questie.enabled = ns.Questie.Usable
+    list[#list + 1] = questie
     -- The report alone: the diagnostics panel stays with developers, /kq diag (Ikar 2026-11-24: "kali quest still has
     -- the diagnose button, to be removed"; the gear's menu lost it 2026-11-11)
     list[#list + 1] = { kind = "header", text = L.REPORT_TITLE }

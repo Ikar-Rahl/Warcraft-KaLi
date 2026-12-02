@@ -7,9 +7,12 @@ ns.DB = DB
 
 DB.VERSION = 1
 
--- Ikar's defaults, 2026-11-07, set on the test bench. The zoom, Ikar's ruling on 2026-11-10, starts at 100 %.
+-- Ikar's defaults, 2026-11-07, set on the test bench. The width, the height and the zoom his of 2026-12-02 ("new default
+-- values for kali quest: zoom 85, width 300, height 500. No change if the user already had any value, only for new
+-- users"; 310, 530 and 100 % until then): a character that has run the addon keeps its own, each saved with it
+-- (FillDefaults writes them once); a new one, and the options page's reset, get these.
 DB.DEFAULTS = {
-    width = 310, height = 530, zoom = 100, titleGap = -4, groupIndent = 0, questIndent = 40, groupGap = 5, barGap = 5,
+    width = 300, height = 500, zoom = 85, titleGap = -4, groupIndent = 0, questIndent = 40, groupGap = 5, barGap = 5,
     markerSize = 13, blockRest = 15, blockCombat = 15, blockHover = 40, opacity = 90, opacityCombat = 50, saturation = 50,
     bgOpacity = 0,
 }
@@ -83,6 +86,10 @@ function DB.FillDefaults(db)
     end
     if o.findGroup == nil then
         o.findGroup = false
+    end
+    -- Questie's entries in a quest's menu, when Questie runs (Ikar 2026-12-01): on unless unticked.
+    if o.questieMenu == nil then
+        o.questieMenu = true
     end
     if o.shareOnHover == nil then
         o.shareOnHover = true
