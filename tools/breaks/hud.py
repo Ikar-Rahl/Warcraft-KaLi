@@ -3413,6 +3413,18 @@ BREAKS = [
     # The asterisks' texts are the player's (Ikar 2026-12-02: "They are for the player. Write them as such.")
     ("asterisks: a panel telling the player how to prove a figure", LOCALE_FRFR, "Ce que montre la carte : aucun blocage.", "Ce que montre la carte : aucun blocage.\\nPour en être sûr : les coups bloqués par vos cibles, comptés en jeu.", "test:smoke@an asterisk's text isn't written for the player"),
     ("asterisks: a panel carrying a count of blows", LOCALE_ENUS, "What the card shows: no block.", "What the card shows: no block (4 of 120 blows).", "test:smoke@an asterisk's text isn't written for the player"),
+    # The plate follows what the bag bar displays in Edit Mode: the bags and the keyring that show, the silver frame
+    # where it shows; what is hidden, left out (Ikar 2026-12-03, issue #6)
+    ("bags: those shown left out of the plate", "hud/addon/KaLiHUD/Core/Frames.lua",
+     "            x0, y0, x1, y1 = unionShown(x0, y0, x1, y1, button)\n",
+     "            x0, y0, x1, y1 = x0, y0, x1, y1\n",
+     "test:smoke@the bags and the keyring shown in Edit Mode aren't under the plate"),
+    ("bags: the silver frame shown left out of the plate", "hud/addon/KaLiHUD/Core/Frames.lua",
+     "art.GetAlpha and art:GetAlpha() > 0 then", "art.GetAlpha and false then",
+     "test:smoke@the bar's silver frame shown in Edit Mode isn't under the plate"),
+    ("bags: the silver frame hidden by « Clean bar art » taken as shown", "hud/addon/KaLiHUD/Core/Frames.lua",
+     "art.GetAlpha and art:GetAlpha() > 0 then", "art.GetAlpha and art:GetAlpha() >= 0 then",
+     "test:smoke@the bar's silver frame hidden is under the plate"),
 ]
 
 

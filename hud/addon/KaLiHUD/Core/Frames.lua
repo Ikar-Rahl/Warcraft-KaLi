@@ -65,9 +65,21 @@ local function unionPart(x0, y0, x1, y1, bx, by, bw, bh, part)
     return x0, y0, x1, y1
 end
 
--- BagsBar's GetRect always includes all bag slots even when collapsed. The bags always fold (Ikar 2026-11-15: no
--- option): only the backpack and its toggle arrow count, so neither a collapsed bar nor temporarily extending the bags
--- grows a chimney on the HUD.
+-- A part that shows, joined to the span x0, y0, x1, y1 wherever it stands.
+local function unionShown(x0, y0, x1, y1, part)
+    if type(part) == "table" and part.IsShown and part:IsShown() then
+        local px, py, pw, ph = Frames.Rect(part)
+        if px then
+            return math.min(x0, px), math.min(y0, py), math.max(x1, px + pw), math.max(y1, py + ph)
+        end
+    end
+    return x0, y0, x1, y1
+end
+
+-- What the bag bar displays (Ikar 2026-12-03, issue #6: the plate follows what is displayed in Edit Mode): the backpack,
+-- the arrow that folds the bags (ours, FlareUI's or Blizzard's), every bag and the keyring that show, and the bar's
+-- silver frame where it shows (« Clean bar art » off), which runs along every slot. Not BagsBar's own rect, which
+-- always holds every slot, hidden ones too.
 local function bagsSpan(f)
     local backpack = _G.MainMenuBarBackpackButton
     if not (type(backpack) == "table" and backpack.IsShown and backpack:IsShown()) then
@@ -78,10 +90,20 @@ local function bagsSpan(f)
         return Frames.Rect(f)
     end
     local x0, y0, x1, y1 = bx, by, bx + bw, by + bh
-    -- the backpack and the arrow that folds the bags (ours, FlareUI's or Blizzard's), never the bags unfolded
+    -- the backpack and the arrow that folds the bags (ours, FlareUI's or Blizzard's)
     x0, y0, x1, y1 = unionPart(x0, y0, x1, y1, bx, by, bw, bh, _G.KaLiHUD_BagBarToggle)
     x0, y0, x1, y1 = unionPart(x0, y0, x1, y1, bx, by, bw, bh, _G.FlareUI_BagBarToggle)
     x0, y0, x1, y1 = unionPart(x0, y0, x1, y1, bx, by, bw, bh, _G.BagBarExpandToggle)
+    local m = _G.MainMenuBarBagManager
+    if type(m) == "table" and type(m.EnumerateBagButtons) == "function" then
+        for _, button in m:EnumerateBagButtons() do
+            x0, y0, x1, y1 = unionShown(x0, y0, x1, y1, button)
+        end
+    end
+    local art = f.BorderArt
+    if type(art) == "table" and art.GetAlpha and art:GetAlpha() > 0 then
+        x0, y0, x1, y1 = unionShown(x0, y0, x1, y1, art)
+    end
     return x0, y0, x1 - x0, y1 - y0
 end
 

@@ -156,18 +156,51 @@ expect(art and near(heightAt(1630), art.T + ns.Border.Hug()),
 local meter = taken("DamageMeter")
 expect(meter and near(meter.w, 384), "the damage meter isn't taken with FlareUI's skin")
 
--- Collapsed BagsBar: no tall 236-unit chimney, and extending the bags does NOT grow the HUD!
-local bagTaken = taken("BagsBar")
-expect(bagTaken and bagTaken.h < 60, "collapsed BagsBar still creates a tall chimney: " .. tostring(bagTaken and bagTaken.h))
-local bagTopCollapsed = heightAt(1400)
-expect(KaLiHUD_BagBarToggle and KaLiHUD_BagBarToggle:IsShown(), "standalone bag toggle arrow isn't shown")
-F.RunScript(KaLiHUD_BagBarToggle, "OnClick")
-F.RunTimers()
-expect(F.bagBarExpanded == true, "clicking bag toggle didn't expand the bag bar")
-expect(near(heightAt(1400), bagTopCollapsed), "extending the bag bar changed the HUD's height: "
-    .. tostring(heightAt(1400)) .. " vs " .. tostring(bagTopCollapsed))
-F.RunScript(KaLiHUD_BagBarToggle, "OnClick")
-F.RunTimers()
+-- The plate follows what the bag bar displays in Edit Mode (Ikar 2026-12-03, issue #6): every bag and the keyring that
+-- show, the silver frame where it shows; what is hidden, left out (folded, no tall 236-unit chimney). Outside Edit Mode
+-- nothing changes it: extending the bags doesn't grow the HUD.
+do
+    local function editMode()
+        F.EnterEditMode()
+        F.RunScript(Plate.frame, "OnUpdate")
+        F.ExitEditMode()
+        F.RunTimers()
+    end
+    local function bagsTop()
+        local t = taken("BagsBar")
+        return t and t.y + t.h or 0
+    end
+    local bagTaken = taken("BagsBar")
+    expect(bagTaken and bagTaken.h < 60, "collapsed BagsBar still creates a tall chimney: " .. tostring(bagTaken and bagTaken.h))
+    local bagTopCollapsed = heightAt(1400)
+    expect(KaLiHUD_BagBarToggle and KaLiHUD_BagBarToggle:IsShown(), "standalone bag toggle arrow isn't shown")
+    F.RunScript(KaLiHUD_BagBarToggle, "OnClick")
+    F.RunTimers()
+    expect(F.bagBarExpanded == true, "clicking bag toggle didn't expand the bag bar")
+    expect(near(heightAt(1400), bagTopCollapsed), "extending the bag bar changed the HUD's height: "
+        .. tostring(heightAt(1400)) .. " vs " .. tostring(bagTopCollapsed))
+    editMode()
+    expect(near(bagsTop(), KeyRingButton.top), "the bags and the keyring shown in Edit Mode aren't under the plate: "
+        .. tostring(bagsTop()) .. " vs " .. tostring(KeyRingButton.top))
+    KeyRingButton:Hide()
+    editMode()
+    local lastBag = F.bagSlots[#F.bagSlots - 1]
+    expect(near(bagsTop(), lastBag.top), "the keyring hidden in Edit Mode is under the plate, or a bag isn't: "
+        .. tostring(bagsTop()) .. " vs " .. tostring(lastBag.top))
+    KeyRingButton:Show()
+    F.RunScript(KaLiHUD_BagBarToggle, "OnClick")
+    F.RunTimers()
+    ns.db.options.cleanBarArt = false
+    ns.Bags.Apply()
+    editMode()
+    expect(near(bagsTop(), BagsBar.BorderArt.top), "the bar's silver frame shown in Edit Mode isn't under the plate: "
+        .. tostring(bagsTop()) .. " vs " .. tostring(BagsBar.BorderArt.top))
+    ns.db.options.cleanBarArt = true
+    ns.Bags.Apply()
+    editMode()
+    expect(near(heightAt(1400), bagTopCollapsed), "the bar's silver frame hidden is under the plate: "
+        .. tostring(heightAt(1400)) .. " vs " .. tostring(bagTopCollapsed))
+end
 
 -- MainActionBar's page switch stays shown and is not counted in MainActionBar's width.
 expect(MainActionBar.ActionBarPageNumber:IsShown(), "the action bar page switch was hidden")

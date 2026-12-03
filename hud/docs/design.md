@@ -1624,9 +1624,10 @@ picker (which redraws the whole HUD, the plate and the ring included).
 ## The windows and bags
 
 - **Bags (`UI/Bags.lua`, `Core/Frames.lua`).** The bags always fold (Ikar 2026-11-15: the option did nothing off): KaLi
-  HUD provides its own `"bag-arrow"` toggle (`KaLiHUD_BagBarToggle`) unless FlareUI's is already shown, and measures
-  only the backpack and arrow — so neither a collapsed bag bar nor temporarily extending the bags ever grows a tall
-  chimney on the HUD.
+  HUD provides its own `"bag-arrow"` toggle (`KaLiHUD_BagBarToggle`) unless FlareUI's is already shown. The plate
+  follows what the bag bar displays in Edit Mode (Ikar 2026-12-03, issue #6): the backpack, the arrow, every bag and
+  the keyring that show, and the silver frame when « Clean bar art » is off (it runs along every slot, hidden ones
+  too: Blizzard sizes the bar for all); what is hidden is left out. Not BagsBar's own rect, which holds every slot.
   `cleanBarArt` hides Blizzard's silver bar borders when running without FlareUI.
 - **Windows (`UI/Windows.lua`).** `ChatFrame1` and `DamageMeter` get a cartouche or the fold arrow on top when
   covered; clicking it folds the window away

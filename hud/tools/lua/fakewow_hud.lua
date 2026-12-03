@@ -116,14 +116,26 @@ system("PetActionBar", 0, "Barre du familier", 0, 1151.5, 318, 30).shown = false
 system("MultiCastActionBarFrame", 25, "Barre de totems", 555.2, 140, 184, 30.4)
 system("MicroMenuContainer", 13, "Menu", 1162.6, 94.5, 211.4, 28)
 system("BagsBar", 14, "Sacs", 1391.3, 98.3, 33.8, 236.2)
--- BagsBar's buttons: backpack at the bottom, 4 extra slots stacked above it, managed by MainMenuBarBagManager.
+-- BagsBar's buttons as Forever lays them up the bar (BagsBar:Layout), in MainMenuBarBagManager's order: the backpack,
+-- 4 bags, the reagent bag and the keyring (Blizzard keeps these two shown, the bags folded or not), 2 apart. The game's
+-- slots are 45 high, its keyring 33 (on its side); the bar is sized for them all, hidden ones too, so they fill it: k
+-- turns the game's units into this bar's.
 MainMenuBarBackpackButton = geometry(CreateFrame("Button", "MainMenuBarBackpackButton", BagsBar), 1391.3, 98.3, 33.8, 33.8)
 F.bagSlots = { MainMenuBarBackpackButton }
-for i = 1, 4 do
-    F.bagSlots[#F.bagSlots + 1] = geometry(CreateFrame("Button", "CharacterBag" .. (i - 1) .. "Slot", BagsBar),
-        1391.3, 98.3 + i * 35.8, 33.8, 33.8)
+do
+    local k, bottom = (236.2 - 33.8) / (6 * 2 + 5 * 45 + 33), 98.3 + 33.8
+    for _, name in ipairs({ "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
+        "CharacterReagentBag0Slot", "KeyRingButton" }) do
+        local height = (name == "KeyRingButton" and 33 or 45) * k
+        bottom = bottom + 2 * k
+        F.bagSlots[#F.bagSlots + 1] = geometry(CreateFrame("Button", name, BagsBar), 1391.3, bottom, 33.8, height)
+        bottom = bottom + height
+    end
 end
-BagsBar.attached = { unpack(F.bagSlots) }
+-- The bar's silver frame (Forever's UI-HUD-ActionBar-Frame), 6 out on top and left, 5 on bottom and right: as long as
+-- the bar, which is sized for every slot, hidden ones too.
+BagsBar.BorderArt = geometry(BagsBar:CreateTexture(), 1391.3 - 6, 98.3 - 5, 33.8 + 11, 236.2 + 11)
+BagsBar.attached = { BagsBar.BorderArt, unpack(F.bagSlots) }
 function BagsBar:IsHorizontal() return false end
 function BagsBar:IsDirectionUp() return true end
 function BagsBar:GetBagButtonAnchorPoints() return "BOTTOM", "TOP", 0, 2 end

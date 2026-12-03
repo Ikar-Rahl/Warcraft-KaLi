@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The plate covers what the bag bar shows when you leave Edit Mode: every bag, the keyring, and Blizzard's silver frame when « Clean bar art » is off. It covered the backpack alone (issue #6). Open and close Edit Mode once after this update.
+
 ## 0.9.4 (2026-12-02)
 
 - A left click on the reputation bar opens the Reputation tab of the character window, on the honor bar its Player vs. Player tab; out of combat only (in combat, the game's own « not in combat » message). Their tooltips say so, before the right click's line, and during a fight that it waits for the fight's end.
