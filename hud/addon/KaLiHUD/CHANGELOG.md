@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.5 (2026-12-03)
 
 - The plate covers what the bag bar shows when you leave Edit Mode: every bag, the keyring, and Blizzard's silver frame when « Clean bar art » is off. It covered the backpack alone (issue #6). Open and close Edit Mode once after this update.
 
