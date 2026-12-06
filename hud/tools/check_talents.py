@@ -12,13 +12,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from kali.paths import use_pylib  # noqa: E402
+from kali.paths import GAME, use_pylib  # noqa: E402
 
 use_pylib()
 sys.stdout.reconfigure(encoding="utf-8")
 from lupa.lua51 import LuaRuntime  # noqa: E402
 
-DEFAULT = Path(r"c:\devel\World of Warcraft\_forever_\WTF\Account")
+DEFAULT = GAME / "WTF" / "Account"
 
 
 def saved_file():
