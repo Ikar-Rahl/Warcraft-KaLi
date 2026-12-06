@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.6 (2026-12-06)
 
 - Without a chat addon, the folded chat now hides all of Blizzard's chat with it: the tabs, the social button and the chat's other buttons, and the typing box, which still shows while you type. They had stayed on screen, and the hidden tabs still took clicks.
 
