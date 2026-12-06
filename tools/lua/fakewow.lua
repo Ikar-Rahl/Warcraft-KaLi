@@ -351,6 +351,15 @@ end
 function frameMethods:GetAlpha()
     return self.alpha or 1
 end
+-- Every frame and region has it in this build (SimpleFrameAPIDocumentation, SimpleRegionAPIDocumentation); not
+-- SetAlpha, so no Lua hook on SetAlpha sees it.
+function frameMethods:SetAlphaFromBoolean(value, ifTrue, ifFalse)
+    if value then
+        self.alpha = ifTrue or 1
+    else
+        self.alpha = ifFalse or 0
+    end
+end
 function frameMethods:GetEffectiveAlpha()
     local parent = self.parent
     return self:GetAlpha() * (parent and parent.GetEffectiveAlpha and parent:GetEffectiveAlpha() or 1)

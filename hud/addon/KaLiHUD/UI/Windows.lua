@@ -158,6 +158,51 @@ local function partsOf(name)
     return parts
 end
 
+-- What shows with the chat without being its child, so the chat's alpha doesn't reach it (Blizzard's FloatingChatFrame,
+-- QuickJoinToast, TextToSpeech, FloatingChatFrameVoiceChat): the tab dock, the docked tabs its children; the buttons
+-- beside it that hang from UIParent, the social one among them; and each docked window's typing box, which
+-- ChatFrameEditBox.lua moves to UIParent, while no line is typed (the chat style « messagerie instantanée » keeps it
+-- shown, at 0.35). The tabs, the dock's overflow button and the menu and channel buttons too: see-through with their
+-- parent, they would still take the mouse. FlareUI parks the dock and hides the buttons, so none of it was seen folded
+-- until Ikar played without it (2026-12-06: "in vanilla wow, the chat is broken when collapsed. Also, the social icon
+-- shoudl be hidden when collapsed").
+local CHAT_BUTTONS = { "QuickJoinToastButton", "TextToSpeechButtonFrame", "ChatFrameToggleVoiceDeafenButton",
+    "ChatFrameToggleVoiceMuteButton", "ChatFrameMenuButton", "ChatFrameChannelButton" }
+-- a window's tab and typing box, by its name, looked up once
+local tabOf, boxOf = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local companions = {}
+local function add(f)
+    if type(f) == "table" and f.SetAlpha then
+        companions[#companions + 1] = f
+    end
+end
+local function companionsOf(name)
+    wipe(companions)
+    if name ~= "ChatFrame1" then
+        return companions
+    end
+    local dock = _G.GENERAL_CHAT_DOCK
+    if type(dock) == "table" and dock.primary == _G.ChatFrame1 then
+        add(dock)
+        add(dock.overflowButton)
+    end
+    for _, f in ipairs(partsOf(name)) do
+        if tabOf[f] == nil then
+            local frameName = f.GetName and f:GetName()
+            tabOf[f] = frameName and _G[frameName .. "Tab"] or false
+            boxOf[f] = frameName and _G[frameName .. "EditBox"] or false
+        end
+        add(tabOf[f])
+        if not typing then
+            add(boxOf[f])
+        end
+    end
+    for _, key in ipairs(CHAT_BUTTONS) do
+        add(_G[key])
+    end
+    return companions
+end
+
 -- A frame of a window hidden: see-through and deaf to the mouse, how it was kept in st.was; or shown as it was again.
 local alphaHooked = {}
 local function hideFrame(st, f, hide)
@@ -181,8 +226,12 @@ local function hideFrame(st, f, hide)
             end
             if not alphaHooked[f] and f.SetAlpha then
                 alphaHooked[f] = true
+                -- the alpha asked for while it's hidden is the one to give back: the chat's typing box, set to 1 as a
+                -- line is begun, 0.35 when it's sent (ChatFrameUtil.ActivateChat, the box's Deactivate)
                 hooksecurefunc(f, "SetAlpha", ns.Guarded(function(target, a)
-                    if st.was[target] and a > 0 then
+                    local kept = st.was[target]
+                    if kept and a > 0 then
+                        kept.alpha = a
                         zero(target)
                     end
                 end))
@@ -204,6 +253,7 @@ local function hideFrame(st, f, hide)
     end
 end
 
+local keep = {}
 local function setHiddenVisual(name, hide)
     if type(_G[name]) ~= "table" then
         return
@@ -212,8 +262,20 @@ local function setHiddenVisual(name, hide)
     state[name] = st
     st.was = st.was or {}
     if hide then
+        wipe(keep)
         for _, part in ipairs(partsOf(name)) do
+            keep[part] = true
             hideFrame(st, part, true)
+        end
+        for _, f in ipairs(companionsOf(name)) do
+            keep[f] = true
+            hideFrame(st, f, true)
+        end
+        -- one no longer among them shown again: the typing box as a line is begun, a window undocked
+        for f in pairs(st.was) do
+            if not keep[f] then
+                hideFrame(st, f, false)
+            end
         end
     else
         for part in pairs(st.was) do
@@ -1014,6 +1076,10 @@ function Windows.Start()
         typing = on
         if not on then
             sentAt = GetTime()
+        end
+        -- folded, the typing boxes show while a line is typed, whether typing unfolds the chat or not
+        if state.ChatFrame1 and state.ChatFrame1.hidden then
+            setHiddenVisual("ChatFrame1", true)
         end
         if ns.db and ns.db.options.chatFolded and ns.db.options.chatPeekOnType then
             ns.Plate.Request()

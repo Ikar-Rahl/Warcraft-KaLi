@@ -1639,6 +1639,14 @@ picker (which redraws the whole HUD, the plate and the ring included).
   the mouse (the meter couldn't be unfolded). The chat is the general dock: the plate measures
   the docked window whose tab is picked (`Frames.Shown`; the dock hides `ChatFrame1` behind another tab), and folding
   hides every docked window (Ikar 2026-11-14: with another tab picked, the chat left the plate).
+  Folded, the chat also hides what shows with it without being its child (Ikar 2026-12-06, without FlareUI: "in
+  vanilla wow, the chat is broken when collapsed. Also, the social icon shoudl be hidden when collapsed";
+  `companionsOf`): the tab dock and its tabs, the dock's overflow button, the social button (`QuickJoinToastButton`),
+  the text-to-speech, voice, menu and channel buttons, and the docked windows' typing boxes, which the game moves to
+  UIParent, except while a line is typed (the « messagerie instantanée » style keeps the box shown at 0.35). Each is
+  see-through and deaf to the mouse, and what the game sets its alpha to meanwhile is what it gets back (the box: 1 as
+  a line is begun). FlareUI parks the dock and hides the buttons, so this was never seen with it. Scenario `vanilla`.
+  Seen in game by Ikar the same day, without FlareUI on build 71309 ("Works great").
 - **Window cartouches (Ikar 2026-11-14).** One of eight pieces Ikar picked from his own art (`foldArt`: Ornate, Bronze,
   Steel, two each; since 2026-11-16 the Ornates only without their blue, two each, picked from bronze, silver and two
   golds tried each way; as drawn "not needed", a window folded by one keeps its piece in silver, `RETIRED_ARTS` in

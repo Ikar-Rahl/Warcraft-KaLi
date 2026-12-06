@@ -287,6 +287,21 @@ BREAKS = [
      "        w:SetAlpha(st.winAlpha or 1)", "        w:SetAlpha(1)"),
     ("windows: FlareUI's skin round the chat back at full strength, whatever it was", WINDOWS,
      "            f.FlareUI_Skin:SetAlpha(was.skin or 1)", "            f.FlareUI_Skin:SetAlpha(1)"),
+    # The folded chat without FlareUI (Ikar 2026-12-06: "in vanilla wow, the chat is broken when collapsed. Also, the
+    # social icon shoudl be hidden when collapsed")
+    ("windows: the folded chat's tab dock left showing", WINDOWS, "        add(dock)\n", "", "test:vanilla"),
+    ("windows: the folded chat's tabs left taking the mouse", WINDOWS, "        add(tabOf[f])\n", "", "test:vanilla"),
+    ("windows: the social button left showing by the folded chat", WINDOWS,
+     '{ "QuickJoinToastButton", "TextToSpeechButtonFrame",', '{ "TextToSpeechButtonFrame",', "test:vanilla"),
+    ("windows: the folded chat's typing box hidden while a line is typed", WINDOWS,
+     "        if not typing then\n            add(boxOf[f])\n        end\n", "        add(boxOf[f])\n", "test:vanilla"),
+    ("windows: a line begun in the folded chat, its box shown only at the next redraw", WINDOWS,
+     '        if state.ChatFrame1 and state.ChatFrame1.hidden then\n            setHiddenVisual("ChatFrame1", true)\n'
+     "        end\n", "", "test:vanilla"),
+    ("windows: a hidden frame given back its alpha from before, not the one asked for since", WINDOWS,
+     "                        kept.alpha = a\n", "", "test:vanilla"),
+    ("windows: a frame no longer folded with the chat left hidden", WINDOWS,
+     "            if not keep[f] then\n", "            if false then\n", "test:vanilla"),
     # The plate's corners
     ("corners: a step of just what counts as one never raised", GEOMETRY,
      "        return n and n.top - s.top >= 0.01 and n.top or nil", "        return n and n.top > s.top + 0.01 and n.top or nil"),

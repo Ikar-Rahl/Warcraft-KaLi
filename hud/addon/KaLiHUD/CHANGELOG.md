@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Without a chat addon, the folded chat now hides all of Blizzard's chat with it: the tabs, the social button and the chat's other buttons, and the typing box, which still shows while you type. They had stayed on screen, and the hidden tabs still took clicks.
+
 ## 0.9.5 (2026-12-03)
 
 - The plate covers what the bag bar shows when you leave Edit Mode: every bag, the keyring, and Blizzard's silver frame when « Clean bar art » is off. It covered the backpack alone (issue #6). Open and close Edit Mode once after this update.
