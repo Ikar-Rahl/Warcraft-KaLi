@@ -148,16 +148,29 @@ function Tooltips.MaterialLines(m, item, o)
         end
         return ns.TextLess(ns.Game.ProfName(a), ns.Game.ProfName(b))
     end)
-    local shown, max = 0, o.usedInMax or 10
+    -- The lines shared out between the professions (Ikar 2026-12-07: "the limit shoudl be divided evenly (more or
+    -- less) by the profession, so we can always see at least what profession count"): one each in turn, the
+    -- character's own first, one with fewer taking only its own. Every profession's heading shows, and what one
+    -- leaves out is said under it.
+    local give, left, more = {}, o.usedInMax or 10, true
     for _, skill in ipairs(skills) do
-        if shown >= max then
-            break
-        end
-        out[#out + 1] = { ns.Game.ProfName(skill), nil, W.GOLD }
-        for _, r in ipairs(by[skill]) do
-            if shown >= max then
-                break
+        give[skill] = 0
+    end
+    while left > 0 and more do
+        more = false
+        for _, skill in ipairs(skills) do
+            if left > 0 and give[skill] < #by[skill] then
+                give[skill] = give[skill] + 1
+                left = left - 1
+                more = true
             end
+        end
+    end
+    for _, skill in ipairs(skills) do
+        out[#out + 1] = { ns.Game.ProfName(skill), nil, W.GOLD }
+        local list = by[skill]
+        for i = 1, give[skill] do
+            local r = list[i]
             local right
             if r.seen then
                 right = L.SEEN_WORD
@@ -174,11 +187,10 @@ function Tooltips.MaterialLines(m, item, o)
                 right = not mineToo and table.concat(names, ", ") or nil
             end
             out[#out + 1] = { "  " .. m:Name(r.spell), right, r.seen and W.GRAY or W.WHITE, W.GRAY }
-            shown = shown + 1
         end
-    end
-    if #rows > shown then
-        out[#out + 1] = { string.format(L.MORE, #rows - shown), nil, W.GRAY }
+        if #list > give[skill] then
+            out[#out + 1] = { "  " .. string.format(L.MORE, #list - give[skill]), nil, W.GRAY }
+        end
     end
     return out
 end

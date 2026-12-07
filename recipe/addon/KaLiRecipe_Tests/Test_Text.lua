@@ -126,6 +126,49 @@ T.Add("Tooltips", "a material's « Utilisé dans », by profession, at most N li
     T.Eq(#ns.Tooltips.MaterialLines(m, I.boarRibs, o), 0, "and not when off")
 end)
 
+-- A material many professions use: the lines shared out between them, every profession named (Ikar 2026-12-07).
+T.Add("Tooltips", "« Utilisé dans » shares its lines between the professions, each one named", function()
+    local count = { [185] = 12, [171] = 2, [197] = 12, [164] = 5 }
+    local skillOf, seen = {}, {}
+    for skill, n in pairs(count) do
+        for i = 1, n do
+            local spell = skill * 100 + i
+            skillOf[spell] = skill
+            seen[#seen + 1] = { spell = spell }
+        end
+    end
+    table.sort(seen, function(a, b)
+        return a.spell < b.spell
+    end)
+    local m = { me = "me" }
+    function m:UsedIn() return {}, seen end
+    function m:Info(spell) return { skill = skillOf[spell] } end
+    function m:HasProf(_, skill) return skill == 185 end
+    function m:Name(spell) return "r" .. spell end
+    local function shows(max, skills, why)
+        local lines = ns.Tooltips.MaterialLines(m, 1, { usedIn = true, usedInSeen = true, usedInMax = max })
+        local got = {}
+        for i = 3, #lines do
+            got[#got + 1] = lines[i][1]
+        end
+        local want = {}
+        for _, s in ipairs(skills) do
+            want[#want + 1] = ns.Game.ProfName(s[1])
+            for i = 1, s[2] do
+                want[#want + 1] = "  r" .. (s[1] * 100 + i)
+            end
+            if s[2] < count[s[1]] then
+                want[#want + 1] = "  " .. string.format(L.MORE, count[s[1]] - s[2])
+            end
+        end
+        T.Eq(table.concat(got, " / "), table.concat(want, " / "), why)
+    end
+    -- the character's cooking first, then Alchimie, Couture, Forge by their names
+    shows(10, { { 185, 3 }, { 171, 2 }, { 197, 3 }, { 164, 2 } }, "ten lines, two each, then one more each in turn")
+    shows(20, { { 185, 7 }, { 171, 2 }, { 197, 6 }, { 164, 5 } }, "what Alchimie and Forge leave goes to the others")
+    shows(3, { { 185, 1 }, { 171, 1 }, { 197, 1 }, { 164, 0 } }, "three lines for four: Forge still named, its five said")
+end)
+
 T.Add("CountLines", "« Carnet : 1 à apprendre · 1 vue », and « vues » alone for another profession", function()
     local m = T.NewBook()
     m:Note(R.ribs, T.Vendor(), 1)

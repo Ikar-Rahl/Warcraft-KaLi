@@ -280,4 +280,16 @@ BREAKS = [
     ("auctionator: its change said at every login", DETAIL, '        if d.auctionatorTold == key then\n            return\n        end\n', ''),
     ("auctionator: said with all of it there", DETAIL, '    local _, wrong, note = Detail.CheckAuctionator()\n    if #wrong == 0 then\n        return\n    end\n', '    local _, wrong, note = Detail.CheckAuctionator()\n    wrong[1] = wrong[1] or "nothing"\n'),
     ("auctionator: not in the bug report", REPORT, '        return ns.Detail.AuctionatorText()\n', '        return ""\n'),
+    # « Utilisé dans »'s lines shared between the professions, every one named (Ikar 2026-12-07)
+    ("used in: the lines not shared, the first professions taking them all", TOOLTIPS,
+     "                give[skill] = give[skill] + 1\n                left = left - 1\n",
+     "                local n = math.min(left, #by[skill] - give[skill])\n                give[skill] = give[skill] + n\n"
+     "                left = left - n\n", "test:tests"),
+    ("used in: a profession with no line left unnamed", TOOLTIPS,
+     "    for _, skill in ipairs(skills) do\n        out[#out + 1] = { ns.Game.ProfName(skill), nil, W.GOLD }\n",
+     "    for _, skill in ipairs(skills) do\n        if give[skill] == 0 then\n            break\n        end\n"
+     "        out[#out + 1] = { ns.Game.ProfName(skill), nil, W.GOLD }\n", "test:tests"),
+    ("used in: what a profession leaves out not said under it", TOOLTIPS,
+     "        if #list > give[skill] then\n", "        if false then\n", "test:tests"),
+    ("used in: the lines left after one round never given", TOOLTIPS, "                more = true\n", "", "test:tests"),
 ]

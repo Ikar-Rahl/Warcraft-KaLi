@@ -26,6 +26,7 @@ Ikar's rulings, 2026-11-09:
   - **The add-ons button entry shows no total** (Ikar, end of the evening): « Carnet de recettes », nothing more. Not an option.
   - **A recipe's tooltip:** detailed, one line or none, an in-game option, detailed by default: who knows it, who holds it, where it was seen, learned recipes included (Ikar). No auction price.
   - **« Utilisé dans »** on a material: by profession, as a list, up to N lines (default 10), with recipes seen and where each was seen, all in-game options.
+    - **The N lines shared between the professions** (Ikar 2026-12-07: "the limit shoudl be divided evenly (more or less) by the profession, so we can always see at least what profession count"): one line each in turn, the character's own professions first, a profession with fewer recipes leaving the rest to the others. Every profession's heading shows, even with no line left for it, and « … et N autres » under each says what it leaves out (it was one line at the end, and the last professions went unnamed).
   - **The notebook is D1**, a WoW-style window, colours toned down (not a Christmas tree):
     - **Not the others:** D2 (book) was close; D3 (side panel) is out.
     - **Rows:** by recipe, with the required rank as a level badge, as KaLi Quest shows quest levels.
