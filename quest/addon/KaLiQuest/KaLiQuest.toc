@@ -6,7 +6,7 @@
 ## Notes-esES: Tus propios grupos de misiones, en un rastreador de objetivos reescrito.
 ## Notes-esMX: Tus propios grupos de misiones, en un rastreador de objetivos reescrito.
 ## Author: Ikar
-## Version: 0.9.3
+## Version: 0.9.4
 ## Category: Quests
 ## Category-frFR: Quêtes
 ## Category-deDE: Quests

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4 (2026-12-07)
 
 - **Used in:** on a reagent's tooltip, the lines are shared between the professions that use it, one each in turn, yours first, a profession with fewer recipes leaving the rest to the others. Every profession is named, even with no line left for it, and « … and N more » under each says what it leaves out. The first professions took every line, and the others went unnamed.
 - Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).

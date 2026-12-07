@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4 (2026-12-07)
 
 - Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).
 - The bug report says what the game hides from addons: which of its restrictions are on, and which events came with hidden values since login. Each error it keeps says under which restriction it came.

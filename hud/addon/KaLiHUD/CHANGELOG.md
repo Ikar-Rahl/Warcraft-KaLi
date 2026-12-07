@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.7 (2026-12-07)
 
 - **Toggle macros:** in the macro editor, the left and the right click can each be a « Toggle ». A click runs its commands to switch on and the macro wears the icon you picked for it (« Icon once on »); the next runs its commands to switch off and its own icon comes back. One button on at a time: switching the other on switches this one off first. It works in combat too, what's on is remembered, and the tooltip says which is on.
 - **Show value:** an element's « Show » has a third box, « Show value », after « Show name » and « Show icon »: a profession can show its icon alone, without its skill. It's greyed where there's no value to show: a folder, a macro, a note, another addon's launcher.
