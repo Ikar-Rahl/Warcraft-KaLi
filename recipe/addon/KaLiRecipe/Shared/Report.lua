@@ -140,6 +140,29 @@ local function logText()
     return table.concat(lines, "\n")
 end
 
+-- What the game hides from addons, as this player's game does it (2026-12-07, after a player's error on a value it
+-- hid): its restrictions on now, the ones forced for testing, and the events whose payload came with something hidden
+-- since login, the most first.
+local function hiddenText()
+    local on = ns.Debug.Restrictions()
+    local forced, of = ns.Commands.Forced()
+    local events = {}
+    for event, n in pairs(ns.HiddenCounts()) do
+        events[#events + 1] = { event = event, n = n }
+    end
+    table.sort(events, function(a, b)
+        if a.n ~= b.n then
+            return a.n > b.n
+        end
+        return a.event < b.event
+    end)
+    for i, e in ipairs(events) do
+        events[i] = e.event .. " " .. e.n
+    end
+    return "restricted now: " .. (#on > 0 and table.concat(on, ", ") or "none") .. "\nforced for testing: " .. forced
+        .. " of " .. of .. "\npayloads hidden since login: " .. (#events > 0 and table.concat(events, ", ") or "none")
+end
+
 -- The most telling first, as a report too long loses its end.
 local function sections()
     local list = {
@@ -151,6 +174,7 @@ local function sections()
         { "game warnings", function()
             return ns.SelfCheck.WarningsText()
         end },
+        { "hidden values", hiddenText },
     }
     for _, s in ipairs(Report.Sections) do
         list[#list + 1] = s

@@ -193,3 +193,48 @@ def secret_functions():
             if kinds:
                 out[prefix + name] = kinds
     return out
+
+
+# A precondition of the API docs, and a function's annotation that it has one.
+DOC_PRECONDITION = re.compile(r'\n\t\t\{\n\t\t\tName = "(\w+)",\n\t\t\tType = "Precondition",(.*?)\n\t\t\},', re.S)
+REQUIRES = re.compile(r"^\t\t\t(\w+) = true,", re.M)
+
+
+@api_docs_reader
+def refused_functions():
+    """The game's functions that refuse an addon, with an error and not a hidden value, what the game hides from it
+    (a precondition of SecretPredicatesDocumentation.lua's whose FailureMode is "Error": RequiresUnitAuraAccess, an
+    aura the game hides, Ikar's error log of 2026-12-07), by this build's API docs: { name: { precondition } }."""
+    secrecy = (API_DOCS / "SecretPredicatesDocumentation.lua").read_text(encoding="utf-8", errors="replace")
+    throwing = {name for name, body in DOC_PRECONDITION.findall(secrecy) if 'FailureMode = "Error"' in body}
+    out = {}
+    for path in API_DOCS.glob("*.lua"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not re.search(r'^\tType = "System",', text, re.M):
+            continue
+        namespace = re.search(r'^\tNamespace = "(\w+)"', text, re.M)
+        prefix = namespace.group(1) + "." if namespace else ""
+        for name, body in DOC_FUNCTION.findall(text):
+            kinds = set(REQUIRES.findall(body + "\n")) & throwing
+            if kinds:
+                out[prefix + name] = kinds
+    return out
+
+
+# An event's entry in the API docs, and the annotations on it that say its payload may come hidden.
+DOC_EVENT = re.compile(r'\n\t\t\{\n\t\t\tName = "\w+",\n\t\t\tType = "Event",\n\t\t\tLiteralName = "(\w+)",(.*?)\n\t\t\},', re.S)
+SECRET_EVENT = re.compile(r"^\t\t\t(Secret\w+) = true,", re.M)
+
+
+@api_docs_reader
+def secret_events():
+    """The events whose payload the game may hide from addons, by this build's API docs: { event: { annotation } }.
+    One without a payload isn't in it: there's nothing to hide."""
+    out = {}
+    for path in API_DOCS.glob("*.lua"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for name, body in DOC_EVENT.findall(text):
+            kinds = set(SECRET_EVENT.findall(body + "\n"))
+            if kinds and re.search(r"^\t\t\tPayload =", body, re.M):
+                out[name] = kinds
+    return out

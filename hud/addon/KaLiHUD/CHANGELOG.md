@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).
+- The bug report says what the game hides from addons: which of its restrictions are on, and which events came with hidden values since login. Each error it keeps says under which restriction it came.
+
 ## 0.9.6 (2026-12-06)
 
 - Without a chat addon, the folded chat now hides all of Blizzard's chat with it: the tabs, the social button and the chat's other buttons, and the typing box, which still shows while you type. They had stayed on screen, and the hidden tabs still took clicks.

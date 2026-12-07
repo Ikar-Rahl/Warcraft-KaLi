@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).
+- The bug report says what the game hides from addons: which of its restrictions are on, and which events came with hidden values since login. Each error it keeps says under which restriction it came.
+
 ## 0.9.3 (2026-12-02)
 
 - A new character starts with a smaller tracker: 300 wide, 500 high, zoomed at 85 % (310, 530 and 100 % before). A character that has already run KaLi Quest keeps its own sizes; the options page's reset gives the new ones.

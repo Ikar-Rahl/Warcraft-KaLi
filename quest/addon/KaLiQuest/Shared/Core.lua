@@ -39,6 +39,9 @@ end
 -- (while its event is being sent, a handler taken off is blanked, false in its place, and the list tidied once the
 -- sending is over, Fire's: none after it skipped, nothing copied)
 local firing, blanked = {}, {}
+-- The handlers that take an event's payload as it came (ns.OnRaw), by event: the same function, a plain handler of
+-- another, gets that one's without what was hidden; taken off by ns.Off (the review of 2026-12-07).
+local raw = {}
 local function tidy(event)
     local list = handlers[event]
     if not list then
@@ -64,6 +67,9 @@ function ns.Off(event, fn)
             list[i] = false
         end
     end
+    if raw[event] then
+        raw[event][fn] = nil
+    end
     if (firing[event] or 0) > 0 then
         blanked[event] = true
     else
@@ -81,6 +87,140 @@ function ns.EventCounts()
     return eventCounts
 end
 
+-- An event's payload as its handlers get it: each value as it came, but nil in place of one the game hid, and of a
+-- table it hid anything in, looked at four levels down: an aura's points, in UNIT_AURA's list of those added, the
+-- deepest a payload holds (the review of 2026-12-07: three let a hidden point through). A table hidden in part is
+-- unreadable as a whole, nil, which a handler takes for "can't read it now", as it takes ns.Plain's nil: the player's aura
+-- changes come hidden as a fight starts, before PLAYER_REGEN_DISABLED, and testing a hidden isFullUpdate was an error
+-- for a player (2026-12-06). Nothing is made when nothing is hidden. The offline checks fail an event the API docs
+-- mark as possibly hidden that reaches a handler without it (tools/kali/checks.py).
+local function shown(v, depth)
+    if issecretvalue(v) then
+        return false
+    end
+    if type(v) ~= "table" then
+        return true
+    end
+    if issecrettable and issecrettable(v) then
+        return false
+    end
+    if depth > 0 then
+        for _, field in pairs(v) do
+            if not shown(field, depth - 1) then
+                return false
+            end
+        end
+    end
+    return true
+end
+local DEPTH = 4
+local function anyHidden(n, v, ...)
+    if n == 0 then
+        return false
+    end
+    if not shown(v, DEPTH) then
+        return true
+    end
+    return anyHidden(n - 1, ...)
+end
+local function unhidden(n, v, ...)
+    if n == 0 then
+        return
+    end
+    if not shown(v, DEPTH) then
+        v = nil
+    end
+    return v, unhidden(n - 1, ...)
+end
+local function hides(...)
+    return issecretvalue ~= nil and anyHidden(select("#", ...), ...)
+end
+function ns.Payload(...)
+    if hides(...) then
+        return unhidden(select("#", ...), ...)
+    end
+    return ...
+end
+-- Since login, by event, how many payloads came with something hidden: which events the game does hide, and how
+-- often, in a player's play, for the report (2026-12-07: what the docs say it may hide, a player's game says it does).
+local hiddenCounts = {}
+function ns.HiddenCounts()
+    return hiddenCounts
+end
+-- A handler that tells a value the game hid from one that never came (the chat's: a line whose sender is hidden, just
+-- after the player sent one, is the player's own) takes the payload as it came, and reads each value through
+-- ns.Plain. Every other one gets it through ns.Payload.
+function ns.OnRaw(event, fn)
+    raw[event] = raw[event] or {}
+    raw[event][fn] = true
+    ns.On(event, fn)
+end
+
+-- The handlers there as it starts, each once: one added meanwhile waits for the next time (the loop's end read once),
+-- one taken off is blanked (ns.Off), the list tidied after. Nothing is made: a copy of the list had been, at every
+-- event (the profile of 2026-11-27); the payload without what the game hid, only when it hid something.
+local function deliver(list, event, plain, ...)
+    firing[event] = (firing[event] or 0) + 1
+    local rawOnes = raw[event]
+    for i = 1, #list do
+        local fn = list[i]
+        if fn then
+            if plain and not (rawOnes and rawOnes[fn]) then
+                ns.SafeCall(fn, event, unpack(plain, 1, plain.n))
+            else
+                ns.SafeCall(fn, event, ...)
+            end
+        end
+    end
+    firing[event] = firing[event] - 1
+    if firing[event] == 0 and blanked[event] then
+        blanked[event] = nil
+        tidy(event)
+    end
+end
+-- The payload without what the game hid, for the handlers, counted for the report: nil when nothing was. Looked at
+-- twice when something was, to find it, then to take it out (three times, the review of 2026-12-07 found).
+local function plainOf(event, ...)
+    if hides(...) then
+        hiddenCounts[event] = (hiddenCounts[event] or 0) + 1
+        return { n = select("#", ...), unhidden(select("#", ...), ...) }
+    end
+end
+-- The payload when looking at it failed (the error kept as any other's, ns.SafeCall's), where it had stopped every
+-- handler (the review of 2026-12-07): each value the game says is plain kept, a table nil.
+local function plainValues(n, v, ...)
+    if n == 0 then
+        return
+    end
+    local ok, hidden = pcall(issecretvalue, v)
+    if not ok or hidden ~= false or type(v) == "table" then
+        v = nil
+    end
+    return v, plainValues(n - 1, ...)
+end
+local function bare(...)
+    return { n = select("#", ...), plainValues(select("#", ...), ...) }
+end
+-- The payload as the handlers get it: plainOf's, or bare's where looking at it failed.
+local function handed(event, ...)
+    local ok, plain = ns.SafeCall(plainOf, event, ...)
+    if not ok then
+        plain = bare(...)
+    end
+    return plain
+end
+-- An event's payload as a handler of it gets it, for a frame of an addon's own that sends events as ns.Fire does
+-- (KaLi HUD's, the player's alone: UI/Hub/Infos/Infos.lua), looking at it failed too (the review of 2026-12-07: none of
+-- that event's handlers ran).
+function ns.PayloadOf(event, ...)
+    local plain = handed(event, ...)
+    if plain then
+        return unpack(plain, 1, plain.n)
+    end
+    return ...
+end
+-- The handlers get the payload with nothing the game hid in it (ns.Payload), but for ns.OnRaw's; the debug log, as it
+-- came.
 function ns.Fire(event, ...)
     local list = handlers[event]
     if not list then
@@ -90,21 +230,7 @@ function ns.Fire(event, ...)
     if ns.Debug then
         ns.Debug.TraceEvent(event, ...)
     end
-    -- The handlers there as it starts, each once: one added meanwhile waits for the next time (the loop's end read
-    -- once), one taken off is blanked (ns.Off), the list tidied after. Nothing is made: a copy of the list had been,
-    -- at every event (the profile of 2026-11-27).
-    firing[event] = (firing[event] or 0) + 1
-    for i = 1, #list do
-        local fn = list[i]
-        if fn then
-            ns.SafeCall(fn, event, ...)
-        end
-    end
-    firing[event] = firing[event] - 1
-    if firing[event] == 0 and blanked[event] then
-        blanked[event] = nil
-        tidy(event)
-    end
+    deliver(list, event, handed(event, ...), ...)
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)

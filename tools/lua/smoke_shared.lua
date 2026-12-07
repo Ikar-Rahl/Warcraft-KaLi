@@ -100,6 +100,22 @@ do
         "ns.Plain doesn't give nil for a hidden value and every other as it is")
 end
 
+-- An event's payload as its handlers get it (ns.Payload): nil in place of a hidden value, and of a table with one in
+-- it four levels down (UNIT_AURA's updateInfo, its isFullUpdate hidden: a player's error, 2026-12-06; an added aura's
+-- points, the review of 2026-12-07); the rest as it came, the same tables, however many values.
+do
+    local S = F.SECRET
+    local open = { isFullUpdate = false, updatedAuraInstanceIDs = { 4, 7 } }
+    local a, b, c, d, e, f = ns.Payload("player", { isFullUpdate = S }, open, { added = { { spellId = S } } }, nil, 5)
+    local deeper = { { { { { S } } } } }
+    expect(a == "player" and b == nil and c == open and d == nil and e == nil and f == 5
+        and select("#", ns.Payload("player", { isFullUpdate = S }, open, nil)) == 4
+        and ns.Payload({ ids = { 3, S } }) == nil and ns.Payload({ addedAuras = { { points = { 1, S } } } }) == nil
+        and ns.Payload(deeper) == deeper and select("#", ns.Payload()) == 0 and ns.Payload(false) == false,
+        "an event's payload isn't handed without what the game hid in it, four levels down (an added aura's points), "
+        .. "and the rest as it came")
+end
+
 -- A handler run every frame: its first error is kept and takes it off its frame, with what should follow; set again,
 -- it runs again.
 do
@@ -175,6 +191,33 @@ for msg in pairs(dev.errors) do
     if tostring(msg):find("smoke_shared: a failing handler", 1, true) then
         dev.errors[msg] = nil
     end
+end
+-- An error is kept with the game's restrictions it came under, each time: a fight's and an encounter's, then none (a
+-- player's error of 2026-12-06 came as a fight started, from a value the game hid then); the log says them.
+do
+    local function failingUnder()
+        error("smoke_shared: an error under restrictions")
+    end
+    F.restrictions[Enum.AddOnRestrictionType.Combat] = 2
+    F.restrictions[Enum.AddOnRestrictionType.Encounter] = 1
+    ns.SafeCall(failingUnder)
+    F.restrictions = {}
+    ns.SafeCall(failingUnder)
+    local text, kept = ns.Debug.ErrorsText(), nil
+    for msg, e in pairs(dev.errors) do
+        if tostring(msg):find("smoke_shared: an error under restrictions", 1, true) then
+            kept = e
+            dev.errors[msg] = nil
+        end
+    end
+    for i = #F.errors, 1, -1 do
+        if tostring(F.errors[i]):find("smoke_shared: an error under restrictions", 1, true) then
+            table.remove(F.errors, i)
+        end
+    end
+    expect(kept and kept.under and kept.under.Combat == 1 and kept.under.Encounter == 1 and kept.under.none == 1
+        and text:find("  under Combat 1, Encounter 1, none 1\n", 1, true),
+        "an error isn't kept with the game's restrictions it came under, or the log doesn't say them")
 end
 -- Later: asked twice in one frame, the work runs once, on the next frame.
 local runs = 0
@@ -293,22 +336,82 @@ dev.kaliSmokeNumber = 0 / 0
 ns.Fire("PLAYER_LOGOUT")
 expect(dev.kaliSmokeNumber == nil and type(dev.log) == "table", "at logout, a nan left in the debug table")
 -- An event's values go to the log while events are traced: one the game hides (a secret value: a chat line's text in
--- a dungeon) is named there, never read, which would be an error for every handler of that event.
+-- a dungeon) is named there, never read, which would be an error for every handler of that event. Its handlers get
+-- nil in its place, the others as they came (ns.Payload).
 do
     local debugWas, eventsWas, errorsWas = dev.debug, dev.events, ns.Count(dev.errors)
     dev.debug, dev.events = true, true
-    local heardSecret = false
-    local function hear(_, _, value)
-        heardSecret = issecretvalue(value)
+    local heard
+    local function hear(_, ...)
+        heard = { n = select("#", ...), ... }
     end
     ns.On("KALI_SMOKE_SECRET", hear)
     local traced = pcall(F.Fire, "KALI_SMOKE_SECRET", "seen", F.SECRET, 3)
     ns.Off("KALI_SMOKE_SECRET", hear)
     local line = dev.log[#dev.log] or ""
     dev.debug, dev.events = debugWas, eventsWas
-    expect(traced and heardSecret and ns.Count(dev.errors) == errorsWas
-        and line:find('KALI_SMOKE_SECRET "seen", (secret), 3', 1, true),
-        "an event carrying a hidden value can't be traced, or doesn't reach its handlers: " .. line)
+    expect(traced and heard and heard.n == 3 and heard[1] == "seen" and heard[2] == nil and heard[3] == 3
+        and ns.Count(dev.errors) == errorsWas and line:find('KALI_SMOKE_SECRET "seen", (secret), 3', 1, true),
+        "an event carrying a hidden value can't be traced, or its handlers get it, or not the rest: " .. line)
+end
+-- A handler taking one event's payload as it came (ns.OnRaw) gets another's without what was hidden, and that one's
+-- too once taken off it and on again plainly (the review of 2026-12-07: raw for all, for good).
+do
+    local got = {}
+    local function hear(event, v)
+        got[event] = v == nil and "nil" or v
+    end
+    ns.OnRaw("KALI_SMOKE_RAW", hear)
+    ns.On("KALI_SMOKE_PLAIN", hear)
+    ns.Fire("KALI_SMOKE_RAW", F.SECRET)
+    ns.Fire("KALI_SMOKE_PLAIN", F.SECRET)
+    local rawGot, plainGot = got.KALI_SMOKE_RAW, got.KALI_SMOKE_PLAIN
+    ns.Off("KALI_SMOKE_RAW", hear)
+    ns.On("KALI_SMOKE_RAW", hear)
+    ns.Fire("KALI_SMOKE_RAW", F.SECRET)
+    local after = got.KALI_SMOKE_RAW
+    ns.Off("KALI_SMOKE_RAW", hear)
+    ns.Off("KALI_SMOKE_PLAIN", hear)
+    expect(rawequal(rawGot, F.SECRET) and plainGot == "nil" and after == "nil",
+        "a handler taking one event's payload as it came gets another's hidden values, or that one's once on it plainly")
+end
+-- Looking at a payload fails (the game hands what can't be looked at): every handler still runs, each plain value as
+-- it came, a table nil, the error kept as any other's (the review of 2026-12-07: it stopped them all, unkept).
+do
+    local errorsWas, tableWas = ns.Count(dev.errors), issecrettable
+    issecrettable = function()
+        error("can't look")
+    end
+    local heard = 0
+    local a, b, c
+    local function one(_, x, y, z)
+        heard, a, b, c = heard + 1, x, y, z
+    end
+    local function two()
+        heard = heard + 1
+    end
+    ns.On("KALI_SMOKE_UNREADABLE", one)
+    ns.On("KALI_SMOKE_UNREADABLE", two)
+    local ok = pcall(ns.Fire, "KALI_SMOKE_UNREADABLE", "seen", { 1 }, 3)
+    issecrettable = tableWas
+    ns.Off("KALI_SMOKE_UNREADABLE", one)
+    ns.Off("KALI_SMOKE_UNREADABLE", two)
+    expect(ok and heard == 2 and a == "seen" and b == nil and c == 3 and ns.Count(dev.errors) == errorsWas + 1,
+        "a payload that can't be looked at stops its handlers, or hands them a table, or its error isn't kept: "
+        .. heard .. " ran, " .. (ns.Count(dev.errors) - errorsWas) .. " kept")
+end
+-- The same for a frame of an addon's own that sends events (ns.PayloadOf: KaLi HUD's, the player's alone; the review
+-- of 2026-12-07: none of that event's handlers ran).
+do
+    local errorsWas, tableWas = ns.Count(dev.errors), issecrettable
+    issecrettable = function()
+        error("can't look")
+    end
+    local ok, a, b, c = pcall(ns.PayloadOf, "KALI_SMOKE_UNREADABLE", "seen", { 1 }, 3)
+    issecrettable = tableWas
+    expect(ok and a == "seen" and b == nil and c == 3 and ns.Count(dev.errors) == errorsWas + 1,
+        "a payload that can't be looked at, an addon's own frame's handlers get nothing, or a table, or its error "
+        .. "isn't kept: " .. tostring(ok) .. ", " .. (ns.Count(dev.errors) - errorsWas) .. " kept")
 end
 -- A window dragged by its body leaves nothing for the game's own layout file: its place isn't the game's to save, and
 -- once let go the game doesn't take it for placed by the player. What follows the drag is told.
@@ -466,6 +569,31 @@ expect(text:find("kali smoke red", 1, true) and not text:find("|cffff0000", 1, t
 expect(text:find("(failed:", 1, true) and text:find("== addons ==", 1, true), "a part that fails breaks the report")
 expect(text:find("kali smoke ''' fence", 1, true) and not text:find("```", 1, true),
     "the report holds a ```, which would close the block the issue pastes it in")
+-- What the game hides, as this player's game does it: its restrictions on now, the ones forced for testing, the
+-- events whose payload came with something hidden since login, the most first; one that hid nothing isn't counted.
+do
+    local function hear()
+    end
+    ns.On("KALI_SMOKE_HIDDEN", hear)
+    ns.On("KALI_SMOKE_HIDDEN_TOO", hear)
+    F.Fire("KALI_SMOKE_HIDDEN", F.SECRET)
+    F.Fire("KALI_SMOKE_HIDDEN", { F.SECRET })
+    F.Fire("KALI_SMOKE_HIDDEN_TOO", "seen", F.SECRET)
+    F.Fire("KALI_SMOKE_HIDDEN_TOO", "seen")
+    ns.Off("KALI_SMOKE_HIDDEN", hear)
+    ns.Off("KALI_SMOKE_HIDDEN_TOO", hear)
+    F.restrictions[Enum.AddOnRestrictionType.Map] = 2
+    F.cvars.addonMapRestrictionsForced = "1"
+    local report = ns.Report.Text()
+    F.restrictions, F.cvars.addonMapRestrictionsForced = {}, nil
+    local counts = ns.HiddenCounts()
+    local most, less = report:find("KALI_SMOKE_HIDDEN 2", 1, true), report:find("KALI_SMOKE_HIDDEN_TOO 1", 1, true)
+    expect(counts.KALI_SMOKE_HIDDEN == 2 and counts.KALI_SMOKE_HIDDEN_TOO == 1 and most and less and most < less
+        and report:find("== hidden values ==\nrestricted now: Map\nforced for testing: 1 of 6\npayloads hidden since "
+            .. "login: ", 1, true),
+        "the report doesn't say the game's restrictions on, the ones forced, or the events whose payload it hid, the "
+        .. "most first")
+end
 -- The link: a new issue, its title to finish, a line asking what happened, a block to paste the report in. Never the
 -- report itself, which runs past what a link carries (Ikar, 2026-11-11), and only what an address carries.
 local L = ns.L
@@ -551,6 +679,36 @@ wasDebug = dev.debug
 slash("debug on")
 expect(dev.debug == true, "debug on leaves it off")
 slash(wasDebug and "debug on" or "debug off")
+-- A word the addon doesn't know goes to its test addon's commands, with what follows it, the saved data or not; the
+-- game's restrictions forced are put on there alone, never by the addon players get (Ikar 2026-12-07).
+do
+    local tests, heard = _G[ADDON .. "Tests"], nil
+    _G[ADDON .. "Tests"] = nil
+    mark = #F.printed
+    slash("restrict")
+    local forcedHere = F.cvars.addonCombatRestrictionsForced == "1"
+    local answered = printedSince(mark)
+    _G[ADDON .. "Tests"] = { Commands = { kalismoke = function(rest)
+        heard = rest
+    end } }
+    slash("kalismoke given words")
+    -- a word mistyped loads nothing; one of the test addon's loads it (the review of 2026-12-07: any did, for good)
+    local loads, load = 0, C_AddOns.LoadAddOn
+    C_AddOns.LoadAddOn = function(...)
+        loads = loads + 1
+        return load(...)
+    end
+    _G[ADDON .. "Tests"] = nil
+    slash("kalismokenosuchcommand")
+    local mistyped = loads
+    slash("restrict")
+    C_AddOns.LoadAddOn = load
+    _G[ADDON .. "Tests"] = tests
+    expect(not forcedHere and answered, "the addon players get puts the game's restrictions forced on, or says nothing")
+    expect(heard == "given words", "a word the addon doesn't know isn't handed to its test addon's commands")
+    expect(mistyped == 0 and loads == 1, "a word mistyped loads the test addon, or one of its words doesn't: "
+        .. mistyped .. ", " .. loads)
+end
 -- The in-game tests' result is kept, for the report.
 local tests, last = _G[ADDON .. "Tests"], dev.lastTests
 _G[ADDON .. "Tests"] = { Run = function()

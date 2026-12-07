@@ -397,8 +397,17 @@ end
 function frameMethods:GetBottom()
     return self:GetTop() and self.top - (self.height or 0)
 end
+-- An attribute set fires OnAttributeChanged, its name in lower case, as the game's does; an addon's script, so run
+-- insecurely whoever set it, the game's restricted code too (the HUD's fake counts that running in F.restricted).
 function frameMethods:SetAttribute(key, value)
     self.attributes[key] = value
+    local restricted = F.restricted
+    F.restricted = restricted and 0
+    local ok, err = pcall(F.RunScript, self, "OnAttributeChanged", type(key) == "string" and key:lower() or key, value)
+    F.restricted = restricted
+    if not ok then
+        error(err, 0)
+    end
 end
 function frameMethods:GetAttribute(key)
     return self.attributes[key]
@@ -630,6 +639,27 @@ F.SECRET = setmetatable({}, { __tostring = secretError("convert to a string"), _
     __unm = secretError("perform arithmetic on"), __len = secretError("get the length of") })
 function issecretvalue(v)
     return rawequal(v, F.SECRET)
+end
+-- The game's restrictions of addons, each Inactive (0), Activating (1) or Active (2), RestrictedActionsDocumentation's:
+-- F.restrictions[type], for the ones a test puts on.
+F.restrictions = {}
+C_RestrictedActions = {
+    GetAddOnRestrictionState = function(t)
+        return F.restrictions[t] or 0
+    end,
+}
+-- A table hidden whole: none in the fake, which hides a table's values one by one.
+function issecrettable()
+    return false
+end
+-- The game's own way to make values secret, which an addon may call (FrameScriptDocumentation): the tests that run in
+-- game too make their hidden values with it.
+function secretwrap(...)
+    local out = {}
+    for i = 1, select("#", ...) do
+        out[i] = F.SECRET
+    end
+    return unpack(out, 1, select("#", ...))
 end
 
 C_Timer = {
@@ -1538,6 +1568,7 @@ Enum.QuestFrequency = { Default = 0, Daily = 1, Weekly = 2, ResetByScheduler = 3
 Enum.QuestClassification = { Important = 0, Legendary = 1, Campaign = 2, Calling = 3, Meta = 4, Recurring = 5, Questline = 6,
     Normal = 7, BonusObjective = 8, Threat = 9, WorldQuest = 10 }
 Enum.RelativeContentDifficulty = { Trivial = 0, Easy = 1, Fair = 2, Difficult = 3, Impossible = 4 }
+Enum.AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 }
 Enum.UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 }
 Constants = {
     QuestConsts = { QUEST_INFO_ELITE_ID = 1, QUEST_INFO_DUNGEON_ID = 81, QUEST_INFO_PVP_ID = 41, QUEST_INFO_RAID_ID = 62 },
@@ -1566,6 +1597,14 @@ C_TradeSkillUI = {
     end,
     OpenRecipe = function(id)
         F.openedRecipe = id
+    end,
+    -- (the professions window: no profession open, 0 as the game's own "none"; none's page opened, as for a character
+    -- with no crafting profession. KaLi Recipe's fake has its own profession open.)
+    OpenTradeSkill = function()
+        return false
+    end,
+    GetBaseProfessionInfo = function()
+        return { professionID = 0, professionName = "", skillLevel = 0, maxSkillLevel = 0, skillModifier = 0 }
     end,
 }
 C_Item = {
@@ -1811,6 +1850,13 @@ C_CVar = {
         if value then
             return value, "1", false, true, false, false, false
         end
+    end,
+    GetCVar = function(name)
+        return F.cvars[name]
+    end,
+    SetCVar = function(name, value)
+        F.cvars[name] = tostring(value)
+        return true
     end,
 }
 -- Atlases the client has: all but F.missingAtlases, the lock and the quest log's with their real sizes.

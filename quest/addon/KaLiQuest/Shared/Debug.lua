@@ -100,8 +100,29 @@ function Debug.TraceEvent(event, ...)
     push(stamp() .. " [event] " .. event .. " " .. table.concat(parts, ", "))
 end
 
--- Every error is kept, counted by message, up to ERRORS_MAX distinct ones. The player sees one chat line per
--- session, and the game's own error handler gets it too, so BugSack catches it.
+-- The game's restrictions of addons on now, starting ones too (RestrictedActionsDocumentation: a fight the player
+-- affects, an encounter, a Mythic+ key, a PvP match, a map, chat), by the game's names in its order. What it hides
+-- from addons follows them: an error under one may be a value it hid (a player's of 2026-12-06, in a fight).
+function Debug.Restrictions()
+    local types, on = Enum and Enum.AddOnRestrictionType, {}
+    if type(types) ~= "table" or not C_RestrictedActions then
+        return on
+    end
+    for name, value in pairs(types) do
+        local state = ns.Call(C_RestrictedActions.GetAddOnRestrictionState, value)
+        if type(state) == "number" and state > 0 then
+            on[#on + 1] = name
+        end
+    end
+    table.sort(on, function(a, b)
+        return types[a] < types[b]
+    end)
+    return on
+end
+
+-- Every error is kept, counted by message, up to ERRORS_MAX distinct ones, with how many times it came under each of
+-- the game's restrictions, or none. The player sees one chat line per session, and the game's own error handler gets
+-- it too, so BugSack catches it.
 function Debug.Error(err, stack)
     local msg = tostring(err)
     local d = dev()
@@ -124,6 +145,15 @@ function Debug.Error(err, stack)
         end
         e.count = e.count + 1
         e.last = date("%Y-%m-%d %H:%M:%S")
+        local under = type(e.under) == "table" and e.under or {}
+        e.under = under
+        local on = Debug.Restrictions()
+        if #on == 0 then
+            under.none = (tonumber(under.none) or 0) + 1
+        end
+        for _, name in ipairs(on) do
+            under[name] = (tonumber(under[name]) or 0) + 1
+        end
         if d.debug then
             push(stamp() .. " [error] " .. msg)
         end
@@ -136,6 +166,31 @@ function Debug.Error(err, stack)
     if handler then
         pcall(handler, msg .. "\n" .. tostring(stack))
     end
+end
+
+-- How many times an error came under each restriction, the game's order, none last: "  under Combat 2, none 1".
+local function underText(under)
+    if type(under) ~= "table" then
+        return ""
+    end
+    local types = Enum and Enum.AddOnRestrictionType or {}
+    local names = {}
+    for name in pairs(under) do
+        names[#names + 1] = tostring(name)
+    end
+    local function rank(name)
+        return name == "none" and math.huge or tonumber(types[name]) or 1000
+    end
+    table.sort(names, function(a, b)
+        if rank(a) ~= rank(b) then
+            return rank(a) < rank(b)
+        end
+        return a < b
+    end)
+    for i, name in ipairs(names) do
+        names[i] = name .. " " .. tostring(under[name])
+    end
+    return #names > 0 and "  under " .. table.concat(names, ", ") or ""
 end
 
 -- The latest first, then the most frequent. Dates sort as text, being year first.
@@ -158,8 +213,8 @@ function Debug.ErrorsText()
     local lines = {}
     for i, x in ipairs(list) do
         local e = x.e
-        lines[i] = string.format("x%d  first %s  last %s  v%s\n%s\n%s\n", x.count, tostring(e.first), tostring(e.last or "?"),
-            tostring(e.version or "?"), x.msg, tostring(e.stack or ""))
+        lines[i] = string.format("x%d  first %s  last %s  v%s%s\n%s\n%s\n", x.count, tostring(e.first),
+            tostring(e.last or "?"), tostring(e.version or "?"), underText(e.under), x.msg, tostring(e.stack or ""))
     end
     return #lines > 0 and table.concat(lines, "\n") or "(none)"
 end

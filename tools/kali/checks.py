@@ -23,8 +23,8 @@ from pathlib import Path
 
 from kali import labels
 from kali.game import (atlas_names, blizzard_enums, doc_event_names, doc_function_names, doc_method_names,
-                       documented_enums, global_api_names, map_types, modified_click_defaults, secret_functions,
-                       ui_source_names)
+                       documented_enums, global_api_names, map_types, modified_click_defaults, secret_events,
+                       secret_functions, refused_functions, ui_source_names)
 from kali.paths import ROOT, use_pylib
 
 use_pylib()
@@ -307,6 +307,95 @@ def secret_problems(sources):
             line = code.count("\n", 0, m.start()) + 1
             problems.append(f"secret: {rel(path)}:{line}: {m.group(1)} may answer with a secret value "
                             f"({', '.join(sorted(kinds))}): read it through ns.Plain")
+    return problems, looked
+
+
+def refused_problems(sources):
+    """No function that refuses an addon what the game hides, with an error and not a hidden value
+    (game.refused_functions: an aura, "Auras cannot be accessed when secret while tainted", Ikar's error log of
+    2026-12-07), is called but through ns.Call, which gives nil for a refusal: ns.Call(C_UnitAuras.GetAuraDataByIndex,
+    "player", i). Returns the problems and how many such calls it looked at."""
+    functions = refused_functions()
+    problems, looked = [], 0
+    for path in sources:
+        code = strip_lua(path.read_text(encoding="utf-8"))
+        for m in re.finditer(r"(?<![\w.:])((?:C_\w+\.)?[A-Za-z_]\w*)(?=\s*[(,])", code):
+            kinds = functions.get(m.group(1))
+            if not kinds:
+                continue
+            looked += 1
+            if code[m.end():].lstrip().startswith(",") and re.search(r"\bns\.Call\(\s*$", code[:m.start()]):
+                continue
+            line = code.count("\n", 0, m.start()) + 1
+            problems.append(f"refused: {rel(path)}:{line}: {m.group(1)} refuses with an error what the game hides "
+                            f"({', '.join(sorted(kinds))}): call it through ns.Call")
+    return problems, looked
+
+
+# A frame told to send an event: frame:RegisterEvent("E"), frame:RegisterUnitEvent("E", unit), or through pcall,
+# pcall(frame.RegisterEvent, frame, event). The event's name as a string, or a name it's held in, known at run time.
+REGISTERS = re.compile(r'[:.]Register(?:Unit)?Event(?!\w)\s*(?:\(\s*|,\s*[\w.]+\s*,\s*)(?:"(\d+)"|([A-Za-z_][\w.]*))')
+# The shared code's filter of what the game hid, called (not defined); or the shared dispatcher, which hands every
+# payload on through it (ns.Fire).
+HANDS_ON = re.compile(r"(?<!function )(?<![\w.])ns\.(?:Payload(?:Of)?|Fire)\(")
+# Lua's blocks, in code without strings or comments: what opens one, what closes it.
+BLOCK_WORDS = re.compile(r"\b(function|if|do|repeat|end|until)\b")
+
+
+def lua_function_body(code, start):
+    """The text of the function whose keyword `function` is at `start`, to its `end`; None when it never ends."""
+    depth = 0
+    for m in BLOCK_WORDS.finditer(code, start):
+        depth += 1 if m.group(1) in ("function", "if", "do", "repeat") else -1
+        if depth == 0:
+            return code[start:m.end()]
+    return None
+
+
+def on_event_body(code, strings, frame):
+    """The body of frame `frame`'s OnEvent handler, as this file sets it (frame:SetScript("OnEvent", handler), the
+    handler a function written there, or one of this file's by its name, wrapped or not: ns.Guarded(name)); None when
+    this file sets none it can read."""
+    for m in re.finditer(rf'(?<![\w.]){re.escape(frame)}\s*:\s*SetScript\(\s*"(\d+)"\s*,\s*', code):
+        if strings[int(m.group(1))] != "OnEvent":
+            continue
+        rest = code[m.end():]
+        if re.match(r"function\b", rest):
+            return lua_function_body(code, m.end())
+        expression = re.match(r"[^()]*(?:\([^()]*\))?", rest).group(0)
+        for name in reversed(re.findall(r"[A-Za-z_]\w*", expression)):
+            d = re.search(rf"(?:\bfunction\s+{name}\s*\(|(?<![\w.]){name}\s*=\s*function\b)", code)
+            if d:
+                return lua_function_body(code, code.index("function", d.start()))
+    return None
+
+
+def hidden_payload_problems(sources):
+    """Every frame told to send an event whose payload the game may hide (game.secret_events: UNIT_AURA's, hidden as
+    a fight starts, was a player's error of 2026-12-06), or one named only at run time, hands the payload on through
+    ns.Payload in its own OnEvent handler, which gives the handlers nil in place of what's hidden: the shared ns.On's
+    (ns.Fire), KaLi HUD's Infos.OnPlayer. A call of it anywhere else in the file passed a frame that hands it on raw
+    (the review of 2026-12-07). Returns the problems and how many such registrations it looked at."""
+    events = secret_events()
+    problems, looked = [], 0
+    for path in sources:
+        strings = []
+        code = strip_lua(path.read_text(encoding="utf-8"), strings)
+        for m in REGISTERS.finditer(code):
+            event = strings[int(m.group(1))] if m.group(1) is not None else None
+            if event is not None and event not in events:
+                continue
+            looked += 1
+            frame = re.search(r"([A-Za-z_][\w.]*)$", code[:m.start()])
+            body = frame and on_event_body(code, strings, frame.group(1))
+            if body and HANDS_ON.search(body):
+                continue
+            line = code.count("\n", 0, m.start()) + 1
+            what = (f"{event} may come with its payload hidden ({', '.join(sorted(events[event]))})" if event
+                    else f"the event in {m.group(2)}, named at run time, may come with its payload hidden")
+            where = "its frame's OnEvent handler" if body else "its frame's OnEvent handler, which this file doesn't set"
+            problems.append(f"hidden: {rel(path)}:{line}: {what}: hand it on through ns.Payload in {where}, or "
+                            "register it with ns.On")
     return problems, looked
 
 
@@ -628,8 +717,21 @@ def static_checks(addon, sources, shipped, needs_path, runner):
         print(f"secret: {hidden} calls whose result the game may hide, {len(problems)} not read through ns.Plain")
         return problems
 
+    def hidden():
+        problems, looked = hidden_payload_problems(shipped)
+        print(f"hidden: {looked} frames told to send an event whose payload the game may hide, {len(problems)} not "
+              "handing it on through ns.Payload")
+        return problems
+
+    def refused():
+        problems, looked = refused_problems(shipped)
+        print(f"refused: {looked} calls of what refuses with an error what the game hides, {len(problems)} not "
+              "through ns.Call")
+        return problems
+
     out = StaticChecks([("api", api), ("globals", globals_), ("methods", methods), ("enums", enums),
-                        ("needs", needs_), ("package", package), ("nan", nan), ("secret", secret)])
+                        ("needs", needs_), ("package", package), ("nan", nan), ("secret", secret),
+                        ("hidden", hidden), ("refused", refused)])
     out.found = found
     return out
 

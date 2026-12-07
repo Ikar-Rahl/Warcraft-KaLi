@@ -9,6 +9,8 @@
 
 Shared\Harness.lua
 Shared\Locales.lua
+Shared\Hidden.lua
+Shared\Commands.lua
 FakeWorld.lua
 Test_DB.lua
 Test_Categories.lua

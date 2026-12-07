@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).
+- The bug report says what the game hides from addons: which of its restrictions are on, and which events came with hidden values since login. Each error it keeps says under which restriction it came.
+
 ## 0.9.3 (2026-12-02)
 
 - **Cost and profit, with Auctionator:** the recipe's page shows **To Craft:** and **Profit:** under its reagents, as the professions window does with Auctionator: its prices, worked out the same way (a reagent at the lower of its vendor and auction prices, the product sold at auction for as many as one craft makes, less the house's cut), its warnings, its words and its options. Drawn again after an Auctionator scan. If a future Auctionator changes what the page reads, the lines go rather than show a wrong sum; a line in chat says so once, naming Auctionator and what changed, and the bug report carries it.

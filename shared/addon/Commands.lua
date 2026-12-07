@@ -63,6 +63,44 @@ Commands.Add("clear", function()
 end, true)
 Commands.Add("test", runTests, true)
 
+-- The game's own settings for testing addons (Blizzard's CVars list): each makes it restrict addons, and hide values
+-- from them, all the time, as in a fight, an encounter, a Mythic+ key, a PvP match, on a restricted map or in chat
+-- lockdown. The test addon puts them on and off (its /restrict); the report says how many are on, whoever did it.
+Commands.RESTRICTIONS = { "addonCombatRestrictionsForced", "addonEncounterRestrictionsForced",
+    "addonChallengeModeRestrictionsForced", "addonPvPMatchRestrictionsForced", "addonMapRestrictionsForced",
+    "addonChatRestrictionsForced" }
+-- How many of them are on, of how many.
+function Commands.Forced()
+    local on = 0
+    for _, name in ipairs(Commands.RESTRICTIONS) do
+        if ns.Call(C_CVar.GetCVar, name) == "1" then
+            on = on + 1
+        end
+    end
+    return on, #Commands.RESTRICTIONS
+end
+
+-- A word the addon doesn't know may be one of its test addon's commands (<Addon>Tests.Commands), for testing alone and
+-- never in the addon players get (Ikar 2026-12-07: "I would prefer it in my test addon, not on the public one"): the
+-- test addon is loaded for it where it's installed, for one of its words alone (TEST_WORDS, which a test of
+-- shared/tests/Commands.lua checks against its commands): a word mistyped loaded it whole for the session (the review
+-- of 2026-12-07).
+Commands.TEST_WORDS = { restrict = true }
+local function testCommand(cmd)
+    if cmd == "" then
+        return nil
+    end
+    if not _G[ADDON .. "Tests"] then
+        if not Commands.TEST_WORDS[cmd] then
+            return nil
+        end
+        ns.Call(C_AddOns.LoadAddOn, ADDON .. "_Tests")
+    end
+    local tests = _G[ADDON .. "Tests"]
+    local commands = type(tests) == "table" and tests.Commands
+    return type(commands) == "table" and commands[cmd] or nil
+end
+
 -- id: the SlashCmdList key ("KALIQUEST"); slashes: { "/kq", "/kaliquest" }. o.ready() says whether the saved data
 -- has loaded and been accepted; o.unknown(word) answers a word no command has.
 function Commands.Register(id, slashes, o)
@@ -72,12 +110,15 @@ function Commands.Register(id, slashes, o)
     SlashCmdList[id] = function(input)
         local cmd, rest = (input or ""):match("^[ \t]*([^ \t]*)[ \t]*(.-)[ \t]*$")
         cmd = cmd:lower()
-        local fn = COMMANDS[cmd]
+        local fn, anytime = COMMANDS[cmd], ANYTIME[cmd]
+        if not fn then
+            fn, anytime = testCommand(cmd), true
+        end
         if not fn then
             o.unknown(cmd)
             return
         end
-        if not ANYTIME[cmd] and not o.ready() then
+        if not anytime and not o.ready() then
             say(string.format(L.DB_REFUSED, tostring(ns.disabled)))
             return
         end
