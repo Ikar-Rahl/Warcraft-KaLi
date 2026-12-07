@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Toggle macros:** in the macro editor, the left and the right click can each be a « Toggle ». A click runs its commands to switch on and the macro wears the icon you picked for it (« Icon once on »); the next runs its commands to switch off and its own icon comes back. One button on at a time: switching the other on switches this one off first. It works in combat too, what's on is remembered, and the tooltip says which is on.
+- **Show value:** an element's « Show » has a third box, « Show value », after « Show name » and « Show icon »: a profession can show its icon alone, without its skill. It's greyed where there's no value to show: a folder, a macro, a note, another addon's launcher.
+- A click on a profession opens its own page of the professions window, and closes it while it shows; for one the game has no page of (herbalism, skinning, fishing…), the professions book as before.
+- What a locked folder holds says so on its tooltip's last line (« Locked macro », « Locked info »…), and dragging one out says it makes a copy you can edit.
+- Fixed: errors while the game restricts addons (in a fight, an encounter, a Mythic+ key, a PvP match): reading your auras (« Auras cannot be accessed when secret while tainted »), looking for other addons' minimap buttons (« Attempt to access forbidden object »), and reading the calendar's events (« attempt to compare field 'calendarType' »).
+- Lighter while the game hides your auras: the attributes no longer ask for 255 of them at each read.
+- Fixed: the folded chat's text-to-speech button no longer takes clicks while hidden.
+- Your settings are saved in a new format, brought up to date once: what this version can't use is set aside, never deleted, and comes back when a version that can use it opens them. Settings texts exported by an older version are brought up to date when imported. **Going back to 0.9.6 or older afterwards turns the HUD off** until you update again.
 - Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).
 - The bug report says what the game hides from addons: which of its restrictions are on, and which events came with hidden values since login. Each error it keeps says under which restriction it came.
 

@@ -201,30 +201,35 @@ end
 -- leaves the HUD (removal). What changes it is one action each, undone from the bar's menu.
 -- How it shows, the same for every element but a separator (Ikar 2026-12-02: "All shoudl have the same exact basic
 -- functionality ... User shoudl not have to care what category an element is to understand what they can or cannot do
--- with it"): « Affichage », its name shown, its icon shown ("So 2 checkbos, show name, show icon"; Hub.Shows), then
--- « Renommer… » and « Changer l'icône… ». Greyed where they can't change, the tooltip saying why: another's frame, a
--- locked folder's (Hub.Unchangeable); the icon's box with no icon yet; the box that would leave it showing nothing.
+-- with it"): « Affichage », its name shown, its icon shown ("So 2 checkbos, show name, show icon"; Hub.Shows), its
+-- value shown (Ikar 2026-12-07: "some like the professions may be used just with the icon"), then « Renommer… » and
+-- « Changer l'icône… ». Greyed where they can't change, the tooltip saying why: another's frame, a locked folder's
+-- (Hub.Unchangeable); the icon's box with no icon yet; the value's with no value (a folder, a macro, a launcher); the
+-- box that would leave it showing nothing.
 -- Each one action, undone from the bar's menu. The boxes' grey is asked again each time the menu is drawn: a box
--- ticked keeps the menu open, and one unticked can leave the other the last it shows (it had stayed usable, and
+-- ticked keeps the menu open, and one unticked can leave another the last it shows (it had stayed usable, and
 -- unticked, the element then showing nothing but for Hub.Shows' fallback).
 local function lookEntries(name)
     local e = Hub.Entry(name)
     local obj = e and e.obj or {}
     local why = Hub.Unchangeable(name)
+    -- what of it shows, by its box
+    local function showing(which)
+        local n, i, v = Hub.Shows(name)
+        return ({ name = n, icon = i, value = v })[which], n, i, v
+    end
     -- why a box can't be clicked now, nil where it can
     local function cannot(which)
         if why then
             return why
         elseif which == "icon" and not (Hub.ChosenIcon(name) ~= nil or type(obj.atlas) == "string" or obj.icon ~= nil) then
             return L.LOOK_NO_ICON_TIP
+        elseif which == "value" and (Hub.Value(obj) == nil or e and (e.isFolder or e.isMacro)) then
+            return L.LOOK_NO_VALUE_TIP
         end
-        -- (no value: the one of the two it shows alone can't be hidden)
-        local n, i = Hub.Shows(name, obj)
-        local shown = i
-        if which == "name" then
-            shown = n
-        end
-        if shown and n ~= i and Hub.Value(obj) == nil then
+        -- (what it shows alone can't be hidden)
+        local shown, n, i, v = showing(which)
+        if shown and not ((which ~= "name" and n) or (which ~= "icon" and i) or (which ~= "value" and v)) then
             return L.LOOK_LAST_TIP
         end
     end
@@ -237,25 +242,17 @@ local function lookEntries(name)
                 return cannot(which)
             end,
             checked = function()
-                local n, i = Hub.Shows(name)
-                if which == "name" then
-                    return n
-                end
-                return i
+                return (showing(which))
             end,
             func = function()
-                local n, i = Hub.Shows(name)
-                local on = i
-                if which == "name" then
-                    on = n
-                end
-                ns.History.Do("edit", name, Hub.SetShows, name, which, not on)
+                ns.History.Do("edit", name, Hub.SetShows, name, which, not showing(which))
             end }
     end
     return {
         { text = L.LOOK, held = true, items = {
             box(L.LOOK_NAME, "name"),
             box(L.LOOK_ICON, "icon"),
+            box(L.LOOK_VALUE, "value"),
         } },
         { text = L.ITEM_RENAME, held = true, disabled = why ~= nil, tooltip = why, func = function()
             Hub.AskName(name)
@@ -445,11 +442,7 @@ end
 -- for each?"): ours an information; another addon's object its launcher or its information (LibDataBroker's own two
 -- kinds), its map button; Blizzard's widget; a folder, a macro, a note, a separator. None says « (KaLi HUD) », those
 -- KaLi HUD brought neither (Ikar 2026-11-17: "remove the (kali hud) from type"). Nil for no element.
-function Menus.TypeOf(name)
-    local e = name and Hub.Entry(name)
-    if not e then
-        return nil
-    end
+local function kindOf(name, e)
     if e.isCopy then
         return L.TYPE_COPY
     elseif e.ours then
@@ -468,6 +461,35 @@ function Menus.TypeOf(name)
         return L.TYPE_MAP_BUTTON
     end
     return type(e.obj) == "table" and e.obj.type == "launcher" and L.TYPE_LAUNCHER or L.TYPE_ADDON_INFO
+end
+-- What stands in a locked folder, made again at each login and never changed, says so, whatever it is, as a locked
+-- folder does (Ikar 2026-12-07: "the macro is not written locked macro, just macro, which is missleading"; "it shoudl
+-- be the same for everything in a locked folder"; "Type : Macro verrouillée"): each kind a locked folder holds, its
+-- word. Its copy dragged out of it is the player's, its own kind.
+local LOCKED = { TYPE_OURS = "TYPE_LOCKED_OURS", TYPE_MACRO = "TYPE_LOCKED_MACRO", TYPE_NOTE = "TYPE_LOCKED_NOTE",
+    TYPE_SEPARATOR = "TYPE_LOCKED_SEPARATOR", TYPE_FOLDER = "TYPE_LOCKED_FOLDER" }
+function Menus.TypeOf(name)
+    local e = name and Hub.Entry(name)
+    if not e then
+        return nil
+    end
+    local kind = kindOf(name, e)
+    if ns.Seeds.InLockedFolder(name) then
+        for plain, locked in pairs(LOCKED) do
+            if kind == L[plain] then
+                return L[locked]
+            end
+        end
+    end
+    return kind
+end
+
+-- The drag's hint, the slots unlocked: out of a locked folder, it makes a copy, the player's to change.
+function Menus.DragHint(name)
+    if ns.InCombat() then
+        return L.HINT_DRAG_COMBAT
+    end
+    return ns.Seeds.InLockedFolder(name) and L.HINT_DRAG_COPY or L.HINT_DRAG_SLOT
 end
 
 -- Its type's line (TypeOf), muted, the tooltip's last (Ikar 2026-11-17: "make type last").
@@ -490,7 +512,7 @@ function Menus.AddHints(tooltip, name)
         tooltip:AddLine(L.HINT_HUB_MENU, 0.5, 0.5, 0.5, true)
     end
     if not Hub.IsLocked() then
-        tooltip:AddLine(ns.InCombat() and L.HINT_DRAG_COMBAT or L.HINT_DRAG_SLOT, 0.5, 0.5, 0.5, true)
+        tooltip:AddLine(Menus.DragHint(name), 0.5, 0.5, 0.5, true)
     end
     Menus.AddType(tooltip, name)
 end

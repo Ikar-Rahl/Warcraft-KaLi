@@ -123,6 +123,38 @@ for _, spec in ipairs(FOLDERS) do
     LOCKED[#LOCKED + 1] = spec
 end
 
+-- A locked folder of another addon's (Ikar 2026-11-23: "In the future, extensions may create their own"; 2026-12-07:
+-- "The test addon can add element to the info bar ? It own folder, toggle macros ?", then "I am fine it bein a locked
+-- folder"): `spec` { role, name (a function), icon } as ours, its list's look and how it opens ours' unless it says;
+-- `contents` its list, as Seeds.Contents' (a macro's fields, its seed its key, a toggle's too; `isOn`, a function that
+-- says which of a toggle's buttons is on as the game has it, read at each login in place of what was saved: what the
+-- game forgets when it closes). Given as that addon
+-- loads, before the login, when the locked folders are made (Seeds.Run): at the inner end of the bar's left side, after
+-- ours, and made at each login as ours are. A login without that addon leaves it as it was, the player's. Given again,
+-- it replaces the first. KaLi HUD's tests' « Tests » (KaLiHUD_Tests/Folder.lua).
+function Seeds.Register(spec, contents)
+    local old = SPECS[spec.role]
+    if old and not old.extension then
+        error("Seeds.Register: " .. tostring(spec.role) .. " is one of KaLi HUD's own")
+    end
+    spec.style, spec.flow, spec.perLine = spec.style or "text", spec.flow or "vertical", spec.perLine or PER_LINE
+    spec.dir = spec.dir or "upright"
+    if spec.iconOnly == nil then
+        spec.iconOnly = true
+    end
+    spec.locked, spec.extension = true, true
+    local at = #LOCKED + 1
+    for i, other in ipairs(LOCKED) do
+        if other == old then
+            at = i
+        end
+    end
+    spec.index = 100 + at
+    LOCKED[at] = spec
+    SPECS[spec.role] = spec
+    Seeds.Contents[spec.role] = contents
+end
+
 -- Each emote's slash command by its token, as the chat menu names them (Blizzard_ChatFrameBase's EMOTEn_TOKEN and
 -- EMOTEn_CMD1, n up to MAXEMOTEINDEX, not all of them there).
 local function emoteCommands()
@@ -170,9 +202,15 @@ function Seeds.ContentsOf(role)
             list[#list + 1] = { sep = true, name = type(name) == "string" and name ~= "" and name or nil,
                 line = entry.line, when = entry.when }
         elseif type(entry) == "table" then
-            list[#list + 1] = { name = entry.name, icon = entry.icon, text = entry.text, right = entry.right,
+            local m = { name = entry.name, icon = entry.icon, text = entry.text, right = entry.right,
                 leftDesc = entry.leftDesc, rightDesc = entry.rightDesc,
                 seed = role .. ":" .. tostring(entry.seed or entry.text) }
+            -- a toggle's (UI/Hub/Macros.lua)
+            for _, key in ipairs(ns.Macros.TOGGLE_KEYS) do
+                m[key] = entry[key]
+            end
+            m.isOn = type(entry.isOn) == "function" and entry.isOn or nil
+            list[#list + 1] = m
         else
             list[#list + 1] = entry
         end
@@ -330,6 +368,9 @@ end
 -- A macro's fields as saved against those it's made with.
 local MACRO_FIELDS = { "name", "icon", "text", "macro", "note", "right", "tip", "leftDesc", "rightDesc", "iconOnly",
     "nameOnly", "seed" }
+for _, key in ipairs(ns.Macros.TOGGLE_KEYS) do
+    MACRO_FIELDS[#MACRO_FIELDS + 1] = key
+end
 local function differs(m, spec)
     for _, key in ipairs(MACRO_FIELDS) do
         if m[key] ~= spec[key] then
@@ -381,6 +422,19 @@ local function sync(id, role, made)
                 name = ns.Macros.Create(entry)
             elseif differs(ns.Macros.Get(name), entry) then
                 ns.Macros.Restore(name, entry)
+            end
+            -- which is on as the game has it, a saved one no longer so (the « Tests » folder's restrictions, which the
+            -- game forgets when it closes: its icon lit, they were off; the review of 2026-12-07); one that errs, as saved
+            local m = entry.isOn and ns.Macros.Get(name)
+            if m then
+                local ok, on = pcall(entry.isOn)
+                if ok then
+                    on = (on == "left" or on == "right") and m[on .. "Toggle"] and on or nil
+                    if m.on ~= on then
+                        m.on = on
+                        ns.Macros.Refresh(name)
+                    end
+                end
             end
             add(name)
         else
@@ -466,8 +520,13 @@ function Seeds.Copy(name)
     end
     local m = ns.Macros.Get(name)
     if m then
-        return ns.Macros.Create({ name = m.name, icon = m.icon, text = m.text, macro = m.macro, note = m.note,
-            right = m.right, tip = m.tip, leftDesc = m.leftDesc, rightDesc = m.rightDesc })
+        local spec = { name = m.name, icon = m.icon, text = m.text, macro = m.macro, note = m.note,
+            right = m.right, tip = m.tip, leftDesc = m.leftDesc, rightDesc = m.rightDesc }
+        -- a toggle's too, off (UI/Hub/Macros.lua)
+        for _, key in ipairs(ns.Macros.TOGGLE_KEYS) do
+            spec[key] = m[key]
+        end
+        return ns.Macros.Create(spec)
     elseif ns.Separators.IsId(name) then
         return ns.Separators.Make({ name = ns.Separators.Name(name), line = ns.Separators.StartsLine(name) })
     end

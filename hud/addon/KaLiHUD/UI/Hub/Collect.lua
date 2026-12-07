@@ -48,20 +48,28 @@ end
 
 -- A frame another addon made into a button on the map: named and its own (the game's are secure), clickable,
 -- button-sized. Pins (numbered), LibDBIcon's (put away) and ours are left alone.
-local function isButton(f)
+local function looksLikeButton(f)
     -- A forbidden frame (a nameplate's, the game's own secrets) answers nothing but that it is one: asked first.
     if type(f) ~= "table" or not f.IsForbidden or f:IsForbidden() then
-        return false
+        return nil
     end
     local name = f.GetName and f:GetName()
     if type(name) ~= "string" or name:find("^LibDBIcon10_") or name:find("^KaLiHUD") or name:find("%d$") then
-        return false
+        return nil
     end
     if issecurevariable(_G, name) or f:IsProtected() or not f:IsMouseEnabled() then
-        return false
+        return nil
     end
     local w, h = f:GetWidth(), f:GetHeight()
-    return w >= SMALLEST and h >= SMALLEST and w <= LARGEST and h <= LARGEST
+    return w >= SMALLEST and h >= SMALLEST and w <= LARGEST and h <= LARGEST and name or nil
+end
+-- The name of a frame that looks like a minimap button, nil for any other. Asked of another addon's frames and the
+-- game's, each guarded on its own: one the game forbids all the same, while it restricts addons, errs at what's asked
+-- of it though it said it isn't forbidden, and stopped the whole look (Ikar's error log of 2026-12-07, "calling
+-- 'GetParent' on bad self (Attempt to access forbidden object"): it's none.
+local function buttonName(f)
+    local ok, name = pcall(looksLikeButton, f)
+    return ok and name or nil
 end
 
 -- A name a player reads: the frame's, without what says it's a button on the map.
@@ -295,8 +303,10 @@ local function eachChild(parent, fn)
     end
     local f = EnumerateFrames()
     while f do
-        -- a forbidden frame answers nothing but that it is one (isButton)
-        if not f:IsForbidden() and f:GetParent() == parent then
+        -- a forbidden frame answers nothing but that it is one (buttonName); one forbidden all the same, while the game
+        -- restricts addons, errs at its parent asked: passed over (Ikar's error log of 2026-12-07)
+        local asked, forbidden = pcall(f.IsForbidden, f)
+        if asked and not forbidden and ns.Plain(ns.Call(f.GetParent, f)) == parent then
             fn(f)
         end
         f = EnumerateFrames(f)
@@ -324,7 +334,7 @@ function Collect.Scan()
     for _, parent in ipairs({ _G.Minimap, _G.MinimapBackdrop }) do
         if type(parent) == "table" and parent.GetChildren then
             eachChild(parent, function(f)
-                local name = isButton(f) and f:GetName()
+                local name = buttonName(f)
                 if name and not frames[name] and not ns.db.buttonsLeft[name] then
                     local object = twin(name)
                     if object then

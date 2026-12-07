@@ -1,9 +1,9 @@
 -- How an element shows, the same for every one but a separator (Ikar 2026-12-02: "All shoudl have the same exact basic
 -- functionality. Seperator are an exception ... Folder and macro should have the same menu option. User shoudl not
 -- have to care what category an element is to understand what they can or cannot do with it"; "So 2 checkbos, show
--- name, show icon. 4 combinations"): in its menu « Affichage », its name shown and its icon shown, then « Renommer… »
--- and « Changer l'icône… ». Its value always, where it has one ("the options is never about the value"); never
--- nothing, one with no value keeping what it shows alone, that box greyed saying so; no icon yet, the icon's box greyed
+-- name, show icon. 4 combinations"): in its menu « Affichage », its name shown and its icon shown, its value shown
+-- (Ikar 2026-12-07: "the value is not always necessary"; none: its box greyed saying so), then « Renommer… » and
+-- « Changer l'icône… ». Never nothing, what it shows alone kept, that box greyed saying so; no icon yet, the icon's box greyed
 -- saying how to have one. Greyed saying why for the frames others draw and what a locked folder holds ("fine for
 -- external sources"). Each one action, undone as one; kept where it moves, a reset alone taking them; a look saved the
 -- earlier way read once.
@@ -26,12 +26,19 @@ local function entries(name)
     return look and F.MenuItem(L.LOOK_NAME, look), look and F.MenuItem(L.LOOK_ICON, look),
         F.MenuItem(L.ITEM_RENAME, menu), F.MenuItem(L.ITEM_ICON, menu)
 end
+-- « Affichage »'s value box
+local function valueBox(name)
+    local look = F.MenuItem(L.LOOK, menuOf(name))
+    return look and F.MenuItem(L.LOOK_VALUE, look)
+end
 -- a box ticked or unticked from the menu, where it can be
 local function tick(name, which)
     local n, i = entries(name)
     local box = i
     if which == "name" then
         box = n
+    elseif which == "value" then
+        box = valueBox(name)
     end
     if not (box and box:IsEnabled()) then
         return false
@@ -99,6 +106,38 @@ expect(tick(GOLD, "icon") and ns.db.items[GOLD].showName == nil and ns.db.items[
     and select(2, shows(GOLD)) == text0,
     "gold back as it comes keeps a choice saved")
 
+-- Its value hidden (Ikar 2026-12-07: "some like the professions may be used just with the icon, so the value is not
+-- always necessary"): its icon alone, narrower; one action, undone as one; the icon then the last it shows, its box
+-- greyed saying so; its name shown, the icon's box free again, the name alone without its value.
+local vb = valueBox(GOLD)
+expect(vb and vb.isSelected() and vb:IsEnabled(), "gold's menu hasn't its value's box, ticked")
+expect(tick(GOLD, "value"), "gold's value can't be hidden")
+local icon5, text5, w5 = shows(GOLD)
+n, i = entries(GOLD)
+expect(icon5 and text5 == "" and w5 < w0 and ns.db.items[GOLD].showValue == false and not valueBox(GOLD).isSelected()
+    and not i:IsEnabled() and says(i, L.LOOK_LAST_TIP),
+    "gold told to hide its value keeps it, or its icon can be hidden then: " .. text5)
+History.Undo()
+F.RunTimers()
+expect(select(2, shows(GOLD)) == text0 and ns.db.items[GOLD].showValue == nil, "gold's value hidden isn't one action, undone as one")
+expect(tick(GOLD, "value") and tick(GOLD, "name") and tick(GOLD, "icon") and select(2, shows(GOLD)) == label
+    and not select(1, shows(GOLD)) and not entries(GOLD):IsEnabled(),
+    "gold showing its name alone shows its value, or its name can be hidden: " .. select(2, shows(GOLD)))
+-- (asked anyway, the last stays; a file with the three off: its name)
+Hub.SetShows(GOLD, "name", false)
+expect(select(2, shows(GOLD)) == label, "gold's last shown hidden anyway")
+local hand = ns.db.items[GOLD]
+hand.showName, hand.showIcon, hand.showValue = false, false, false
+Hub.Changed()
+F.RunTimers()
+expect(select(2, shows(GOLD)) == label and not select(1, shows(GOLD)), "gold with nothing to show shows nothing")
+hand.showName, hand.showIcon = true, false
+Hub.Changed()
+F.RunTimers()
+expect(tick(GOLD, "icon") and tick(GOLD, "name") and tick(GOLD, "value") and ns.db.items[GOLD].showValue == nil
+    and ns.db.items[GOLD].showName == nil and ns.db.items[GOLD].showIcon == nil
+    and select(2, shows(GOLD)) == text0, "gold back as it comes keeps its value's choice saved")
+
 -- Renamed: its own name in place of the game's wherever it says it, the bar, its menu's title, a folder's list; its
 -- own name given back, none kept.
 History.Do("rename", GOLD, Hub.Rename, GOLD, "Mes sous")
@@ -137,10 +176,12 @@ ns.IconPicker.Close()
 
 -- Kept where it moves, its place reset, its place saved anew; taken by its reset alone (asked first).
 Hub.Rename(GOLD, "Mes sous")
+Hub.SetShows(GOLD, "value", false)
 Hub.Insert(GOLD, "left", 1)
 Hub.Reset(GOLD)
 Hub.PlaceAt(GOLD, "right", 1)
-expect(Hub.Label(GOLD) == "Mes sous", "gold's own name is lost when it moves, or its place is reset")
+expect(Hub.Label(GOLD) == "Mes sous" and ns.db.items[GOLD].showValue == false,
+    "gold's own name or its value hidden is lost when it moves, or its place is reset")
 Hub.Reset(GOLD)
 expect(Hub.Saved(GOLD) == nil and Hub.Label(GOLD) == "Mes sous",
     "gold with its name alone saved has a place, or lost its name")
@@ -158,6 +199,9 @@ local li, lt = shows(LAUNCHER)
 n, i = entries(LAUNCHER)
 expect(li and lt == "" and not n.isSelected() and i.isSelected() and not i:IsEnabled() and says(i, L.LOOK_LAST_TIP),
     "a launcher showing its icon alone can hide it, or doesn't say why not")
+local lv = valueBox(LAUNCHER)
+expect(lv and not lv.isSelected() and not lv:IsEnabled() and says(lv, L.LOOK_NO_VALUE_TIP),
+    "a launcher's value box can be ticked, or doesn't say it has none")
 expect(tick(LAUNCHER, "name") and tick(LAUNCHER, "icon"), "a launcher's name can't be shown, or its icon hidden then")
 li, lt = shows(LAUNCHER)
 n = entries(LAUNCHER)
@@ -202,6 +246,11 @@ local mn, mi, mr, mc = entries(macro)
 expect(fn and fn.isSelected() and fi and fi.isSelected() and fr and fr:IsEnabled() and fc and fc:IsEnabled()
     and mn and mn.isSelected() and mi and mi.isSelected() and mr and mr:IsEnabled() and mc and mc:IsEnabled(),
     "a folder's or a macro's menu isn't every element's")
+local fv = valueBox(mine)
+Hub.SetShows(mine, "value", false)
+expect(fv and not fv:IsEnabled() and says(fv, L.LOOK_NO_VALUE_TIP) and select(3, Hub.Shows(mine)) == false
+    and (ns.db.items[mine] or {}).showValue == nil and Folders.Get(mine).iconOnly == nil
+    and Folders.Get(mine).nameOnly == nil, "a folder's value box can be ticked, or a value's choice saved for it")
 expect(tick(mine, "name") and Folders.Get(mine).iconOnly == true and ns.db.items[mine].showName == nil
     and tick(macro, "icon") and Macros.Get(macro).nameOnly == true and ns.db.items[macro].showIcon == nil,
     "a folder's or a macro's choice isn't kept in its own record")

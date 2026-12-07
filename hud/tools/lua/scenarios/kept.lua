@@ -77,6 +77,49 @@ expect(came == thornsLine(20), "an aura come, as the game says it, isn't followe
 expect(renewedReadings == 0, "an aura renewed as it was reads sources again: " .. renewedReadings)
 expect(stronger == thornsLine(30), "an aura renewed stronger, as the game says it, isn't followed: " .. stronger)
 expect(gone == none, "an aura gone, as the game says it, isn't followed: " .. gone)
+-- the game hiding the update, as it does when a fight starts, before PLAYER_REGEN_DISABLED (a player's error of
+-- 2026-12-06: its hidden isFullUpdate tested): the update can't be read, so the auras are read anew. The offline Lua
+-- can't fail a test of a hidden value, as the game does: a hidden id stands in, which the game refuses as a table's
+-- key, and the handler would keep as one.
+thorns.points = { 40 }
+F.auras.HELPFUL[#F.auras.HELPFUL + 1] = thorns
+local errorsBefore, hiddenBefore = errors(), ns.HiddenCounts().UNIT_AURA or 0
+F.Fire("UNIT_AURA", "player", { isFullUpdate = false, updatedAuraInstanceIDs = { F.SECRET } })
+local keptHidden = rawget(ns.StatsShared.Tried.updated, F.SECRET) ~= nil
+expect(ns.HiddenCounts().UNIT_AURA == hiddenBefore + 1, "an aura update the game hid isn't counted for the report")
+F.RunTimers()
+local hiddenUpdate = text("THORNS")
+expect(not keptHidden, "an aura id the game hid is kept as a table's key, an error in game")
+table.remove(F.auras.HELPFUL)
+fire("UNIT_AURA", "player", { isFullUpdate = false, removedAuraInstanceIDs = { 8801 } })
+expect(hiddenUpdate == thornsLine(40) and errors() == errorsBefore,
+    "an aura update the game hid isn't read as one that can't be: " .. hiddenUpdate)
+-- an aura the game hides, before one it doesn't: the game refuses it to an addon that asks for it, an error (Ikar's
+-- error log of 2026-12-07, "Auras cannot be accessed when secret while tainted"); it's passed over, the next one read
+F.auras.HELPFUL[#F.auras.HELPFUL + 1] = { name = "Cachée", spellId = 990002, icon = 1, secret = true }
+F.auras.HELPFUL[#F.auras.HELPFUL + 1] = thorns
+fire("UNIT_AURA", "player", { isFullUpdate = true })
+local pastHidden = text("THORNS")
+table.remove(F.auras.HELPFUL)
+table.remove(F.auras.HELPFUL)
+fire("UNIT_AURA", "player", { isFullUpdate = true })
+expect(pastHidden == thornsLine(40) and errors() == errorsBefore,
+    "an aura the game hides isn't passed over, the one after it read: " .. pastHidden .. ", "
+    .. (errors() - errorsBefore) .. " errors")
+-- the game saying every index is hidden, past the last too: the list ends after a run of them, not at 255 (the review
+-- of 2026-12-07)
+do
+    local Tried = ns.StatsShared.Tried
+    local asked, was = 0, C_Secrets.ShouldUnitAuraIndexBeSecret
+    C_Secrets.ShouldUnitAuraIndexBeSecret = function()
+        asked = asked + 1
+        return true
+    end
+    for _ in Tried.PlayerAuras, "HELPFUL", 0 do
+    end
+    C_Secrets.ShouldUnitAuraIndexBeSecret = was
+    expect(asked == Tried.HIDDEN_RUN, "the game saying every aura is hidden, each read asks " .. asked .. " of them")
+end
 
 -- a talent learnt, then a stance it asks for taken and left (Data/Effects.lua's EFFECT_NEEDS « f: »): the threat
 -- follows each; the stance changes no hand's skill line, no numeral worked out

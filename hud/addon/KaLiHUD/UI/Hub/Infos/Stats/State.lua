@@ -42,11 +42,7 @@ function Stats.ReadState()
     for _, filter in ipairs(FILTERS) do
         local list = {}
         state.auras[filter] = list
-        for i = 1, 255 do
-            local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, filter))
-            if type(aura) ~= "table" then
-                break
-            end
+        for _, aura in Tried.PlayerAuras, filter, 0 do
             local points, instance = ns.Plain(aura.points), ns.Plain(aura.auraInstanceID)
             local kept = { spellId = ns.Plain(aura.spellId), name = ns.Plain(aura.name), icon = ns.Plain(aura.icon),
                 applications = ns.Plain(aura.applications), points = type(points) == "table" and copy(points) or nil }

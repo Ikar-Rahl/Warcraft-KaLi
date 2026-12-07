@@ -25,6 +25,18 @@ expect(none == nil and why == "not" and cut == nil and short == "cut" and newer 
     and Sets.Read(nil) == nil and Sets.Read("KaLiHUD:1:") == nil,
     "a text that isn't a set's, one cut short and one from a newer version aren't told apart: " .. tostring(why) .. ", "
     .. tostring(short) .. ", " .. tostring(later))
+-- its settings' format: a text from before it said one is format 1's, brought up to date; a newer one's refused
+local E = C_EncodingUtil
+local function written(data)
+    return "KaLiHUD:1:" .. E.EncodeBase64(E.CompressString(E.SerializeCBOR(data)))
+end
+local before = Sets.Read(written({ addon = "0.9.6", settings = { options = { foldAnim = "none", statusText = "always" } } }))
+local _, ahead = Sets.Read(written({ addon = "9.9", db = ns.DB.VERSION + 1, settings = { options = {} } }))
+local mine = E.DeserializeCBOR(E.DecompressString(E.DecodeBase64(text:match(":1:(.+)$"))))
+expect(mine.db == ns.DB.VERSION and before and before.options.foldAnim == false
+    and before.options.statusLeftText == "always" and ahead == "newer",
+    "a text doesn't say its settings' format, isn't brought up from the one it was written in, or a newer one is read: "
+    .. tostring(ahead))
 -- wrong values in a text: dropped, as the file's own
 local odd = Sets.Read(Sets.Export({ options = { reach = "wide", bridge = 80, borderColor = "red" }, folders = { [3] = "x" } }))
 expect(odd and odd.options.reach == nil and odd.options.bridge == 80 and odd.options.borderColor == nil

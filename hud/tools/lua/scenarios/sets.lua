@@ -133,10 +133,14 @@ end
 -- A character on settings of its own: a copy of the account's to start from, which those no longer follow.
 o.reach = 55
 rawset(o, "meterFolded", true)
+local toggle = ns.Macros.Create({ name = "Bascule", text = "/sit", leftToggle = true, leftOff = "/stand" })
+ns.Macros.Get(toggle).on = "left"
 expect(not Sets.Own() and Sets.SetOwn(true) and Sets.Own() and db.live == me and db.account.options.reach == 55
     and db.options == o, "a character doesn't take settings of its own, the settings in use staying where they are")
--- (how things stand is no part of a set, and the account's all the same)
-expect(db.account.options.meterFolded == true, "the account's copy forgets how things stand as a character takes its own")
+-- (how things stand is no part of a set, and the account's all the same: a toggle's on too, the review of 2026-12-07)
+expect(db.account.options.meterFolded == true and db.account.macros[toggle] and db.account.macros[toggle].on == "left",
+    "the account's copy forgets how things stand as a character takes its own: "
+    .. tostring(db.account.macros[toggle] and db.account.macros[toggle].on))
 rawset(o, "meterFolded", nil)
 db.account.options.meterFolded = nil
 o.reach = 90

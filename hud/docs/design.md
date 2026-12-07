@@ -168,7 +168,8 @@ fouille »...), never by its id (the review of 2026-11-16 found eleven that were
   icon of its own in the table its icon (poisons, kodo riding included), the weapon skills and the other mounts' none,
   the table giving them all the same. A skill learnt shows, last of its folder;
   one unlearnt goes. Fishing's tooltip gives the zone's levels (Ikar: "fishing, the zone level"), and where a cast
-  lands (« Pêche ici », below). A click opens the professions book, or the character's skills. **Forever's map data
+  lands (« Pêche ici », below). A click opens a profession's own page (the professions book where the game has
+  none, below), or the character's skills. **Forever's map data
   gives no zone a level range** (2026-11-18, Ikar: "I don't see fishing zone level, why ?"): every zone's UiMap and
   AreaTable row has no ContentTuning, so `C_Map.GetMapLevels` has none to give and that line never showed, nor the
   bar's « Niv. » (seen in game: "why Niv is empty ?"; Classic Era's UiMap has its LevelRangeMin and Max all 0 too).
@@ -4805,3 +4806,25 @@ player. Write them as such." The phrase told what the add-on had done before, wh
 - Held: the smoke, for every language: no asterisk's text holds the tester's label, a year, a count of blows or a
   source's name, none runs past 900 bytes; two breaks, and the one that named a line by its bare word moved to a text
   that still stands.
+
+## An element's value shown or not; a profession's own page, 2026-12-07
+
+Ikar: "to the info bar components, add an option to display the values, some like the professions may be used just
+with the icon, so the value is not always necessary", where the ruling of 2026-12-02 had been "the options is never
+about the value"; then "clicking on a profession element shoudl open this profession page, not just the profession
+windows, possible ?"
+- **A third box**, « Afficher la valeur » (`LOOK_VALUE`), under « Affichage » after the name's and the icon's
+  (`Hub.Shows` gives three; `Hub.SetShows(name, "value", on)`). Kept in `db.items[name].showValue`, false alone, none
+  saved where it shows as it comes; kept where the element moves, taken by its reset, as the other two (`LOOK_KEYS`).
+  Greyed saying why where there's no value (`LOOK_NO_VALUE_TIP`): a folder, a macro, a note, a launcher. Never
+  nothing: what it shows alone stays, its box greyed (`LOOK_LAST_TIP`, now « this is all it shows »); a file with the
+  three off shows its name. On the bar only, as the other two; a folder's list keeps its own style.
+- **A profession's click** asks the game for its page (`C_TradeSkillUI.OpenTradeSkill`, as KaLi Recipe's hammer does
+  through Blizzard's `OpenProfessionUIToSkillLine`); the game then sends `TRADE_SKILL_SHOW`, on which Blizzard's code
+  shows its professions window. Its page showing (`GetBaseProfessionInfo`), the click closes it. Where the game opens
+  no page (it answers false: herbalism, skinning, fishing...), the professions book as before. Its hint says both.
+- Held: the scenario showing (gold's value hidden, its icon alone, one action; the icon then the last; its name alone;
+  the three off by hand; kept across a move; a launcher's and a folder's box greyed), the test of the saved file
+  (KaLiHUD_Tests' db), the smoke's skills block (a page opened, closed again, the book for one without); 13 new breaks
+  and 3 brought up to date, all caught. Not seen in game: which professions the game opens a page of on Forever, and
+  whether it takes the skill line's own number (171 for alchemy), as KaLi Recipe's hammer assumes.

@@ -787,10 +787,9 @@ expect(cart.Art:IsShown() and cart.Well:IsShown(), "a cartouche picked again, it
 -- silver, as nothing put right.
 do
     local function opened(art)
-        local saved = { version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {}, gold = {},
-            options = { foldArt = art } }
-        local _, info = ns.DB.Open(saved)
-        return saved.options.foldArt, info and info.fixed
+        local db, info = ns.DB.Open({ version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {},
+            gold = {}, options = { foldArt = art } })
+        return db and db.options.foldArt, info and info.fixed
     end
     local one, fixedOne = opened("complex1")
     local two, fixedTwo = opened("complex2")
@@ -799,11 +798,10 @@ do
         "a window folded by an Ornate no longer made loses its piece: " .. tostring(one) .. " " .. tostring(two))
     -- a size saved when it was the ring's (until 2026-11-20): gone, the width's default taken
     do
-        local saved = { version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {}, gold = {},
-            options = { foldArtSize = 150 } }
-        ns.DB.Open(saved)
-        expect(rawget(saved.options, "foldArtSize") == nil and rawget(saved.options, "foldArtWidth") == nil,
-            "a cartouche size saved as the ring's stays, or becomes a width: " .. tostring(saved.options.foldArtSize))
+        local db = ns.DB.Open({ version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {}, gold = {},
+            options = { foldArtSize = 150 } })
+        expect(db and rawget(db.options, "foldArtSize") == nil and rawget(db.options, "foldArtWidth") == nil,
+            "a cartouche size saved as the ring's stays, or becomes a width: " .. tostring(db and db.options.foldArtSize))
     end
     -- the Steampunk 2, made for an evening (Ikar 2026-11-20: "remove the 2"): the Steampunk's
     local sp, fixedSp = opened("steampunk2")
@@ -813,10 +811,9 @@ do
     -- currently in the plugin"): either picked wears it
     local rings = {}
     for _, old in ipairs({ "steampunk1", "steampunk2" }) do
-        local saved = { version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {}, gold = {},
-            options = { minimapRing = old } }
-        local _, info = ns.DB.Open(saved)
-        rings[#rings + 1] = tostring(saved.options.minimapRing) .. (info and info.fixed == 0 and "" or " (fixed)")
+        local db, info = ns.DB.Open({ version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {},
+            gold = {}, options = { minimapRing = old } })
+        rings[#rings + 1] = tostring(db and db.options.minimapRing) .. (info and info.fixed == 0 and "" or " (fixed)")
     end
     expect(not ns.MINIMAP_RINGS.steampunk1 and not ns.MINIMAP_RINGS.steampunk2 and ns.MINIMAP_RINGS.steampunk
         and rings[1] == "steampunk" and rings[2] == "steampunk" and ns.PRESET_BY_ID.steampunk.minimapRing == "steampunk",
@@ -1239,7 +1236,8 @@ expect(F.lastMenu ~= nil and F.MenuItem(L.LOOK) ~= nil and F.MenuItem(L.ITEM_REN
 F.lastMenu = nil
 -- Each tooltip says what kind of element it is (Ikar 2026-11-17: "add a type field, can you propose names for each?"):
 -- ours an information, the zone too; another addon's object its launcher or its information; Blizzard's widget; a
--- folder, one KaLi HUD brought too, with no « (KaLi HUD) » (Ikar 2026-11-17: "remove the (kali hud) from type").
+-- folder, one KaLi HUD brought too, with no « (KaLi HUD) » (Ikar 2026-11-17: "remove the (kali hud) from type"). One in a
+-- locked folder says so, an attribute « Information verrouillée » (Ikar 2026-12-07: "Type : Macro verouiller").
 do
     local function typed(name, kind)
         F.RunScript(Buttons.Get(name), "OnEnter")
@@ -1247,7 +1245,7 @@ do
         F.RunScript(Buttons.Get(name), "OnLeave")
         return found
     end
-    expect(typed("KaLiHUD_Attr_STRENGTH", L.TYPE_OURS) and typed("KaLiHUD_Location", L.TYPE_OURS)
+    expect(typed("KaLiHUD_Attr_STRENGTH", L.TYPE_LOCKED_OURS) and typed("KaLiHUD_Location", L.TYPE_OURS)
         and typed("Spoken", L.TYPE_LAUNCHER) and typed("Libs Error Display", L.TYPE_ADDON_INFO)
         and typed(ns.Folders.ByRole("stats"), L.TYPE_LOCKED_FOLDER) and typed(ns.Folders.Default(), L.TYPE_FOLDER),
         "an element's tooltip doesn't say what kind it is")
@@ -2758,7 +2756,7 @@ do
     F.RunTimers()
     e = Macros.Get(emote)
     expect(e.right == "/sit" and e.tip == "S'asseoir, ou danser" and eb:GetAttribute("*type2") == "macro"
-        and eb:GetAttribute("macrotext2") == "/sit", "the editor doesn't save the right-click and the tooltip, or its "
+        and eb:GetAttribute("*macrotext2") == "/sit", "the editor doesn't save the right-click and the tooltip, or its "
         .. "button isn't set to run the right-click")
     expect(e.leftDesc == "Danser" and e.rightDesc == "S'asseoir",
         "the editor doesn't save each button's description on one line: " .. tostring(e.leftDesc) .. ", " .. tostring(e.rightDesc))
@@ -3043,6 +3041,32 @@ do
     end
     click("KaLiHUD_Skill_356", "LeftButton")
     expect(F.toggled.professions == 1, "a profession's click doesn't open the professions book")
+    -- its own page where the game opens one (Ikar 2026-12-07: "clicking on a profession element shoudl open this
+    -- profession page"), the book else; that page showing, closed again
+    do
+        local trade, asked, open = C_TradeSkillUI, {}, nil
+        C_TradeSkillUI = setmetatable({
+            OpenTradeSkill = function(id)
+                asked[#asked + 1] = id
+                open = id == 186 and id or nil
+                return open ~= nil
+            end,
+            GetBaseProfessionInfo = function()
+                return open and { professionID = open } or nil
+            end,
+        }, { __index = trade })
+        ProfessionsFrame = CreateFrame("Frame")
+        click("KaLiHUD_Skill_186", "LeftButton")
+        local first = F.toggled.professions
+        ProfessionsFrame:Show()
+        click("KaLiHUD_Skill_186", "LeftButton")
+        local closed = not ProfessionsFrame:IsShown()
+        click("KaLiHUD_Skill_356", "LeftButton")
+        expect(asked[1] == 186 and first == 1 and closed and asked[2] == 356 and F.toggled.professions == 2
+            and #asked == 2,
+            "a profession's click doesn't open its own page, the book for one without, or close its page showing")
+        C_TradeSkillUI, ProfessionsFrame = trade, nil
+    end
     F.RunScript(Buttons.Get("KaLiHUD_Skill_356"), "OnEnter")
     -- Westfall's, as Forever's Group Finder suggests them (Data/Zones.lua), not Classic's 10-20
     expect(table.concat(F.tooltip.lines, "\n"):find("8-24", 1, true), "fishing's tooltip doesn't give the zone's levels")
@@ -5187,6 +5211,16 @@ do
     F.RunScript(Buttons.Get("KaLiHUD_Today"), "OnEnter")
     expect(table.concat(F.tooltip.lines, "\n"):find("Foire de Sombrelune", 1, true), "today's events aren't in its tooltip")
     F.RunScript(Buttons.Get("KaLiHUD_Today"), "OnLeave")
+    -- an event whose title and kind the game hides: passed over, the others shown, nothing errs (Ikar's error log of
+    -- 2026-11-25, its kind compared: "attempt to compare field 'calendarType' (a secret string value")
+    F.dayEvents[2] = { title = F.SECRET, calendarType = F.SECRET, startTime = { hour = F.SECRET, minute = 0 } }
+    local calendarErrors = ns.Count(KaLiHUDDevDB.errors)
+    F.RunScript(Buttons.Get("KaLiHUD_Today"), "OnEnter")
+    local hiddenTip = table.concat(F.tooltip.lines, "\n")
+    F.RunScript(Buttons.Get("KaLiHUD_Today"), "OnLeave")
+    F.dayEvents[2] = nil
+    expect(hiddenTip:find("Foire de Sombrelune", 1, true) and ns.Count(KaLiHUDDevDB.errors) == calendarErrors,
+        "an event of today's whose title the game hides errs, or hides the others: " .. hiddenTip)
     local calendar = F.toggled.calendar or 0
     click("KaLiHUD_Today", "LeftButton")
     expect(F.toggled.calendar == calendar + 1, "today's click doesn't open the calendar")
@@ -7181,10 +7215,9 @@ do
         "the bar's menu doesn't set its cap's shape or reverse its fill")
     o.statusLeftCapShape, o.statusLeftReverse = nil, nil
     -- saved wrong, put right
-    local saved = { version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {}, gold = {},
-        options = { statusLeftCap = "middle", statusRightCapShape = "oval", statusLeftReverse = "yes" } }
-    local _, info = ns.DB.Open(saved)
-    expect(info and info.fixed == 3 and next(saved.options) == nil,
+    local opened, info = ns.DB.Open({ version = 1, items = {}, folders = {}, buttonsLeft = {}, statusPlaces = {},
+        gold = {}, options = { statusLeftCap = "middle", statusRightCapShape = "oval", statusLeftReverse = "yes" } })
+    expect(info and info.fixed == 3 and next(opened.options) == nil,
         "a bar's cap end, its shape or its fill saved wrong isn't put right")
     o.statusLeftFontSize = 14
     ns.ApplyAll()
@@ -9174,7 +9207,28 @@ do
 
     -- A map crowded past what one call can hand back, another addon's pins by the thousand: GetChildren erred "stack
     -- overflow" (Ikar 2026-11-22, eight times since 2026-11-19). A button among them is still taken, and nothing errs.
+    -- Nor does a frame on it the game forbids all the same while it restricts addons, which says it isn't forbidden then
+    -- errs at anything asked (Ikar's error log of 2026-12-07, "calling 'GetParent' on bad self"), on a map crowded or
+    -- not.
     do
+        local function refuse()
+            error("Attempt to access forbidden object from code tainted by an AddOn")
+        end
+        local refusing = CreateFrame("Button", nil, Minimap)
+        refusing.GetParent, refusing.GetName, refusing.GetWidth, refusing.IsProtected = refuse, refuse, refuse, refuse
+        local function forbidden()
+            local n = 0
+            for msg, e in pairs(KaLiHUDDevDB.errors) do
+                if tostring(msg):find("forbidden object", 1, true) then
+                    n = n + (e.count or 1)
+                end
+            end
+            return n
+        end
+        local forbiddenBefore = forbidden()
+        F.Fire("ADDON_LOADED", "Refus")
+        F.RunTimers()
+        local uncrowded = forbidden() - forbiddenBefore
         local crowded = CreateFrame("Button", "EntasseMinimapButton", Minimap)
         _G.EntasseMinimapButton = crowded
         F.insecure.EntasseMinimapButton = true
@@ -9185,7 +9239,7 @@ do
         _G.AilleursButton = elsewhere
         F.insecure.AilleursButton = true
         elsewhere:SetSize(31, 31)
-        local pins = {}
+        local pins = { [refusing] = true }
         for _ = 1, F.MOST_RESULTS + 1 do
             pins[CreateFrame("Frame", nil, Minimap)] = true
         end
@@ -9205,6 +9259,9 @@ do
             and Collect.Frame("AilleursButton") == nil,
             "on a map crowded past what GetChildren can hand back, the look for buttons errs, misses the map's or takes "
                 .. "one elsewhere: " .. overflows() - before .. " overflows")
+        expect(uncrowded == 0 and forbidden() == forbiddenBefore, "a frame on the map the game forbids all the same "
+            .. "stops the look for buttons: " .. uncrowded .. " on the map as it is, " .. forbidden() - forbiddenBefore
+            .. " in all")
         -- the pins gone again, from the map and from the game's list of frames, which every event goes through
         for _, list in ipairs({ Minimap.fakeChildren, F.frames }) do
             local n = 0

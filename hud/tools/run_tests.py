@@ -400,6 +400,8 @@ def scenario_run(path):
     lua, load_addon = runtime()
     load_addon("KaLiHUD")
     lua.execute(PRELUDE)
+    # loadAddon(name): another of our addons loaded as the game loads it (KaLiHUD_Tests, before the login)
+    lua.globals().loadAddon = load_addon
     problems = []
     try:
         lua.execute(path.read_text(encoding="utf-8"))

@@ -165,9 +165,10 @@ end
 -- shown, at 0.35). The tabs, the dock's overflow button and the menu and channel buttons too: see-through with their
 -- parent, they would still take the mouse. FlareUI parks the dock and hides the buttons, so none of it was seen folded
 -- until Ikar played without it (2026-12-06: "in vanilla wow, the chat is broken when collapsed. Also, the social icon
--- shoudl be hidden when collapsed").
-local CHAT_BUTTONS = { "QuickJoinToastButton", "TextToSpeechButtonFrame", "ChatFrameToggleVoiceDeafenButton",
-    "ChatFrameToggleVoiceMuteButton", "ChatFrameMenuButton", "ChatFrameChannelButton" }
+-- shoudl be hidden when collapsed"). The text-to-speech one is a frame holding the button (TextToSpeech.xml): the
+-- button too, or it takes the mouse (the review of 2026-12-07).
+local CHAT_BUTTONS = { "QuickJoinToastButton", "TextToSpeechButtonFrame", "TextToSpeechButton",
+    "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton", "ChatFrameMenuButton", "ChatFrameChannelButton" }
 -- a window's tab and typing box, by its name, looked up once
 local tabOf, boxOf = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local companions = {}
@@ -1038,13 +1039,14 @@ function Windows.Cartouche(name)
 end
 
 function Windows.Start()
-    -- every kind's messages, the players' then the creatures' (the counted ones are among the players')
+    -- every kind's messages, the players' then the creatures' (the counted ones are among the players'), as the game
+    -- sent them: a sender it hid isn't one that never came (opens), each value read through ns.Plain
     for _, kind in ipairs(ns.DB.CHAT_KINDS) do
         for _, event in ipairs(kind.events) do
-            ns.On(event, heard)
+            ns.OnRaw(event, heard)
         end
         for _, event in ipairs(kind.creatures or {}) do
-            ns.On(event, heard)
+            ns.OnRaw(event, heard)
         end
     end
     ns.On("PLAYER_REGEN_DISABLED", function()

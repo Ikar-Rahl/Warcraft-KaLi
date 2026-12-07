@@ -1,0 +1,72 @@
+# KaLi HUD: saved data
+
+What the HUD keeps between sessions: the format, its versions, the rules that protect it, and how they're checked. The code is [Core/DB.lua](../addon/KaLiHUD/Core/DB.lua). The rules are KaLi Recipe's ([its page](../../recipe/docs/saved-data.md)), since 2026-12-07 (Ikar: "I want it to be rock solid, best in class").
+
+## The files
+
+| Variable | File | Holds |
+| --- | --- | --- |
+| `KaLiHUDDB` | `WTF\Account\<account>\SavedVariables\KaLiHUD.lua` | The settings, what the bar holds, and each character's own settings and gold, for every character of the account |
+| `KaLiHUDDevDB` | The same file | Debug log, errors, the last repair. Not part of the settings |
+
+The game writes the file at logout, `/reload` and quit, never during play, and not on a crash. It keeps the previous one as `KaLiHUD.lua.bak`.
+
+## Format 2
+
+| Key | What |
+| --- | --- |
+| `version` | The format: 2 |
+| `options` | Only the options the player changed. The others read their default (`DB.DEFAULTS`) |
+| `items` | Where each element of the bar stands, `{ [name] = { side, order, slot, angle, pos, show, folder, last, label, icon, showName, showIcon, showValue } }` |
+| `folders`, `macros`, `separators`, `copies` | What the hub made, each under its kind's id (`KaLiHUD_Folder3`...) |
+| `seeds` | What was made once for the player, so a deleted one isn't made again |
+| `buttonsLeft` | Other addons' minimap buttons left to them |
+| `statusPlaces` | Where the status bars were dragged in Edit Mode |
+| `gold` | Each character's gold, for the gold element |
+| `plates` | Each character's plate, frozen leaving Edit Mode |
+| `cvars` | The game's settings the HUD turned off, as the player had them |
+| `chatWords` | Each character's trigger words |
+| `chars` | Each character's own settings, where it has some: `{ own, settings }` |
+| `presets` | The sets of settings kept under a name: `{ name, at, by, backup, imported, settings }` |
+| `setAside` | What loading couldn't use: `{ { t, at, why, v }, ... }` |
+| `setAsideDropped` | How many entries of `setAside` went, the oldest first, past its most |
+
+While a character plays on its own settings, they stand in the settings' place and the account's wait in `account`, under `live`. They're put back before the game writes the file, and when the file is opened, for one written without that (the game gone before its last event).
+
+A set as a text (Core/Sets.lua) carries `{ addon, db, settings }`: `db` is the format of its settings. A text without it was written in format 1.
+
+## The rules
+
+1. **Opening never changes the saved table.** `DB.Open` works on a copy: the steps from the file's version to this one, then the repairs. The copy is kept only if all of them succeed. A file from a newer format, one that fails a step or a repair, or one whose version isn't a whole number from 1 up, is refused. The HUD then stays off and says why, and the file is written back exactly as it was read.
+2. **What this version doesn't know stays as it is, unread.** An option, an element's field, a key it never wrote.
+3. **What it can't use is set aside, never deleted.** An option out of its range or a choice this version hasn't, a folder without a name, a macro's icon the library hasn't: each goes into `setAside` with its value, where it was (`at`, as `options.reach` or `folders.KaLiHUD_Folder2.flow`) and why, at most 500 entries, the oldest going first. What a step takes out that nothing else keeps goes there too. Opening again sets nothing aside twice. A character's own settings are repaired when the character logs in, and what goes aside from them is filed under `chars.<character>.settings`.
+4. **A value set aside comes back once a version can use it.** An option's value, the file's own or a character's, returns to its place when the HUD that opens the file can use it, if that option is still unset. So going back to an older HUD within a format, then forward again, loses no choice. If two values for one option are aside, the latest that can be used returns.
+5. **Options hold only changes.** The defaults are read through a metatable. At logout an option back at its default is taken out, so a default changed later reaches every player who never touched it.
+6. **No number the file can't hold.** At logout, nan and inf are taken out, everywhere: written as such, they would make the whole file unreadable.
+7. **A released step never changes.** Step n turns format n − 1 into n: the file's options, each character's own and each kept set's alike. A step reads nothing that may change later (`DEFAULTS`, `CHOICES`): what it needs is written in it. A new format adds a step, a fixture in [Test_DB.lua](../addon/KaLiHUD_Tests/Test_DB.lua) that is never edited afterwards, and a line in the history below.
+
+## History
+
+| Format | Since | What changed |
+| --- | --- | --- |
+| 1 | 0.9.0 | Every build up to 0.9.6. Old options were rewritten on every load. |
+| 2 | 2026-12-07 | Step 2 does those rewrites once: the status bars' shared settings to each bar, the cartouches and rings no longer made to the ones in their place, the fold's animation as on or off, the info bar's one size, and the options that were tried and dropped set aside. `setAside` and `setAsideDropped` added; texts carry `db`. |
+
+## What this protects against, and what it doesn't
+
+| Case | Result |
+| --- | --- |
+| A damaged value or entry in the file | Set aside, the rest opens |
+| A file from a later format | Refused, untouched; the HUD stays off |
+| A bug in a step or a repair | Refused, untouched; the HUD stays off |
+| Going back a version within a format, then forward | No choice lost |
+| A text from an older HUD | Brought up to date as it's read |
+| A crash or Alt-F4 | That session's changes are lost: the game writes nothing |
+| The file lost | Only the game's `.bak`, put back with the game closed |
+
+## How it's checked
+
+- **The tests** ([Test_DB.lua](../addon/KaLiHUD_Tests/Test_DB.lua), also run in game with `/kh test`) cover every repair, step 2 on the format 1 fixture, a failing step and repair, bad versions, setting aside and its cap, values coming back, a character's own settings, and texts from format 1.
+- **The smoke's next session** (`restart_problems` in `hud/tools/run_tests.py`, run with the smoke) writes the file as the game does, reads it back in a new game, and requires nothing repaired and the same data.
+- **The share scenario** reads a format 1 text and refuses a newer one.
+- **Breaks** (`tools/breaks/hud.py`, those named « saved data », « own settings », « shared sets ») undo each rule in turn, and a test must catch each one.

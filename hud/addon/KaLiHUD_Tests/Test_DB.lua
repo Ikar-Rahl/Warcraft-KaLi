@@ -198,7 +198,8 @@ T.Add("db", "each character's frozen plate: its screen's size and its frames, a 
         [7] = { W = 1, H = 1, frames = {} },
     } })
     local p = db.plates["Realm-Ikar"]
-    T.True(p and #p.frames == 1 and p.frames[1] == good and p.W == 2100.5, "a plate kept, its good frames with it")
+    T.True(p and #p.frames == 1 and p.frames[1].key == good.key and p.frames[1].w == good.w and p.W == 2100.5,
+        "a plate kept, its good frames with it")
     T.Eq(db.plates["Realm-Alt"], nil, "a plate without a screen's size")
     T.Eq(db.plates[7], nil, "a plate under no character")
     T.Eq(info.fixed, 4, "repairs counted")
@@ -218,6 +219,10 @@ T.Add("db", "a setting both status bars shared before goes to each bar that has 
     T.Eq(rawget(o, "statusNumbers"), nil, "the shared numbers gone")
     T.Eq(info.fixed, 0, "nothing to put right")
     T.Eq(o.statusHeight, 8, "an earlier build's option stays, unread")
+    local both = DB.Open({ version = 1, options = { statusWidth = 300, statusLeftWidth = 200, statusRightWidth = 250 } })
+    T.True(both.options.statusLeftWidth == 200 and both.options.statusRightWidth == 250 and #both.setAside == 1
+        and both.setAside[1].at == "options.statusWidth" and both.setAside[1].v == 300,
+        "each bar with its own: the shared one set aside, not deleted")
     local wrong = { statusLeftTexture = "neon", statusRightText = "blink", statusLeftNumbers = "roman",
         statusRightTicks = "no", statusLeftWidth = 5000, statusRightWidth = -1, statusLeftFontSize = 2,
         statusRightFontSize = 40 }
@@ -393,16 +398,18 @@ T.Add("db", "an element's look on the bar: its icon and its text, its icon alone
     T.Eq(info.fixed, 2, "repairs counted")
 end)
 
-T.Add("db", "an element's name and icon of the player's, its name and its icon shown or not; any that can't be gone, the element kept", function()
+T.Add("db", "an element's name and icon of the player's, its name, its icon and its value shown or not; any that can't be gone, the element kept", function()
     local icon = next(DB.FOLDER_CHOICES.icon)
     local db, info = DB.Open({
         version = 1,
         options = {},
         gold = {},
         items = {
-            Gold = { side = "left", order = 10, label = "Mes sous", icon = icon, showName = true, showIcon = false },
+            Gold = { side = "left", order = 10, label = "Mes sous", icon = icon, showName = true, showIcon = false,
+                showValue = false },
             Bags = { label = "Sacs" },
-            Odd = { side = "right", order = 10, label = "", icon = "no such icon", showName = "yes", showIcon = 0 },
+            Odd = { side = "right", order = 10, label = "", icon = "no such icon", showName = "yes", showIcon = 0,
+                showValue = "no" },
             Long = { side = "right", order = 20, label = string.rep("a", DB.NAME_BYTES + 1) },
         },
     })
@@ -410,14 +417,16 @@ T.Add("db", "an element's name and icon of the player's, its name and its icon s
     T.Eq(db.items.Gold.icon, icon, "its icon, one of the library's, kept")
     T.Eq(db.items.Gold.showName, true, "its name shown kept")
     T.Eq(db.items.Gold.showIcon, false, "its icon hidden kept")
+    T.Eq(db.items.Gold.showValue, false, "its value hidden kept")
     T.Eq(db.items.Bags and db.items.Bags.label, "Sacs", "how it shows kept with no place saved")
     T.Eq(db.items.Odd and db.items.Odd.label, nil, "an empty name goes")
     T.Eq(db.items.Odd and db.items.Odd.icon, nil, "an icon not the library's goes")
     T.Eq(db.items.Odd and db.items.Odd.showName, nil, "a choice that isn't true or false goes")
     T.Eq(db.items.Odd and db.items.Odd.showIcon, nil, "nor is a number one")
+    T.Eq(db.items.Odd and db.items.Odd.showValue, nil, "nor a text")
     T.Eq(db.items.Odd and db.items.Odd.order, 10, "that element kept where it stands")
     T.Eq(db.items.Long and db.items.Long.label, nil, "a name too long goes")
-    T.Eq(info.fixed, 5, "repairs counted")
+    T.Eq(info.fixed, 6, "repairs counted")
 end)
 
 T.Add("db", "a folder's and a macro's look: its icon alone or its name alone, true, never both", function()
@@ -533,6 +542,48 @@ T.Add("db", "macros: each button's description, one short line; one that can't b
     T.Eq(info.fixed, 4, "repairs counted")
 end)
 
+-- Each button a toggle (Ikar 2026-12-07: "Right and left click could be marked as toggle, they then get 2 macro, and an
+-- icon when on"): its commands to switch off as long as its own, its icon once on the library's, which one is on saved
+-- ("Remember it"); a field that can't be goes, the macro kept.
+T.Add("db", "macros: a toggle's fields and which is on kept; one that can't be gone, the macro kept", function()
+    local icon = next(DB.FOLDER_CHOICES.icon)
+    local db, info = DB.Open({
+        version = 1,
+        options = {},
+        items = {},
+        gold = {},
+        macros = {
+            KaLiHUD_Macro1 = { name = "Bascule", text = "/sit", leftToggle = true, leftOff = "/stand", leftIcon = icon,
+                right = "/dance", rightToggle = true, rightOff = "/wave", on = "right" },
+            KaLiHUD_Macro2 = { name = "Faux", text = "/sit", leftToggle = 1, leftOff = string.rep("a", DB.MACRO_BYTES + 1),
+                rightToggle = true, rightIcon = "not-an-icon", on = "left" },
+            KaLiHUD_Macro3 = { name = "Rien", text = "/sit", on = "middle" },
+            KaLiHUD_Macro4 = { name = "Jeu", macro = "Monture", leftToggle = true, leftOff = "/stand", leftIcon = icon,
+                right = "/dance", rightToggle = true, on = "left" },
+            KaLiHUD_Macro5 = { name = "Note", note = true, text = "Lire", rightToggle = true },
+        },
+    })
+    local m1, m2, m3 = db.macros.KaLiHUD_Macro1, db.macros.KaLiHUD_Macro2, db.macros.KaLiHUD_Macro3
+    T.True(m1 and m1.leftToggle and m1.rightToggle, "both buttons toggles")
+    T.Eq(m1 and m1.leftOff, "/stand", "the left's commands to switch off")
+    T.Eq(m1 and m1.rightOff, "/wave", "the right's commands to switch off")
+    T.Eq(m1 and m1.leftIcon, icon, "the left's icon once on")
+    T.Eq(m1 and m1.on, "right", "which one is on")
+    T.Eq(m2 and m2.leftToggle, nil, "a toggle that isn't true")
+    T.Eq(m2 and m2.leftOff, nil, "commands to switch off too long")
+    T.Eq(m2 and m2.rightIcon, nil, "an icon not of the library")
+    T.Eq(m2 and m2.on, nil, "on, a button that isn't a toggle")
+    T.True(m2 and m2.rightToggle, "the right still a toggle")
+    T.Eq(m3 and m3.on, nil, "on, no button of its")
+    T.Eq(m3 and m3.text, "/sit", "the macro kept, its commands too")
+    -- (the review of 2026-12-07: a left button running a game's macro armed as a toggle, its commands never run)
+    local m4, m5 = db.macros.KaLiHUD_Macro4, db.macros.KaLiHUD_Macro5
+    T.True(m4 and m4.macro == "Monture" and m4.leftToggle == nil and m4.leftOff == nil and m4.leftIcon == nil
+        and m4.on == nil and m4.rightToggle, "a left button running a game's macro no toggle, nor on; the right still one")
+    T.True(m5 and m5.note and m5.rightToggle == nil, "a note no toggle")
+    T.Eq(info.fixed, 10, "repairs counted")
+end)
+
 -- One made by KaLi HUD for a folder (UI/Hub/Seeds.lua): its seed, "<role>:<key>", up to a name's length.
 T.Add("db", "macros: one made for a folder kept as such; a seed that can't be gone, the macro kept", function()
     local db, info = DB.Open({
@@ -599,4 +650,193 @@ T.Add("db", "the game's settings the HUD turned off: the player's value kept, an
     T.Eq(info.fixed - base.fixed, 2, "repairs counted")
     local older = DB.Open({ version = 1 })
     T.True(type(older.cvars) == "table" and next(older.cvars) == nil, "a file from before: none kept")
+end)
+
+-- ---------- Versions, and what is set aside (2026-12-07) ----------
+
+-- Version 1 as the builds up to 0.9.6 wrote it, with what they rewrote at each load: never edited (DB.STEPS' rule).
+local function v1()
+    return {
+        version = 1,
+        options = { statusText = "always", statusFontSize = 9, statusLeftFontSize = 12, foldArt = "complex1",
+            minimapRing = "steampunk1", foldAnim = "shade", infoFontSize = 12, infoHeight = 20, light = 50,
+            clock24 = true, foldArtSize = 150, reach = 55, future = "kept" },
+        items = { Clock = { side = "right", order = 2 } },
+        folders = { KaLiHUD_Folder1 = { name = "Armes", style = "icons" } },
+        macros = { KaLiHUD_Macro1 = { name = "Danse", text = "/dance" } },
+        gold = { ["Realm-Ikar"] = { money = 12345 } },
+        chars = { ["Realm-Alt"] = { own = true, settings = { options = { foldAnim = "none", statusTicks = false,
+            minimapRing = "steampunk2" }, items = {} } } },
+        presets = { { name = "Ancien", at = 1794000000, settings = { options = { foldArt = "complex2", innerLine = true } } } },
+    }
+end
+
+T.Add("db", "version 1 brought to version 2 once, on a copy: the file's settings, a character's own, a kept set", function()
+    local saved = v1()
+    local before = T.Saved("KaLiHUDDB", saved)
+    local db, info = DB.Open(saved)
+    T.Eq(T.Saved("KaLiHUDDB", saved), before, "the saved table left as it was")
+    T.Eq(db.version, 2, "the version")
+    T.Eq(info.fixed, 0, "nothing put right: what changed is the step's")
+    local o = db.options
+    T.True(o.statusLeftText == "always" and o.statusRightText == "always" and rawget(o, "statusText") == nil,
+        "a setting both status bars shared, to each")
+    T.True(o.statusLeftFontSize == 12 and o.statusRightFontSize == 9, "a bar's own kept, the other's from the shared")
+    T.True(o.foldArt == "complex1darkgold" and o.minimapRing == "steampunk", "a cartouche and a ring no longer made")
+    T.True(o.foldAnim == true and o.infoSize == 12, "the fold's animation on, the info bar's size its text's")
+    for _, key in ipairs({ "infoFontSize", "infoHeight", "light", "clock24", "foldArtSize" }) do
+        T.Eq(rawget(o, key), nil, "gone: " .. key)
+    end
+    T.True(o.reach == 55 and o.future == "kept", "a value of the player's, an option of a later version")
+    local at = {}
+    for _, e in ipairs(db.setAside) do
+        at[e.at] = e.v
+    end
+    T.True(at["options.light"] == 50 and at["options.foldArtSize"] == 150 and at["options.infoHeight"] == 20
+        and at["presets.1.settings.options.innerLine"] == true and at["options.statusFontSize"] == nil,
+        "what the step took out set aside, where it was; what went to a bar not")
+    local own = db.chars["Realm-Alt"].settings.options
+    T.True(own.foldAnim == false and own.statusLeftTicks == false and own.statusRightTicks == false
+        and own.minimapRing == "steampunk", "a character's own settings brought up to date")
+    local set = db.presets[1].settings.options
+    T.True(set.foldArt == "complex2silver" and set.innerLine == nil, "a kept set brought up to date")
+    T.True(db.items.Clock.order == 2 and db.folders.KaLiHUD_Folder1.name == "Armes" and db.gold["Realm-Ikar"].money == 12345,
+        "what needs no step, as it was")
+    local again, info2 = DB.Open(db)
+    T.Eq(info2.fixed, 0, "opened again: nothing put right")
+    T.Eq(T.Saved("KaLiHUDDB", again), T.Saved("KaLiHUDDB", db), "opened again: the same")
+end)
+
+T.Add("db", "a step or a repair that fails, or a version that can't be one: refused, the file as it was", function()
+    local step = DB.STEPS[2]
+    DB.STEPS[2] = function()
+        error("broken step")
+    end
+    local saved = v1()
+    local before = T.Saved("KaLiHUDDB", saved)
+    local db, why = DB.Open(saved)
+    DB.STEPS[2] = step
+    T.Eq(db, nil, "a step that fails")
+    T.True(tostring(why):find("step 2", 1, true), "says which step: " .. tostring(why))
+    T.Eq(T.Saved("KaLiHUDDB", saved), before, "the file as it was")
+    local look = DB.RepairLook
+    DB.RepairLook = function()
+        error("broken repair")
+    end
+    db, why = DB.Open(saved)
+    DB.RepairLook = look
+    T.Eq(db, nil, "a repair that fails")
+    T.True(tostring(why):find("repair", 1, true), "says so: " .. tostring(why))
+    T.Eq(T.Saved("KaLiHUDDB", saved), before, "the file as it was, again")
+    for _, bad in ipairs({ 0, -1, 1.5, "2" }) do
+        T.Eq(DB.Open({ version = bad }), nil, "a version that can't be one: " .. tostring(bad))
+    end
+end)
+
+T.Add("db", "what can't be used is set aside, where it was and why, once; the file's own copy untouched", function()
+    local saved = {
+        version = 2,
+        items = {},
+        gold = {},
+        options = { reach = 900, statusLeft = "rainbow" },
+        folders = { KaLiHUD_Folder1 = { name = "" }, KaLiHUD_Folder2 = { name = "Sacs", flow = "spiral" } },
+        macros = { KaLiHUD_Macro1 = { name = "Danse", text = "/dance", icon = "nope" } },
+        chatWords = { ["Realm-Ikar"] = string.rep("a", DB.WORDS_BYTES + 1) },
+    }
+    local db, info = DB.Open(saved, 1000)
+    local at = {}
+    for _, e in ipairs(db.setAside) do
+        at[e.at] = e
+    end
+    T.Eq(#db.setAside, info.fixed, "each value put right set aside")
+    T.True(at["options.reach"] and at["options.reach"].v == 900 and at["options.reach"].why == "out of range"
+        and at["options.reach"].t == 1000, "an option out of range: its value, why, when")
+    T.True(at["options.statusLeft"] and at["options.statusLeft"].v == "rainbow", "an option's choice this version hasn't")
+    T.True(at["folders.KaLiHUD_Folder1"] and type(at["folders.KaLiHUD_Folder1"].v) == "table", "a folder, whole")
+    T.True(at["folders.KaLiHUD_Folder2.flow"] and db.folders.KaLiHUD_Folder2.name == "Sacs", "a folder's field, the folder kept")
+    T.True(at["macros.KaLiHUD_Macro1.icon"] and db.macros.KaLiHUD_Macro1.text == "/dance", "a macro's icon, its commands kept")
+    T.True(at["chatWords.Realm-Ikar"] and #at["chatWords.Realm-Ikar"].v == DB.WORDS_BYTES + 1, "a character's words, whole")
+    T.True(saved.options.reach == 900 and saved.folders.KaLiHUD_Folder1 ~= nil and saved.setAside == nil,
+        "the saved table untouched")
+    local again, info2 = DB.Open(db)
+    T.True(info2.fixed == 0 and #again.setAside == #db.setAside, "opened again: nothing set aside twice")
+end)
+
+T.Add("db", "what is set aside: kept to its most, the oldest going first, counted; a list that isn't one kept in it", function()
+    local list = {}
+    for i = 1, DB.SET_ASIDE_MAX do
+        list[i] = { t = i, at = "options.x" .. i, why = "test", v = i }
+    end
+    local db = DB.Open({ version = 2, options = { reach = -1, bridge = -1 }, setAside = list })
+    T.Eq(#db.setAside, DB.SET_ASIDE_MAX, "no more than its most")
+    T.Eq(db.setAside[1].v, 3, "the two oldest gone")
+    T.Eq(db.setAside[#db.setAside].why, "out of range", "the latest last")
+    T.Eq(db.setAsideDropped, 2, "how many went, counted")
+    local odd = DB.Open({ version = 2, setAside = "broken" })
+    T.True(#odd.setAside == 1 and odd.setAside[1].at == "setAside" and odd.setAside[1].v == "broken",
+        "a list that isn't one, set aside in the new list")
+    local mixed = DB.Open({ version = 2, setAside = { { t = 1, at = "a", why = "w", v = 1 }, 7, x = { at = "b" } } })
+    T.True(#mixed.setAside == 3 and mixed.setAside[1].at == "a" and mixed.setAside[2].v == 7
+        and mixed.setAside[3].v.at == "b", "entries in order, what else it held after them")
+end)
+
+T.Add("db", "an option's value set aside comes back once a version can use it; one chosen since stays", function()
+    local rings = DB.CHOICES.minimapRing
+    -- a version gone back to: a ring it hasn't, set aside
+    local db = DB.Open({ version = 2, options = { minimapRing = "future", reach = 70 } })
+    T.True(rawget(db.options, "minimapRing") == nil and #db.setAside == 1, "a ring this version hasn't, set aside")
+    -- then left: the version that has it opens the file (taken back from the live addon before anything is asserted:
+    -- `/kh test` runs in game, the review of 2026-12-07)
+    rings.future = true
+    local back, info = DB.Open(db)
+    -- one chosen in between stays, the value set aside with it
+    db.options.minimapRing = "kali"
+    local chosen = DB.Open(db)
+    rings.future = nil
+    T.True(rawget(back.options, "minimapRing") == "future" and #back.setAside == 0 and info.fixed == 0,
+        "back once the version has it, out of the list")
+    T.True(chosen.options.minimapRing == "kali" and #chosen.setAside == 1, "a ring chosen since stays")
+    -- one that can't be used in its place: aside, and the older that can back at once, not at the next load
+    local now = DB.Open({ version = 2, options = { reach = 900 }, setAside = { { t = 1, at = "options.reach", why = "w",
+        v = 50 } } })
+    T.True(rawget(now.options, "reach") == 50 and #now.setAside == 1 and now.setAside[1].v == 900,
+        "the value that can't be used aside, the older that can back at the same load")
+    -- the latest of two set aside for one option
+    local two = DB.Open({ version = 2, setAside = { { t = 1, at = "options.reach", why = "w", v = 50 },
+        { t = 2, at = "options.reach", why = "w", v = 60 }, { t = 3, at = "options.reach", why = "w", v = 900 } } })
+    T.True(rawget(two.options, "reach") == 60 and #two.setAside == 2 and two.setAside[1].v == 50
+        and two.setAside[2].v == 900, "the latest that can be used, the others still aside")
+end)
+
+T.Add("db", "a character's own settings: what can't be used set aside under its name, what can comes back", function()
+    local db = DB.Open({ version = 2, chars = { ["Realm-Alt"] = { own = true, settings = { options = { reach = 900,
+        bridge = 50 } } } }, setAside = { { t = 1, at = "chars.Realm-Alt.settings.options.corner", why = "w", v = 12 },
+        { t = 1, at = "options.corner", why = "w", v = 99 } } })
+    T.True(DB.Enter(db, "Realm-Alt"), "plays on its own")
+    T.True(db.options.bridge == 50 and rawget(db.options, "reach") == nil and db.options.corner == 12,
+        "its own, its value set aside back, the one that can't be gone")
+    local at = {}
+    for _, e in ipairs(db.setAside) do
+        at[e.at] = e
+    end
+    T.True(at["chars.Realm-Alt.settings.options.reach"] and at["chars.Realm-Alt.settings.options.reach"].v == 900,
+        "what can't be used, under its name")
+    T.True(at["options.corner"] and not at["chars.Realm-Alt.settings.options.corner"], "the account's left aside")
+end)
+
+T.Add("db", "settings from before a text said their format: brought up to date; this version's taken as they are", function()
+    local old = DB.Repaired({ options = { foldAnim = "none", statusText = "always" } }, 1)
+    T.True(old and old.options.foldAnim == false and old.options.statusLeftText == "always", "a text of version 1")
+    local now, aside = DB.Repaired({ options = { foldAnim = "none" } })
+    T.True(now and now.options.foldAnim == nil and aside[1].at == "options.foldAnim", "this version's: no step")
+    T.Eq(DB.Repaired({ options = {} }, DB.VERSION + 1), nil, "a newer version's refused")
+end)
+
+T.Add("db", "a file written while a character played on its own settings: stepped up as saved, no default written", function()
+    local db = DB.Open({ version = 1, live = "Realm-Alt", account = { options = { foldArt = "complex1" } },
+        options = { reach = 70 }, chars = {} })
+    T.True(db.options.foldArt == "complex1darkgold" and db.chars["Realm-Alt"].settings.options.reach == 70,
+        "the account's back in place, both brought up")
+    T.True(rawget(db.options, "minimapRing") == nil and rawget(db.chars["Realm-Alt"].settings.options, "foldArt") == nil,
+        "no default written as a saved value")
 end)

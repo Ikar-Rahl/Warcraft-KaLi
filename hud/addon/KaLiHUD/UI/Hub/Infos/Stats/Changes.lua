@@ -167,7 +167,8 @@ Infos.OnPlayer("UNIT_LEVEL", Tried.Rethreshold)
 -- (an aura's event: the auras it says were updated, its updateInfo's (UnitConstantsDocumentation's
 -- UnitAuraUpdateInfo), compared alone, Tried.Check: a buff's time renewed reads that buff alone, as the game's own
 -- aura frames read them (Blizzard_ManagedAuraContainer's ProcessUnitAuraUpdate); all of them where it says one came or
--- went, or the list anew, or where it can't be read: in a fight, the game hiding it)
+-- went, or the list anew, or where it can't be read: in a fight, or nil, the game hiding it (ns.Payload: a hidden
+-- isFullUpdate tested here was a player's error, 2026-12-06))
 Tried.updated = {}
 Infos.OnPlayer("UNIT_AURA", function(_, _, info)
     local stale = Tried.stale
@@ -326,17 +327,36 @@ function Tried.WornGear()
     end
     return gear
 end
+-- The character's auras under a filter that the game lets an addon read, in its order, one it hides passed over:
+-- for i, aura in Tried.PlayerAuras, filter, 0 do. One it hides isn't asked for: the game refuses it outright, an error
+-- and not a hidden value ("Auras cannot be accessed when secret while tainted": RequiresUnitAuraAccess, in Ikar's
+-- error log of 2026-12-07), so it's asked first whether it would hide it (C_Secrets.ShouldUnitAuraIndexBeSecret).
+-- An answer that isn't an aura, past the last or refused all the same, ends the list; so do HIDDEN_RUN hidden in a row,
+-- the game maybe saying every index is, past the last too, while it hides auras: 255 asked, for each filter, at every
+-- read (the review of 2026-12-07). More hidden in a row than a buff bar shows, then one readable, is passed over.
+Tried.HIDDEN_RUN = 40
+function Tried.PlayerAuras(filter, i)
+    local hidden = 0
+    while i < 255 and hidden < Tried.HIDDEN_RUN do
+        i = i + 1
+        local secret = C_Secrets and C_Secrets.ShouldUnitAuraIndexBeSecret
+        if ns.Plain(ns.Call(secret, "player", i, filter)) ~= true then
+            local aura = ns.Plain(ns.Call(C_UnitAuras.GetAuraDataByIndex, "player", i, filter))
+            if type(aura) ~= "table" then
+                return nil
+            end
+            return i, aura
+        end
+        hidden = hidden + 1
+    end
+end
 -- The character's buffs then its debuffs, as the game gives them, kept for the pass; how many buffs, `helpful`.
 Tried.NONE = {}
 function Tried.ReadAuras()
     auraWords = {}
     local list = {}
     for _, filter in ipairs(FILTERS) do
-        for i = 1, 255 do
-            local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, filter))
-            if type(aura) ~= "table" then
-                break
-            end
+        for _, aura in Tried.PlayerAuras, filter, 0 do
             list[#list + 1] = aura
         end
         list.helpful = list.helpful or #list

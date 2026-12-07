@@ -59,8 +59,10 @@ local TABLES = {
     status = { "statusPlaces" },
     bar = { "items", "folders", "macros", "separators", "copies", "buttonsLeft", "seeds" },
 }
--- What is no setting: whether a folder's list is open.
-local VOLATILE = { folders = { opened = true } }
+-- What is no setting either, in a row: whether a folder's list is open; which of a toggle macro's buttons is on, which
+-- its commands made so (the review of 2026-12-07: a set's put back the icon of what was no longer on). Neither kept in
+-- a set nor taken from one: a row that stays keeps its own.
+local VOLATILE = { folders = { opened = true }, macros = { on = true } }
 
 -- The part an option belongs to: one this build has no default of is an element's own, the info bar's.
 function Sets.PartOf(key)
@@ -87,6 +89,22 @@ local function copy(v, skip)
         end
     end
     return t
+end
+
+-- A row's VOLATILE fields as `old`, the same row in use, has them: what's on, only where that button is still a toggle
+-- (the review of 2026-12-07: a set that made it none left it on till the next login's repair).
+local function asItStands(field, row, old)
+    local skip = VOLATILE[field]
+    if not (skip and type(row) == "table" and type(old) == "table") then
+        return
+    end
+    for f in pairs(skip) do
+        row[f] = old[f]
+    end
+    local on = row.on
+    if field == "macros" and on ~= nil and not ((on == "left" or on == "right") and row[on .. "Toggle"]) then
+        row.on = nil
+    end
 end
 
 -- The settings as they are, copied whole.
@@ -191,10 +209,11 @@ end
 
 -- ---------- As a text ----------
 -- (Ikar 2026-11-19: "let's do a proper export and import".) A set written as a text to copy and hand to another
--- player, or to oneself on another account: its settings and the version that wrote them, by the game's own means
--- (C_EncodingUtil: CBOR, deflated, in base 64), after a head that says what the text is and its format's number. Read
--- back: what isn't such a text is told from one that is cut and from one a newer version wrote; its settings are
--- repaired as the file's own are when it opens, so nothing of a text reaches the HUD unchecked.
+-- player, or to oneself on another account: its settings, the version that wrote them and their saved data's format
+-- (`db`, DB.VERSION; a text without it wrote format 1's), by the game's own means (C_EncodingUtil: CBOR, deflated, in
+-- base 64), after a head that says what the text is and its format's number. Read back: what isn't such a text is told
+-- from one that is cut and from one a newer version wrote; its settings are brought up to date and repaired as the
+-- file's own are when it opens, so nothing of a text reaches the HUD unchecked.
 Sets.FORMAT = 1
 local HEAD = "KaLiHUD:"
 
@@ -204,7 +223,7 @@ function Sets.Export(settings)
         return nil
     end
     local ok, text = pcall(function()
-        return E.EncodeBase64(E.CompressString(E.SerializeCBOR({ addon = ns.VERSION, settings = settings })))
+        return E.EncodeBase64(E.CompressString(E.SerializeCBOR({ addon = ns.VERSION, db = DB.VERSION, settings = settings })))
     end)
     return ok and type(text) == "string" and (HEAD .. Sets.FORMAT .. ":" .. text) or nil
 end
@@ -230,7 +249,11 @@ function Sets.Read(text)
     if not ok or type(data) ~= "table" or type(data.settings) ~= "table" then
         return nil, "cut"
     end
-    local settings = DB.Repaired(data.settings)
+    local version = data.db == nil and 1 or data.db
+    if type(version) == "number" and version > DB.VERSION then
+        return nil, "newer"
+    end
+    local settings = DB.Repaired(data.settings, version)
     if not settings then
         return nil, "cut"
     end
@@ -271,10 +294,15 @@ function Sets.Apply(settings, parts, kept)
         for part, fields in pairs(TABLES) do
             if take[part] then
                 for _, field in ipairs(fields) do
-                    local live = ns.db[field]
+                    local live, skip, was = ns.db[field], VOLATILE[field], {}
+                    for key, v in pairs(live) do
+                        was[key] = v
+                    end
                     wipe(live)
                     for key, v in pairs(set[field]) do
-                        live[key] = copy(v)
+                        local row = copy(v, skip)
+                        asItStands(field, row, was[key])
+                        live[key] = row
                     end
                 end
             end
@@ -325,9 +353,15 @@ function Sets.SetOwn(own)
             keep(name, c.settings)
         end
         db.account = Sets.Capture()
-        -- (how things stand is the account's too)
+        -- (how things stand is the account's too: its options, and in its rows, VOLATILE; the review of 2026-12-07:
+        -- the account's toggles all off once a character took its own)
         for state in pairs(STATE) do
             db.account.options[state] = rawget(db.options, state)
+        end
+        for field in pairs(VOLATILE) do
+            for key, row in pairs(db.account[field]) do
+                asItStands(field, row, db[field][key])
+            end
         end
         db.chars[key] = c
         c.own, c.settings = true, nil

@@ -532,11 +532,7 @@ function Stats.XPBonuses()
             list[#list + 1] = e
         end
     end
-    for i = 1, 255 do
-        local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL"))
-        if type(aura) ~= "table" then
-            break
-        end
+    for _, aura in Tried.PlayerAuras, "HELPFUL", 0 do
         local spell = ns.Plain(aura.spellId)
         local name = iconed(ns.Plain(aura.icon), ns.Plain(aura.name) or "?")
         local gives = spell and ns.XP_BONUSES and ns.XP_BONUSES[spell]
@@ -584,11 +580,7 @@ function Stats.RepBonuses(id)
         end
     end
     local seen = {}
-    for i = 1, 255 do
-        local aura = ns.Plain(C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL"))
-        if type(aura) ~= "table" then
-            break
-        end
+    for _, aura in Tried.PlayerAuras, "HELPFUL", 0 do
         local spell = ns.Plain(aura.spellId)
         if spell and ns.REP_BONUSES[spell] then
             seen[spell] = true

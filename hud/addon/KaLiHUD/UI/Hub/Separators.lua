@@ -172,7 +172,7 @@ function Separators.Object(id)
                 tooltip:AddLine(L.HINT_SEPARATOR, GREY[1], GREY[2], GREY[3], true)
             end
             if not Hub.IsLocked() then
-                tooltip:AddLine(ns.InCombat() and L.HINT_DRAG_COMBAT or L.HINT_DRAG_SLOT, GREY[1], GREY[2], GREY[3], true)
+                tooltip:AddLine(ns.HubMenus.DragHint(id), GREY[1], GREY[2], GREY[3], true)
             end
         end
         o.menu = function()

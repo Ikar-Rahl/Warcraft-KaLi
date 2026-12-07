@@ -67,19 +67,22 @@ local updates, byEvent, tickers, starts = {}, {}, {}, {}
 
 -- The player's own unit events (UNIT_AURA, UNIT_STATS...), the game told to send the player's alone
 -- (RegisterUnitEvent): registered the shared way, it sent every unit's, a raid's and the nameplates' many times a
--- second, each through the shared handlers to be dropped there (the review of 2026-11-23). Counted, traced and
--- refused as the shared ones are (Shared/Core.lua: the status, the debug log, the API check). A client without the
--- call gets every unit's, the player's alone handled.
+-- second, each through the shared handlers to be dropped there (the review of 2026-11-23). Counted, traced, refused
+-- and handed without what the game hid as the shared ones are (Shared/Core.lua: the status, the debug log, the API
+-- check, ns.Payload). A client without the call gets every unit's, the player's alone handled.
 local playerFrame, playerHandlers = nil, {}
+local function deliver(event, ...)
+    for _, fn in ipairs(playerHandlers[event] or {}) do
+        ns.SafeCall(fn, event, ...)
+    end
+end
 local function firePlayer(_, event, ...)
     local counts = ns.EventCounts()
     counts[event] = (counts[event] or 0) + 1
     if ns.Debug then
         ns.Debug.TraceEvent(event, ...)
     end
-    for _, fn in ipairs(playerHandlers[event] or {}) do
-        ns.SafeCall(fn, event, ...)
-    end
+    deliver(event, ns.PayloadOf(event, ...))
 end
 function Infos.OnPlayer(event, fn)
     if not playerFrame then

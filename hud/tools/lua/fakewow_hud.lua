@@ -1306,7 +1306,7 @@ function HANDLE:GetAttribute(key)
     return self.frame.attributes[key]
 end
 function HANDLE:SetAttribute(key, value)
-    frameOf(self).attributes[key] = value
+    frameOf(self):SetAttribute(key, value)
 end
 function HANDLE:GetFrameRef(label)
     return handleOf(self.frame.attributes["frameref-" .. label])
@@ -1350,12 +1350,9 @@ local RESTRICTED_ENV = { math = math, string = string, table = table, tostring =
         return F.combat == true
     end }
 F.snippetErrors = {}
-local function runSnippet(frame, attribute, signature, ...)
-    local body = frame.attributes[attribute]
-    if type(body) ~= "string" then
-        return
-    end
-    local fn, err = loadstring("local " .. signature .. " = ...\n" .. body, "=" .. attribute)
+-- A snippet's text run so: what it returns.
+local function runBody(frame, body, label, signature, ...)
+    local fn, err = loadstring("local " .. signature .. " = ...\n" .. body, "=" .. label)
     if not fn then
         F.snippetErrors[#F.snippetErrors + 1] = err
         geterrorhandler()(err)
@@ -1363,14 +1360,54 @@ local function runSnippet(frame, attribute, signature, ...)
     end
     setfenv(fn, RESTRICTED_ENV)
     F.restricted = F.restricted + 1
-    local ok, runErr = pcall(fn, handleOf(frame), ...)
+    local results = { pcall(fn, handleOf(frame), ...) }
     F.restricted = F.restricted - 1
-    if not ok then
-        F.snippetErrors[#F.snippetErrors + 1] = runErr
-        geterrorhandler()(runErr)
+    if not results[1] then
+        F.snippetErrors[#F.snippetErrors + 1] = results[2]
+        geterrorhandler()(results[2])
+        return
     end
+    return unpack(results, 2, table.maxn(results))
+end
+local function runSnippet(frame, attribute, signature, ...)
+    local body = frame.attributes[attribute]
+    if type(body) ~= "string" then
+        return
+    end
+    return runBody(frame, body, attribute, signature, ...)
 end
 F.RunSnippet = runSnippet
+
+-- SecureHandlerWrapScript (SecureHandlers.lua), OnClick's alone: preBody run before the frame's own script, as its
+-- header runs it (self, button, down), returns false to stop the click, or the button it goes on with, then a message;
+-- postBody after it (self, message, button, down), only given a message. A protected frame and a secure handler's
+-- header; through Blizzard's own protected frame, so not in a fight. F.wrapped[frame]: how many wraps it has.
+F.wrapped = {}
+function SecureHandlerWrapScript(frame, script, header, preBody, postBody)
+    if script ~= "OnClick" then
+        error("the fake wraps OnClick alone")
+    elseif not (isProtected(frame) and type(header) == "table" and header.fakeSecure) then
+        error("Invalid frame or header")
+    end
+    if insecureCall("SecureHandlerWrapScript()") then
+        return
+    end
+    local inner = frame.scripts[script]
+    frame.scripts[script] = function(self, button, down, ...)
+        local newButton, message = runBody(self, preBody, "wrap pre", "self, button, down", button, down)
+        if newButton == false then
+            return
+        end
+        button = type(newButton) == "string" and newButton or button
+        if inner then
+            inner(self, button, down, ...)
+        end
+        if postBody and message ~= nil then
+            runBody(self, postBody, "wrap post", "self, message, button, down", message, button, down)
+        end
+    end
+    F.wrapped[frame] = (F.wrapped[frame] or 0) + 1
+end
 
 -- SecureHandlerSetFrameRef: the handle stored on the frame (as "frameref-<label>"), through Blizzard's own protected
 -- frame, so not in a fight.
@@ -2325,15 +2362,29 @@ local function auraCopy(aura)
     end
     return copy
 end
+-- One the game hides from addons (secret = true) it refuses outright to an addon that asks for it, an error and not a
+-- hidden value (RequiresUnitAuraAccess's FailureMode, "Error"): Ikar's error log of 2026-12-07. Whether it would, the
+-- addon may ask first (C_Secrets.ShouldUnitAuraIndexBeSecret); past the last, it wouldn't.
+local function refused(aura, fn)
+    if type(aura) == "table" and aura.secret then
+        error(fn .. "(): Auras cannot be accessed when secret while tainted by 'KaLiHUD'")
+    end
+    return auraCopy(aura)
+end
 C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
-    return auraCopy((F.auras[filter or "HELPFUL"] or {})[i])
+    return refused((F.auras[filter or "HELPFUL"] or {})[i], "GetAuraDataByIndex")
+end
+C_Secrets = C_Secrets or {}
+C_Secrets.ShouldUnitAuraIndexBeSecret = function(_, i, filter)
+    local aura = (F.auras[filter or "HELPFUL"] or {})[i]
+    return type(aura) == "table" and aura.secret == true
 end
 -- One by its instance, a buff's or a debuff's (what UNIT_AURA's updateInfo names, updatedAuraInstanceIDs).
 C_UnitAuras.GetAuraDataByAuraInstanceID = function(_, id)
     for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
         for _, aura in ipairs(F.auras[filter] or {}) do
             if aura.auraInstanceID == id then
-                return auraCopy(aura)
+                return refused(aura, "GetAuraDataByAuraInstanceID")
             end
         end
     end
@@ -2657,6 +2708,8 @@ end
 function ToggleProfessionsBook()
     F.toggled.professions = (F.toggled.professions or 0) + 1
 end
+-- (the professions window's addon, loaded on demand: not at login, ProfessionsFrame none yet)
+F.notLoaded.Blizzard_Professions = true
 
 -- BugGrabber, as LibsAddonTools carries it: F.luaErrors { message, session, counter }.
 F.luaErrors = {}

@@ -17,6 +17,10 @@
 -- head with the count of its letters, its short description (a grey line in it while empty, saying it goes in the
 -- tooltip), its commands; the right-click's head with a help icon saying when they run; then the tooltip, a grey line
 -- in it while empty saying its commands stand in for it.
+-- Either button a toggle (Ikar 2026-12-07: "Right and left click could be marked as toggle, they then get 2 macro, and
+-- an icon when on selection, keep the default icon as the icon for off"): ticked in its section's head, its commands
+-- are those to switch it on, the icon by them the one it wears once on (the library's; none picked, its own, dimmed),
+-- and a box under them takes its commands to switch it off. Not a left button running one of the game's macros.
 local _, ns = ...
 
 local Editor = {}
@@ -31,6 +35,9 @@ local W, PAD, ICON, GAP, TEXT_H, MORE_H, DESC_H = 400, 12, 36, 6, 104, 52, 20
 -- Inside a button's section; its head's row; the right-click's commands' box; the room of a game macro's line, under
 -- its commands.
 local SPAD, HEAD_H, RIGHT_H, NOTE_H = 8, 20, 64, 28
+-- A toggle's commands to switch off: their box; room for a count, right of a section's head.
+local OFF_H, COUNT_W = 52, 52
+local SIDES = { "left", "right" }
 -- A section's ground and edge, faint: the game's gold.
 local SECTION_GROUND, SECTION_EDGE = { 1, 1, 1, 0.03 }, { 0.79, 0.64, 0.35, 0.25 }
 local NAME_LETTERS = 40
@@ -70,6 +77,25 @@ local function showIcon()
         art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         art:SetSize(ICON - 8, ICON - 8)
     end
+    -- each toggle's icon once on: the one picked, else the macro's own, dimmed
+    for _, side in ipairs(SIDES) do
+        local t = frame.Toggles[side]
+        local lit = draft[side .. "Icon"]
+        local own = lit or draft.icon or defaultIcon()
+        t.Art:SetVertexColor(1, 1, 1)
+        t.Art:SetAlpha(lit and 1 or 0.4)
+        if own then
+            local _, missing = ns.HubButtons.FitIcon(t.Art, own, DESC_H - 4)
+            if ns.Hub.IsGlyph(own) and not missing then
+                t.Art:SetVertexColor(unpack(ns.Folders.TINT))
+            end
+        else
+            local _, icon = ns.Macros.Game(draft.macro)
+            t.Art:SetTexture(icon or QUESTION_MARK_ICON or 134400)
+            t.Art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            t.Art:SetSize(DESC_H - 4, DESC_H - 4)
+        end
+    end
 end
 
 local function count()
@@ -84,6 +110,12 @@ end
 -- The right-click's letters, as its commands' (the game's 255 too), at its section's head.
 local function rightCount()
     frame.RightCount:SetText(string.format(L.MACRO_COUNT, frame.Right:GetNumLetters() or 0, ns.Macros.LETTERS))
+end
+
+-- A toggle's commands to switch off, counted as the others.
+local function offCount(side)
+    local t = frame.Toggles[side]
+    t.Count:SetText(string.format(L.MACRO_COUNT, t.Off:GetNumLetters() or 0, ns.Macros.LETTERS))
 end
 
 -- `region` from `x` and `top` down, to the right edge less `right` when given.
@@ -120,6 +152,43 @@ local function layout()
         frame.Tip.scroll }) do
         r:SetShown(more)
     end
+    -- each button's toggle: its box ticked or not; ticked, its icon once on and its commands to switch off
+    local toggled = {}
+    for _, side in ipairs(SIDES) do
+        local t = frame.Toggles[side]
+        local can = more and (side == "right" or draft.macro == nil)
+        toggled[side] = can and draft[side .. "Toggle"] and true or false
+        t.Check:SetShown(can)
+        t.Label:SetShown(can)
+        t.Check:SetChecked(toggled[side])
+        for _, r in ipairs({ t.Icon, t.OffLabel, t.Count, t.Off.scroll }) do
+            r:SetShown(toggled[side])
+        end
+    end
+    -- a toggle's head: its icon once on, by its commands to switch on
+    local function head(side, x, top, labelRegion)
+        local t = frame.Toggles[side]
+        labelRegion:SetText(toggled[side] and L.MACRO_COMMANDS_ON or L.MACRO_COMMANDS)
+        put(t.Icon, x + DESC_H + GAP, top)
+        put(labelRegion, x + DESC_H + GAP + (toggled[side] and DESC_H + GAP or 0), top + 4)
+        t.Label:ClearAllPoints()
+        t.Label:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(PAD + SPAD + COUNT_W), -(top + 4))
+        t.Check:ClearAllPoints()
+        t.Check:SetPoint("RIGHT", t.Label, "LEFT", -2, 0)
+    end
+    -- under a toggle's commands, its commands to switch off: their label and count, their box
+    local function off(side, x, top, inner)
+        if not toggled[side] then
+            return top
+        end
+        local t = frame.Toggles[side]
+        top = top + GAP
+        put(t.OffLabel, x, top)
+        putRight(t.Count, top)
+        top = top + 14 + GAP
+        putBox(t.Off, x + 5, top, inner - 10, OFF_H)
+        return top + OFF_H + 4
+    end
     local top = frame.runsTop
     if not more then
         frame.TextLabel:SetText(L.NOTE_TEXT)
@@ -136,8 +205,7 @@ local function layout()
         local from = top + frame.runsRow
         top = from + SPAD
         put(frame.LeftIcon, x, top)
-        frame.TextLabel:SetText(L.MACRO_COMMANDS)
-        put(frame.TextLabel, x + DESC_H + GAP, top + 4)
+        head("left", x, top, frame.TextLabel)
         putRight(frame.Count, top + 4)
         top = top + HEAD_H + GAP
         frame.LeftDesc:SetWidth(inner - 8)
@@ -149,7 +217,7 @@ local function layout()
             put(frame.Note, x, top, x)
             top = top + NOTE_H
         end
-        top = top + SPAD
+        top = off("left", x, top, inner) + SPAD
         frame.LeftBox:ClearAllPoints()
         frame.LeftBox:SetPoint("TOPLEFT", PAD, -from)
         frame.LeftBox:SetSize(W - 2 * PAD, top - from)
@@ -157,7 +225,7 @@ local function layout()
         from = top + GAP
         top = from + SPAD
         put(frame.RightIcon, x, top)
-        put(frame.RightLabel, x + DESC_H + GAP, top + 4)
+        head("right", x, top, frame.RightLabel)
         frame.RightHelp:ClearAllPoints()
         frame.RightHelp:SetPoint("LEFT", frame.RightLabel, "RIGHT", 4, 0)
         putRight(frame.RightCount, top + 4)
@@ -166,7 +234,7 @@ local function layout()
         put(frame.RightDesc, x + 4, top)
         top = top + DESC_H + GAP
         putBox(frame.Right, x + 5, top, inner - 10, RIGHT_H)
-        top = top + RIGHT_H + 4 + SPAD
+        top = off("right", x, top + RIGHT_H + 4, inner) + SPAD
         frame.RightBox:ClearAllPoints()
         frame.RightBox:SetPoint("TOPLEFT", PAD, -from)
         frame.RightBox:SetSize(W - 2 * PAD, top - from)
@@ -236,6 +304,13 @@ local function typed()
     end
     d.right, d.tip = frame.Right:GetText(), frame.Tip:GetText()
     d.leftDesc, d.rightDesc = frame.LeftDesc:GetText(), frame.RightDesc:GetText()
+    -- a button's toggle only while its box is ticked and shown (layout's `can`): what saving keeps (Macros' toggles), so
+    -- an icon picked then unticked asks nothing at Escape (the review of 2026-12-07)
+    for _, side in ipairs(SIDES) do
+        local on = not d.note and (side == "right" or d.macro == nil) and draft[side .. "Toggle"] == true or nil
+        d[side .. "Toggle"], d[side .. "Icon"] = on, on and draft[side .. "Icon"] or nil
+        d[side .. "Off"] = on and frame.Toggles[side].Off:GetText() or nil
+    end
     return d
 end
 
@@ -246,7 +321,9 @@ local function differs(d, m)
     end
     return not (d.name == m.name and d.icon == m.icon and d.macro == m.macro and (d.macro ~= nil or same(d.text, m.text))
         and same(d.right, m.right) and same(d.tip, m.tip) and same(d.leftDesc, m.leftDesc)
-        and same(d.rightDesc, m.rightDesc))
+        and same(d.rightDesc, m.rightDesc) and d.leftToggle == m.leftToggle and d.rightToggle == m.rightToggle
+        and d.leftIcon == m.leftIcon and d.rightIcon == m.rightIcon and same(d.leftOff, m.leftOff)
+        and same(d.rightOff, m.rightOff))
 end
 
 local function saveUnsaved(data)
@@ -346,6 +423,21 @@ local function pickIcon()
     end, frame)
 end
 
+-- A toggle's icon once on, from the same library, beside the editor; its own icon offered back once one is picked.
+local function pickToggleIcon(side)
+    local t = frame.Toggles[side]
+    local own
+    if draft[side .. "Icon"] then
+        local atlas = draft.icon or defaultIcon()
+        local _, gameIcon = ns.Macros.Game(draft.macro)
+        own = { atlas = atlas, file = not atlas and (gameIcon or 134400) or nil }
+    end
+    ns.IconPicker.Open(NAME, t.Icon, L.MACRO_TOGGLE_ICON, draft[side .. "Icon"], function(atlas)
+        draft[side .. "Icon"] = atlas
+        showIcon()
+    end, frame, own)
+end
+
 -- A button's short description: one line, a grey line in it while empty saying it goes in the tooltip (the game's
 -- box with instructions).
 local function descBox()
@@ -392,6 +484,68 @@ local function sectionBox()
         end
     end
     return s
+end
+
+-- A tooltip on `region`: `title`, then `text`.
+local function explain(region, title, text)
+    region:SetScript("OnEnter", ns.Guarded(function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip_SetTitle(GameTooltip, title)
+        if text then
+            GameTooltip_AddNormalLine(GameTooltip, text, true)
+        end
+        GameTooltip:Show()
+    end))
+    region:SetScript("OnLeave", ns.Guarded(function(self)
+        if GameTooltip:IsOwned(self) then
+            GameTooltip:Hide()
+        end
+    end))
+end
+
+-- A button's toggle (placed by layout): its box, ticked in its section's head; its icon once on, a click opening the
+-- library; its commands to switch off, counted.
+local function toggleParts(side)
+    local t = {}
+    t.Check = CreateFrame("CheckButton", nil, frame)
+    t.Check:SetSize(22, 22)
+    t.Check:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    t.Check:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
+    t.Check:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD")
+    t.Check:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    t.Check:SetScript("OnClick", ns.Guarded(function(self)
+        draft[side .. "Toggle"] = self:GetChecked() and true or nil
+        showIcon()
+        layout()
+    end))
+    explain(t.Check, L.MACRO_TOGGLE, L.MACRO_TOGGLE_HELP)
+    t.Label = label(L.MACRO_TOGGLE, "GameFontHighlightSmall")
+    t.Icon = CreateFrame("Button", nil, frame)
+    t.Icon:SetSize(DESC_H, DESC_H)
+    local ground = t.Icon:CreateTexture(nil, "BACKGROUND")
+    ground:SetAllPoints()
+    ground:SetColorTexture(1, 1, 1, 0.06)
+    t.Art = t.Icon:CreateTexture(nil, "ARTWORK")
+    t.Art:SetPoint("CENTER")
+    local lit = t.Icon:CreateTexture(nil, "HIGHLIGHT")
+    lit:SetAllPoints()
+    lit:SetColorTexture(HOVER[1], HOVER[2], HOVER[3], HOVER[4])
+    t.Icon:RegisterForClicks("LeftButtonUp")
+    t.Icon:SetScript("OnClick", ns.Guarded(function(self)
+        pickToggleIcon(side)
+        if GameTooltip:IsOwned(self) then
+            GameTooltip:Hide()
+        end
+    end))
+    explain(t.Icon, L.MACRO_TOGGLE_ICON)
+    t.OffLabel = label(L.MACRO_COMMANDS_OFF)
+    t.Count = label("", "GameFontHighlightSmall")
+    t.Count:SetTextColor(GREY[1], GREY[2], GREY[3])
+    t.Off = box(ns.Macros.LETTERS)
+    t.Off:HookScript("OnTextChanged", ns.Guarded(function()
+        offCount(side)
+    end))
+    return t
 end
 
 -- A button's icon at its section's head.
@@ -547,19 +701,25 @@ local function build()
     frame.RightDesc.icon = frame.RightIcon
     frame.Right = box(ns.Macros.LETTERS)
     frame.Right:HookScript("OnTextChanged", guarded(rightCount))
+    frame.Toggles = { left = toggleParts("left"), right = toggleParts("right") }
     -- its tooltip, its commands standing in for it while empty (the grey line in it)
     frame.TipLabel = label(L.MACRO_TIP)
     frame.Tip = box(ns.Macros.NOTE_LETTERS)
     frame.Tip.Instructions:SetText(L.MACRO_TIP_HINT)
-    -- Tab, as they stand: the name, the left button's description and commands, the right's, the tooltip; a note's
-    -- name and text
-    local order = { frame.Name, frame.LeftDesc, frame.Text, frame.RightDesc, frame.Right, frame.Tip }
+    -- Tab, as they stand: the name, the left button's description and commands (a toggle's to switch on, then off),
+    -- the right's, the tooltip, passing those not shown; a note's name and text
+    local order = { frame.Name, frame.LeftDesc, frame.Text, frame.Toggles.left.Off, frame.RightDesc, frame.Right,
+        frame.Toggles.right.Off, frame.Tip }
     for i, edit in ipairs(order) do
         edit:SetScript("OnTabPressed", guarded(function()
             if draft and draft.note then
                 (edit == frame.Name and frame.Text or frame.Name):SetFocus()
             else
-                order[i % #order + 1]:SetFocus()
+                local j = i % #order + 1
+                while not order[j]:IsVisible() and j ~= i do
+                    j = j % #order + 1
+                end
+                order[j]:SetFocus()
             end
         end))
     end
@@ -656,6 +816,11 @@ function Editor.Open(macroId, fields)
     local from = fields or m
     id = macroId
     draft = { name = from.name, icon = from.icon, text = from.text or "", macro = from.macro, note = m.note }
+    for _, side in ipairs(SIDES) do
+        draft[side .. "Toggle"], draft[side .. "Icon"] = from[side .. "Toggle"], from[side .. "Icon"]
+        frame.Toggles[side].Off:SetText(from[side .. "Off"] or "")
+        offCount(side)
+    end
     frame.Title:SetText(string.format(m.note and L.NOTE_TITLE or L.MACRO_TITLE, m.name))
     frame.Name:SetText(from.name)
     frame.Right:SetText(from.right or "")

@@ -132,12 +132,20 @@ local function today(counted)
     local n = ns.Plain(ns.Call(C_Calendar.GetNumDayEvents, offset, now.monthDay)) or 0
     for i = 1, n do
         local e = ns.Plain(ns.Call(C_Calendar.GetDayEvent, offset, now.monthDay, i))
-        if type(e) == "table" and type(e.title) == "string" then
+        -- each field read through ns.Plain, the game hiding one where it shows the table (Ikar's error log of
+        -- 2026-11-25: "attempt to compare field 'calendarType' (a secret string value")
+        local title, kind, when = nil, nil, nil
+        if type(e) == "table" then
+            title, kind, when = ns.Plain(e.title, e.calendarType, e.startTime)
+        end
+        if type(title) == "string" then
             count = count + 1
             if list then
-                local start = type(e.startTime) == "table" and e.startTime or {}
-                list[#list + 1] = { title = e.title, holiday = e.calendarType == "HOLIDAY", hour = start.hour,
-                    minute = start.minute }
+                local hour, minute
+                if type(when) == "table" then
+                    hour, minute = ns.Plain(when.hour, when.minute)
+                end
+                list[#list + 1] = { title = title, holiday = kind == "HOLIDAY", hour = hour, minute = minute }
             end
         end
     end

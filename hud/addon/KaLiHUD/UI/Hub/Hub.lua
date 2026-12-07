@@ -530,7 +530,7 @@ Hub.Write = write
 -- What of its record is how it shows, not where it stands (Hub.Shows, Rename, SetIcon): its name and its icon of the
 -- player's, its two choices. A place forgotten or saved anew keeps them: they're the player's, gone with no question
 -- asked otherwise; a reset alone takes them (Seeds.ResetItem, asked first).
-local LOOK_KEYS = { "label", "icon", "showName", "showIcon" }
+local LOOK_KEYS = { "label", "icon", "showName", "showIcon", "showValue" }
 local function lookOnly(saved)
     local kept
     for _, key in ipairs(LOOK_KEYS) do
@@ -671,15 +671,17 @@ end
 -- Every element shows and is set the same way, a separator alone apart (Ikar 2026-12-02: "All shoudl have the same
 -- exact basic functionality. Seperator are an exception ... Folder and macro should have the same menu option. User
 -- shoudl not have to care what category an element is to understand what they can or cannot do with it"): a name, an
--- icon (none yet for some), a value (none for a folder, a macro, a note, a launcher: nil, read as any), and two
--- choices, its name shown or not, its icon shown or not ("So 2 checkbos, show name, show icon"); its value always,
--- where it has one ("if it has a value, it should not have an option to not displayed, this is useless, so the
--- options is never about the value. But in the code, the value can be null, but it still shoudl be there so it is
--- handeled uniformly"). Its name and its icon can be the player's own (« Renommer… », « Changer l'icône… »:
+-- icon (none yet for some), a value (none for a folder, a macro, a note, a launcher: nil, read as any), and its
+-- choices, its name shown or not, its icon shown or not ("So 2 checkbos, show name, show icon"), its value shown or
+-- not where it has one (Ikar 2026-12-07: "add an option to display the values, some like the professions may be used
+-- just with the icon, so the value is not always necessary", where it had been "the options is never about the
+-- value"; a value nil still read as any, "so it is handeled uniformly"). Its name and its icon can be the player's
+-- own (« Renommer… », « Changer l'icône… »:
 -- "everything has a name, except external sources no ? so everything can be renamed, note has a name too").
 -- Each kept where the element keeps the rest of itself: a folder's and a macro's in its own record (`name`, `icon`,
--- `iconOnly`, `nameOnly`), any other's with its place (`db.items[name]`: `label`, `icon`, `showName`, `showIcon`;
--- none saved, as it comes). On the bar; round the map its icon, its name's first letters where it has none; in a
+-- `iconOnly`, `nameOnly`; no value), any other's with its place (`db.items[name]`: `label`, `icon`, `showName`,
+-- `showIcon`, `showValue`; none saved, as it comes). On the bar; round the map its icon, its name's first letters
+-- where it has none; in a
 -- folder's list, the folder's style ("Element in the folder have their style, set in the folder setting, separate
 -- from the settings of how to display the folder itself"). Not for the frames others draw, Blizzard's map widgets and
 -- other addons' map buttons, nor what a locked folder holds: their entries greyed, saying why ("fine for external
@@ -743,18 +745,19 @@ local function namedAsItComes(e, obj)
     return not (e and e.ours) and not hasIcon(e and e.name, obj)
 end
 
--- Its name shown, its icon shown, as they come out: what was chosen, else as it comes; no icon to show, none; and
--- never nothing at all (no value, neither: its name).
+-- Its name shown, its icon shown, its value shown, as they come out: what was chosen, else as it comes (its value
+-- shown); no icon to show, none; no value, none; and never nothing at all (neither of the three: its name).
 function Hub.Shows(name, obj)
     local e = Hub.Entry(name)
     obj = obj or (e and e.obj)
-    local showName, showIcon
+    local showName, showIcon, showValue
     local record = recordOf(e)
     if record then
         showName, showIcon = not record.iconOnly, not record.nameOnly
     else
         local saved = ns.db.items[name]
         showName, showIcon = saved and saved.showName, saved and saved.showIcon
+        showValue = not (saved and saved.showValue == false)
         if showName == nil then
             showName = namedAsItComes(e, obj)
         end
@@ -763,16 +766,17 @@ function Hub.Shows(name, obj)
         end
     end
     showIcon = showIcon and hasIcon(name, obj)
-    if not showName and not showIcon and Hub.Value(obj) == nil then
+    showValue = showValue and Hub.Value(obj) ~= nil or false
+    if not showName and not showIcon and not showValue then
         showName = true
     end
-    return showName, showIcon
+    return showName, showIcon, showValue
 end
 
--- Its text on the bar: its name where shown, then its value; another addon's name in gold before it, as it was
--- (ours write theirs in their own text, « Force 45 »).
-function Hub.BarText(name, obj, showName)
-    local value = Hub.Value(obj)
+-- Its text on the bar: its name where shown, then its value where shown; another addon's name in gold before it, as
+-- it was (ours write theirs in their own text, « Force 45 »).
+function Hub.BarText(name, obj, showName, showValue)
+    local value = showValue and Hub.Value(obj) or nil
     local named = showName and Hub.Label(name, obj) or nil
     if named and value then
         if not (Hub.IsOurs(name) or Hub.IsCopy(name)) then
@@ -813,25 +817,24 @@ local function tidy(name)
     end
 end
 
--- One of its two choices, the name or the icon, shown or not; drawn again, the bar laid out anew (its width). A
--- folder's and a macro's in its record, any other's with its place, none saved where it is as it comes. Never one
--- that would show nothing: with no value, the one it shows alone stays (its menu's box greyed, saying so).
+-- One of its choices, "name", "icon" or "value", shown or not; drawn again, the bar laid out anew (its width). A
+-- folder's and a macro's in its record (no value), any other's with its place, none saved where it is as it comes.
+-- Never one that would show nothing: what it shows alone stays (its menu's box greyed, saying so).
 function Hub.SetShows(name, which, on)
     local e = Hub.Entry(name)
     if not e or e.isSeparator then
         return
     end
+    local record = recordOf(e)
+    if which == "value" and record then
+        return
+    end
     if not on then
-        local n, i = Hub.Shows(name, e.obj)
-        local other = n
-        if which == "name" then
-            other = i
-        end
-        if not other and Hub.Value(e.obj) == nil then
+        local n, i, v = Hub.Shows(name, e.obj)
+        if not ((which ~= "name" and n) or (which ~= "icon" and i) or (which ~= "value" and v)) then
             return
         end
     end
-    local record = recordOf(e)
     if record then
         if which == "name" then
             record.iconOnly = not on or nil
@@ -850,6 +853,12 @@ function Hub.SetShows(name, which, on)
                 saved.showName = nil
             else
                 saved.showName = on
+            end
+        elseif which == "value" then
+            if on then
+                saved.showValue = nil
+            else
+                saved.showValue = false
             end
         elseif on then
             saved.showIcon = nil

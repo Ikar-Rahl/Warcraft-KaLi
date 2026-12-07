@@ -14,6 +14,14 @@
 -- as every element's (UI/Hub/Menus.lua's RightIsHub), so they run nothing then. Its tooltip, written by the player,
 -- shows in place of its commands. Each of its buttons may have a short description of one line (Ikar 2026-11-18:
 -- "Add Description to the macro right and left button"), said in its tooltip by that button's icon.
+-- Either button may be a toggle (Ikar 2026-12-07: "A toggle would have a different icon when you click on it. Actually
+-- 3 state, none, left click, right click"): a click runs its commands to switch on (`text`, `right`) and the macro
+-- wears that button's icon (leftIcon, rightIcon, the library's; none picked, its own); the next one runs its commands
+-- to switch off (leftOff, rightOff) and it wears its own icon again. One button on at a time: the other's click, one
+-- being on, runs that one's commands to switch off, then its own to switch on (Ikar: "Left off, then right on"). What's
+-- on is saved (`on`, "left" or "right"; Ikar: "Remember it"). The game's secure code switches it, in a fight too: a
+-- snippet run before the secure button's click (SWITCH) sets what that click runs and what's on, its "kali-on"
+-- attribute, which the macro then wears (Macros.Switched). A left button running one of the game's macros is no toggle.
 local _, ns = ...
 
 local Macros = {}
@@ -35,6 +43,8 @@ Macros.DESC_LETTERS = 40
 -- A note's icon with none picked: the library's book.
 Macros.NOTE_ICON = "LevelUp-Icon-Book"
 local GOLD, BODY, WHITE, NOTE = { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.88, 0.88, 0.88 }
+-- A toggle's line saying it's on
+local ON = { 0.3, 0.9, 0.3 }
 -- A click's hint, as the hub's (UI/Hub/Menus.lua's AddHints)
 local HINT = { 0.5, 0.5, 0.5 }
 -- Its commands in its tooltip, at most this many lines; a note's, more.
@@ -100,11 +110,74 @@ end
 
 -- ---------- Its secure button ----------
 
--- Its right-click's own commands, nil for none (a note has none).
+local SIDES = { "left", "right" }
+
+-- A button's own commands, a toggle's to switch on: nil for none.
+local function commands(m, side)
+    local text = side == "left" and m.text or m.right
+    return type(text) == "string" and text ~= "" and text or nil
+end
+
+-- Whether its `side` button is a toggle: never a note's, nor a left one running one of the game's macros, which the
+-- secure button would run whatever the snippet sets (toggles, below; DB.lua's repair sets such aside).
+local function isToggle(m, side)
+    return not m.note and (side == "right" or m.macro == nil) and m[side .. "Toggle"] == true
+end
+
+-- What a click of its `side` button runs as it stands, as the secure snippet below has it (SWITCH): its commands; a
+-- toggle's to switch on, after the other's to switch off when that one is on, or its own to switch off; nil for none.
+local function clickRuns(m, side)
+    local own = commands(m, side)
+    if not m[side .. "Toggle"] then
+        return own
+    elseif m.on == side then
+        return m[side .. "Off"]
+    end
+    local off = m.on and m[m.on .. "Off"]
+    if off and own then
+        return off .. "\n" .. own
+    end
+    return off or own
+end
+
+-- Run by the game's secure code before a click on a macro's button, in a fight too: a toggle's click sets what it runs
+-- (its "macrotext", "*macrotext2" for the right) and what's on ("kali-on"), from the attributes Macros.Arm sets. Only
+-- a click its secure button acts on ("*type1", "*type2": the right while the padlock is shut), on the release.
+local SWITCH = [[
+if down then
+    return
+end
+local side = button == "LeftButton" and "left" or button == "RightButton" and "right" or nil
+if not side or not self:GetAttribute("kali-toggle-" .. side)
+    or self:GetAttribute(side == "left" and "*type1" or "*type2") ~= "macro" then
+    return
+end
+local on = self:GetAttribute("kali-on")
+local text
+if on == side then
+    text, on = self:GetAttribute("kali-off-" .. side), nil
+else
+    local off = on and self:GetAttribute("kali-off-" .. on)
+    text = self:GetAttribute("kali-on-" .. side)
+    if off and text then
+        text = off .. "\n" .. text
+    else
+        text = off or text
+    end
+    on = side
+end
+self:SetAttribute(side == "left" and "macrotext" or "*macrotext2", text or "")
+self:SetAttribute("kali-on", on)
+]]
+
+-- Its right-click's commands as they stand (a toggle's, to switch on or off), nil for none (a note has none); "" for a
+-- toggle with none, whose click switches it all the same.
 function Macros.RightClick(id)
     local m = all()[id]
-    local right = m and not m.note and m.right
-    return type(right) == "string" and right ~= "" and right or nil
+    if not m or m.note then
+        return nil
+    end
+    return clickRuns(m, "right") or m.rightToggle and "" or nil
 end
 
 -- Its button as its fields say: a left click runs its own commands or the game's macro, nothing with neither, with
@@ -123,17 +196,26 @@ function Macros.Arm(id)
     local m = all()[id]
     local runs = m and not m.note
     local game = runs and m.macro and Macros.Game(m.macro) and m.macro or nil
-    local text = runs and not m.macro and type(m.text) == "string" and m.text ~= "" and m.text or nil
+    local text = runs and not m.macro and clickRuns(m, "left") or nil
     local right = Macros.RightClick(id)
     b:SetAttribute("macro", game)
     b:SetAttribute("macrotext", text)
-    -- the left button, whatever the modifiers
-    b:SetAttribute("*type1", (game or text) and not b.kaliDisarmed and "macro" or nil)
+    -- the left button, whatever the modifiers; a toggle with no commands, which switches all the same
+    b:SetAttribute("*type1", (game or text or runs and isToggle(m, "left")) and not b.kaliDisarmed and "macro" or nil)
     -- the right one: its own commands, never the game's macro of the left one, which the secure button would read
-    -- first (SECURE_ACTIONS.macro: "macro", then "macrotext"; ATTRIBUTE_NOOP rules one out); else the hub menu's
-    b:SetAttribute("macrotext2", right)
-    b:SetAttribute("macro2", right and (ATTRIBUTE_NOOP or "") or nil)
+    -- first (SECURE_ACTIONS.macro: "macro", then "macrotext"; ATTRIBUTE_NOOP rules one out); else the hub menu's.
+    -- Whatever the modifiers: shift held, "macro2" was passed over for the left's macro (SecureButton_GetAttribute)
+    b:SetAttribute("*macrotext2", right)
+    b:SetAttribute("*macro2", right and (ATTRIBUTE_NOOP or "") or nil)
     b:SetAttribute("*type2", right and Hub.IsLocked() and not b.kaliDisarmed and "macro" or nil)
+    -- a toggle's, for SWITCH: each button's commands to switch on and off, and which is on
+    for _, side in ipairs(SIDES) do
+        local toggle = runs and isToggle(m, side) or nil
+        b:SetAttribute("kali-toggle-" .. side, toggle)
+        b:SetAttribute("kali-on-" .. side, toggle and commands(m, side) or nil)
+        b:SetAttribute("kali-off-" .. side, toggle and m[side .. "Off"] or nil)
+    end
+    b:SetAttribute("kali-on", runs and m.on and isToggle(m, m.on) and m.on or nil)
 end
 
 -- Every one set again: the padlock turned (Hub.SetLocked), which decides whose a right-click is.
@@ -157,7 +239,21 @@ end
 -- follow the ActionButtonUseKeyDown setting and act on the press alone.
 function Macros.Wire(b, id)
     b:SetAttribute("useOnKeyDown", false)
+    -- what's on, as SWITCH set it
+    b:HookScript("OnAttributeChanged", ns.Guarded(function(_, name, value)
+        if name == "kali-on" then
+            Macros.Switched(id, value)
+        end
+    end))
     Macros.Arm(id)
+end
+
+-- A macro's new button, before our scripts are hooked on it (HubButtons.Make): SWITCH round its secure click, through
+-- a header of the game's secure handlers.
+local header
+function Macros.Secure(b)
+    header = header or CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    SecureHandlerWrapScript(b, "OnClick", header, SWITCH)
 end
 
 -- ---------- As an element ----------
@@ -209,6 +305,14 @@ local function tooltipOf(tooltip, id)
         end
         return
     end
+    -- a toggle: which of its buttons is on, or none; under it, what each click runs as it stands
+    if m.leftToggle or m.rightToggle then
+        if m.on then
+            tooltip:AddLine(m.on == "left" and L.MACRO_ON_LEFT or L.MACRO_ON_RIGHT, ON[1], ON[2], ON[3])
+        else
+            tooltip:AddLine(L.MACRO_OFF, BODY[1], BODY[2], BODY[3])
+        end
+    end
     if type(m.tip) == "string" and m.tip ~= "" then
         addBody(tooltip, m.tip, true)
         describe(tooltip, id, m)
@@ -223,10 +327,10 @@ local function tooltipOf(tooltip, id)
         else
             tooltip:AddLine(string.format(L.MACRO_GAME_MISSING, m.macro), 1, 0.3, 0.3, true)
         end
-    elseif addBody(tooltip, m.text) == 0 and not right then
+    elseif addBody(tooltip, clickRuns(m, "left")) == 0 and not right then
         tooltip:AddLine(L.MACRO_EMPTY, BODY[1], BODY[2], BODY[3], true)
     end
-    if right then
+    if right and right ~= "" then
         tooltip:AddLine(L.MACRO_RIGHT_LABEL, 0.8, 0.8, 0.8)
         addBody(tooltip, right)
     end
@@ -234,11 +338,13 @@ local function tooltipOf(tooltip, id)
 end
 
 -- The icon it wears: the library's it was given (a white glyph in the folders' colour), else the game's macro's own,
--- else the text glyph; the question mark for a game's macro that's gone.
+-- else the text glyph; the question mark for a game's macro that's gone. A toggle on, its button's icon (none picked,
+-- its own).
 local function dress(o, id)
     local m = all()[id]
     o.label = m and m.name or id
-    local atlas = m and (m.icon or m.note and Macros.NOTE_ICON or not m.macro and Macros.ICON) or nil
+    local lit = m and m.on and m[m.on .. "Icon"]
+    local atlas = m and (lit or m.icon or m.note and Macros.NOTE_ICON or not m.macro and Macros.ICON) or nil
     local _, gameIcon = Macros.Game(m and m.macro)
     o.atlas = atlas
     o.icon = not atlas and (gameIcon or QUESTION_MARK_ICON or 134400) or nil
@@ -248,6 +354,24 @@ local function dress(o, id)
     o.OnClick = m and m.note and o.openNote or nil
     -- what of its name and its icon shows, as any element's (Hub.Shows, its record's iconOnly and nameOnly); no value
     o.text = nil
+end
+
+-- What's on, as its secure button switched it (SWITCH): saved, and worn; in a fight, its icon alone, the game keeping a
+-- secure button as it is till the fight's end (HubButtons.Fill), when it's drawn whole.
+function Macros.Switched(id, on)
+    local m = all()[id]
+    if not m or m.on == on then
+        return
+    end
+    m.on = on
+    local o = objects[id]
+    if o then
+        dress(o, id)
+        if InCombatLockdown() then
+            ns.HubButtons.Reicon(id, o)
+        end
+    end
+    ns.InfoBar.Update(id)
 end
 
 -- The macro as an element of the hub: a launcher, its icon and its name by it, as its look says (Ikar 2026-11-16:
@@ -325,13 +449,32 @@ local function fields(spec)
     return spec.icon, text, macro, note, right, tip, leftDesc, rightDesc
 end
 
--- A new macro, spec = { name, icon, text, macro, note, right, tip, leftDesc, rightDesc, seed }; its id. Where it
+-- A toggle's fields as saved, on `m` whose others are set: none on a note, nor on a left button running one of the
+-- game's macros; what's on kept while that button stays a toggle (a new one, a copy, starts off).
+local TOGGLE_KEYS = { "leftToggle", "leftOff", "leftIcon", "rightToggle", "rightOff", "rightIcon" }
+Macros.TOGGLE_KEYS = TOGGLE_KEYS
+local function toggles(m, spec)
+    for _, side in ipairs(SIDES) do
+        local toggle = not m.note and (side == "right" or not m.macro) and spec[side .. "Toggle"] == true or nil
+        local icon = spec[side .. "Icon"]
+        m[side .. "Toggle"] = toggle
+        m[side .. "Off"] = toggle and some(spec[side .. "Off"], ns.DB.MACRO_BYTES) or nil
+        m[side .. "Icon"] = toggle and type(icon) == "string" and icon or nil
+    end
+    if m.on and not m[m.on .. "Toggle"] then
+        m.on = nil
+    end
+end
+
+-- A new macro, spec = { name, icon, text, macro, note, right, tip, leftDesc, rightDesc, the toggles' (TOGGLE_KEYS),
+-- seed }, off; its id. Where it
 -- stands is the hub's. seed:
 -- one made by KaLi HUD for a folder (UI/Hub/Seeds.lua), its key there.
 function Macros.Create(spec)
     local id = made.NewId()
     local m = { name = clean(spec.name) or (spec.note and L.NOTE_NEW or L.MACRO_NEW) }
     m.icon, m.text, m.macro, m.note, m.right, m.tip, m.leftDesc, m.rightDesc = fields(spec)
+    toggles(m, spec)
     m.seed = type(spec.seed) == "string" and spec.seed or nil
     all()[id] = m
     objects[id] = nil
@@ -351,6 +494,7 @@ function Macros.Update(id, spec)
     end
     m.name = clean(spec.name) or m.name
     m.icon, m.text, m.macro, m.note, m.right, m.tip, m.leftDesc, m.rightDesc = fields(spec)
+    toggles(m, spec)
     Macros.Arm(id)
     Hub.Changed()
     return true
@@ -365,6 +509,7 @@ function Macros.Restore(id, spec)
     end
     m.name = clean(spec.name) or m.name
     m.icon, m.text, m.macro, m.note, m.right, m.tip, m.leftDesc, m.rightDesc = fields(spec)
+    toggles(m, spec)
     m.seed, m.iconOnly, m.nameOnly = spec.seed, nil, nil
     Macros.Refresh(id)
     Hub.Changed()
@@ -497,6 +642,9 @@ function Macros.Copy(id)
     if m then
         clipboard = { name = m.name, icon = m.icon, text = m.text, macro = m.macro, note = m.note, right = m.right,
             tip = m.tip, leftDesc = m.leftDesc, rightDesc = m.rightDesc }
+        for _, key in ipairs(TOGGLE_KEYS) do
+            clipboard[key] = m[key]
+        end
     end
 end
 
@@ -587,6 +735,10 @@ function Macros.Text()
         lines[#lines + 1] = string.format("%s: %s, %s, %s%s%s%s", id, m.name, runs, tostring(m.icon or "default"),
             m.right and string.format(", right-click %d bytes", #m.right) or "",
             m.tip and string.format(", tooltip %d bytes", #m.tip) or "", unarmed[id] and ", waits for the fight's end" or "")
+        if m.leftToggle or m.rightToggle then
+            lines[#lines] = lines[#lines] .. string.format(", toggle %s%s, on: %s", m.leftToggle and "left" or "",
+                m.rightToggle and (m.leftToggle and " right" or "right") or "", m.on or "none")
+        end
     end
     return #lines > 0 and table.concat(lines, "\n") or "(none)"
 end

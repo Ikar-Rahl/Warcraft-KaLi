@@ -197,6 +197,23 @@ local function tooltip(id)
     end
 end
 
+-- A profession's own page in Blizzard's professions window (Ikar 2026-12-07: "clicking on a profession element shoudl
+-- open this profession page, not just the profession windows"), asked of the game as KaLi Recipe's hammer asks it
+-- (C_TradeSkillUI.OpenTradeSkill, under Blizzard's OpenProfessionUIToSkillLine: the game then sends TRADE_SKILL_SHOW,
+-- on which Blizzard's code shows its window); closed again while it shows this one. False where the game opens no
+-- page of it (herbalism, skinning, fishing...).
+local function professionPage(id)
+    if not C_TradeSkillUI then
+        return false
+    end
+    local base = ns.Call(C_TradeSkillUI.GetBaseProfessionInfo)
+    if ProfessionsFrame and ProfessionsFrame:IsShown() and type(base) == "table" and base.professionID == id then
+        HideUIPanel(ProfessionsFrame)
+        return true
+    end
+    return ns.Call(C_TradeSkillUI.OpenTradeSkill, id) == true
+end
+
 local function object(id, category)
     local o = made[id]
     if o then
@@ -209,9 +226,11 @@ local function object(id, category)
         end,
         OnTooltipShow = tooltip(id),
         OnClick = Infos.Opener(function()
-            -- the professions' own book for a profession, the character's skills tab else
+            -- a profession's own page, else the professions' book; the character's skills tab for a weapon's
             local s = have[id]
-            if s and s.category ~= WEAPONS and type(ToggleProfessionsBook) == "function" then
+            if s and s.category ~= WEAPONS and professionPage(id) then
+                return
+            elseif s and s.category ~= WEAPONS and type(ToggleProfessionsBook) == "function" then
                 ToggleProfessionsBook()
             else
                 ToggleCharacter("SkillsFrame")

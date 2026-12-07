@@ -294,6 +294,10 @@ function Buttons.Make(name)
     b.Highlight:SetPoint("TOPLEFT", -4, -2)
     b.Highlight:SetPoint("BOTTOMRIGHT", 4, 2)
     b.Highlight:SetColorTexture(1, 0.82, 0, 0.08)
+    -- a toggle's snippet round a macro's secure click, before ours are hooked on (UI/Hub/Macros.lua)
+    if kind == "macro" then
+        ns.Macros.Secure(b)
+    end
     for script, fn in pairs(SCRIPTS) do
         if b:GetScript(script) then
             b:HookScript(script, fn)
@@ -344,6 +348,15 @@ local function setIcon(icon, obj, size, chosen)
         icon._w = nil
     end
     return icon._w
+end
+
+-- Its icon alone drawn again from its object, in a fight too: a toggle macro switched (UI/Hub/Macros.lua's Switched).
+-- A secure button's texture may change then, though not its size nor its place (Buttons.Fill, at the fight's end).
+function Buttons.Reicon(name, obj)
+    local b = buttons[name]
+    if b and obj then
+        setIcon(b.Icon, obj, b.Icon._size or Hub.IconSize(), Hub.ChosenIcon(name))
+    end
 end
 
 -- Its text with the player's name for it in place of its own (Hub.Rename), where it begins with its own.
@@ -463,12 +476,12 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
     local iconW = setIcon(b.Icon, obj, Hub.IconSize(), chosen)
     local hasIcon = iconW ~= nil
     -- on the bar, as the player chose (Hub.Shows: Ikar 2026-12-02, "2 checkbos, show name, show icon"): its name or
-    -- not, its icon or not, its value always where it has one
+    -- not, its icon or not, its value or not where it has one (Ikar 2026-12-07: "the value is not always necessary")
     local onBar = not round and not withLabel
-    local showName
+    local showName, showValue
     if onBar then
         local showIcon
-        showName, showIcon = Hub.Shows(b.name, obj)
+        showName, showIcon, showValue = Hub.Shows(b.name, obj)
         hasIcon = hasIcon and showIcon
     end
     -- in a list showing texts alone (UI/Hub/Folders.lua's Values): no icon by one that has a text
@@ -536,7 +549,7 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
     Buttons.SizeText(b.Text)
     local text
     if onBar then
-        text = Hub.BarText(b.name, obj, showName)
+        text = Hub.BarText(b.name, obj, showName, showValue)
     else
         text = textOf(b.name, obj, hasIcon, withLabel)
     end

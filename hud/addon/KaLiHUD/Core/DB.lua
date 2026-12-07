@@ -4,17 +4,23 @@
 -- (`seeds`: « Suite »), so a deleted one isn't made again. And, since 2026-11-19 (Core/Sets.lua): a
 -- character's own settings where it has some (`chars`), the account's set aside while such a character plays
 -- (`account`, `live`), and the sets of settings kept under a name (`presets`).
--- Rules, as the family's other addons:
--- - Data from a newer version is left alone and the addon does nothing (ns.disabled).
+-- Rules, as the family's other addons (the format, its versions and these rules: docs/saved-data.md):
+-- - Opening works on a copy: the steps from the file's version to this one (DB.STEPS), then the repairs. The copy is
+--   used only if all of them succeed. Data from a newer version, or one a step or a repair fails on, is left as it is
+--   and the addon does nothing (ns.disabled).
 -- - What this version doesn't know (an option, an earlier build's pins, an item's field) stays as it is, unread.
--- - A setting both status bars shared before each had its own goes to each bar not set yet.
+-- - What it can't use is set aside (`setAside`) with where it was and why, never deleted. An option's value set aside
+--   comes back once a version that can use it opens the file.
 -- - Options hold only what the player changed; defaults are read through.
 local _, ns = ...
 
 local DB = {}
 ns.DB = DB
 
-DB.VERSION = 1
+DB.VERSION = 2
+-- At most this many things set aside, the oldest going first (counted in `setAsideDropped`): only a damaged file, or a
+-- bug writing nonsense at every logout, fills it.
+DB.SET_ASIDE_MAX = 500
 -- maxCorners at this, the slider's top: no limit
 DB.UNLIMITED_CORNERS = 40
 -- chatShowTime at this, the slider's top: the chat shown for a message doesn't fold back by itself (Ikar 2026-12-01:
@@ -166,14 +172,8 @@ local FOLD_ARTS = { arrow = true }
 for _, id in ipairs(ns.CARTOUCHE_ORDER) do
     FOLD_ARTS[id] = true
 end
--- Cartouches no longer made, each to its nearest still made: the same piece, so its lift still fits; the Steampunk 2,
--- made for an evening (2026-11-20: "keep steampunk 1, rename it to steampunk, remove the 2"), to the Steampunk's.
-local RETIRED_ARTS = { complex1 = "complex1darkgold", complex2 = "complex2silver", steampunk2 = "steampunk" }
 -- The map's ring: KaLi's border, Blizzard's, Blizzard's classic recess, or one of Ikar's (Data/MinimapRings.lua).
 local MINIMAP_RINGS = { kali = true, blizzard = true, none = true }
--- Rings no longer made, each to the one in its place: both Steampunk ones to the one since 2026-11-20 (Ikar: "I have a
--- new steampunk minimap art that will replace the 2 currently in the plugin").
-local RETIRED_RINGS = { steampunk1 = "steampunk", steampunk2 = "steampunk" }
 for id in pairs(ns.MINIMAP_RINGS) do
     MINIMAP_RINGS[id] = true
 end
@@ -208,6 +208,26 @@ local function isColor(v)
     return type(v) == "string" and v:match("^%x%x%x%x%x%x$") ~= nil
 end
 local OPTIONS = { __index = DB.DEFAULTS }
+
+local finite, deepCopy = ns.Finite, ns.DeepCopy
+
+-- Why this version can't use a saved option's value, or nil: an option it doesn't know is never judged.
+local function optionWrong(key, v)
+    local default = DB.DEFAULTS[key]
+    if default == nil then
+        return nil
+    elseif type(v) ~= type(default) then
+        return "not a " .. type(default)
+    elseif DB.CHOICES[key] and not DB.CHOICES[key][v] then
+        return "not a choice of this version"
+    elseif DB.COLORS[key] and not isColor(v) then
+        return "not a colour"
+    end
+    local range = DB.RANGES[key]
+    if range and not (finite(v) and v >= range[1] and v <= range[2]) then
+        return "out of range"
+    end
+end
 
 DB.SIDES = {
     left = true, free = true, centre = true, right = true,
@@ -252,19 +272,15 @@ DB.DESC_BYTES = 160
 DB.ROLE_BYTES = 40
 -- The status bars dragged in Edit Mode, by side: { x, y, w }, their bottom left and the width they had.
 DB.PLACES = { left = true, right = true }
--- The status bars' settings that were shared ("statusText" and so on) until each bar had its own.
-local SHARED_STATUS = { "Text", "Texture", "Ticks", "Numbers", "FontSize", "Width" }
-
-local finite = ns.Finite
 
 local function blank()
     return { version = DB.VERSION, options = {}, items = {}, folders = {}, macros = {}, separators = {}, copies = {},
         buttonsLeft = {}, statusPlaces = {}, gold = {}, plates = {}, seeds = {}, cvars = {}, chars = {}, presets = {},
-        chatWords = {} }
+        chatWords = {}, setAside = {} }
 end
 -- Tables a later build added: missing from an older file, they are made, not repaired.
 local ADDED = { folders = true, macros = true, separators = true, buttonsLeft = true, statusPlaces = true, plates = true,
-    seeds = true, cvars = true, chars = true, presets = true, copies = true, chatWords = true }
+    seeds = true, cvars = true, chars = true, presets = true, copies = true, chatWords = true, setAside = true }
 -- What the settings are made of (Core/Sets.lua): the tables a character has of its own when it leaves the account's,
 -- and a set kept under a name holds. Not the gold, the plates, the game's settings kept: each character's as it is.
 DB.SET_FIELDS = { "options", "items", "folders", "macros", "separators", "copies", "buttonsLeft", "statusPlaces",
@@ -274,36 +290,42 @@ DB.SET_FIELDS = { "options", "items", "folders", "macros", "separators", "copies
 -- each logout, marked so (":back") to be taken again at the next login.
 DB.KEPT_CVARS = { minimapShowPlayerCoords = true }
 
+-- The repairs below take `drop(t, key, where, why)`, Open's: t[key] set aside, with where it was and why, and taken out.
+
 -- A character's frozen plate: the screen's size it was made at, when, and the frames, each a name and a rectangle.
--- One frame that isn't so goes, the rest stays.
-local function repairPlate(p)
-    if type(p) ~= "table" or not (finite(p.W) and finite(p.H) and type(p.frames) == "table") then
-        return nil, 1
-    end
-    local fixed, frames = 0, {}
-    for _, f in ipairs(p.frames) do
-        if type(f) == "table" and type(f.key) == "string" and finite(f.x) and finite(f.y) and finite(f.w) and finite(f.h) then
-            frames[#frames + 1] = f
+local function plateWhole(p)
+    return type(p) == "table" and finite(p.W) and finite(p.H) and type(p.frames) == "table"
+end
+
+-- A plate's part that isn't so goes aside, the rest stays: a frame, its date, what a status bar showed.
+local function repairPlate(p, where, drop)
+    local keys = {}
+    for i, f in pairs(p.frames) do
+        if finite(i) and type(f) == "table" and type(f.key) == "string" and finite(f.x) and finite(f.y) and finite(f.w)
+            and finite(f.h) then
+            keys[#keys + 1] = i
         else
-            fixed = fixed + 1
+            drop(p.frames, i, where .. ".frames." .. tostring(i), "not a frame")
         end
     end
-    if fixed > 0 then
-        p.frames = frames
+    table.sort(keys)
+    local frames = {}
+    for n, i in ipairs(keys) do
+        frames[n] = p.frames[i]
     end
+    p.frames = frames
     if p.t ~= nil and not finite(p.t) then
-        p.t, fixed = nil, fixed + 1
+        drop(p, "t", where .. ".t", "not a date")
     end
     -- what each status bar showed: { kind, shows }
     if p.bars ~= nil and type(p.bars) ~= "table" then
-        p.bars, fixed = nil, fixed + 1
+        drop(p, "bars", where .. ".bars", "not a table")
     end
     for side, b in pairs(p.bars or {}) do
         if not DB.PLACES[side] or type(b) ~= "table" or type(b.kind) ~= "string" or type(b.shows) ~= "boolean" then
-            p.bars[side], fixed = nil, fixed + 1
+            drop(p.bars, side, where .. ".bars." .. tostring(side), "not a bar's")
         end
     end
-    return p, fixed
 end
 
 local function badFolder(id, f)
@@ -311,34 +333,28 @@ local function badFolder(id, f)
         or #f.name > DB.NAME_BYTES
 end
 
--- A folder's settings put right; how many were wrong.
-local function repairFolder(f)
-    local fixed = 0
+-- A folder's settings put right.
+local function repairFolder(f, where, drop)
     for key, choices in pairs(DB.FOLDER_CHOICES) do
         if f[key] ~= nil and not choices[f[key]] then
-            f[key] = nil
-            fixed = fixed + 1
+            drop(f, key, where .. "." .. key, "not a choice of this version")
         end
     end
     local n = f.perLine
     if n ~= nil and not (finite(n) and n % 1 == 0 and n >= DB.PER_LINE[1] and n <= DB.PER_LINE[2]) then
-        f.perLine = nil
-        fixed = fixed + 1
+        drop(f, "perLine", where .. ".perLine", "out of range")
     end
     -- overflow: where what doesn't fit on the bar goes (UI/Hub/InfoBar.lua's fit)
     -- align, dim: its list's values aligned on its right, those that say nothing in grey (UI/Hub/Folders.lua)
     for _, key in ipairs({ "opened", "default", "overflow", "iconOnly", "nameOnly", "align", "dim" }) do
         if f[key] ~= nil and f[key] ~= true then
-            f[key] = nil
-            fixed = fixed + 1
+            drop(f, key, where .. "." .. key, "not true")
         end
     end
-    fixed = fixed + DB.RepairLook(f)
+    DB.RepairLook(f, where, drop)
     if f.role ~= nil and not (type(f.role) == "string" and f.role ~= "" and #f.role <= DB.ROLE_BYTES) then
-        f.role = nil
-        fixed = fixed + 1
+        drop(f, "role", where .. ".role", "not a role")
     end
-    return fixed
 end
 
 -- A macro (UI/Hub/Macros.lua): its name, its icon (the library's, else none), and what it runs, its own commands or
@@ -350,56 +366,79 @@ local function badMacro(id, m)
 end
 
 -- A folder's or a macro's look (UI/Hub/Hub.lua's Hub.Shows): its icon alone or its name alone, true, never both
--- (its name alone goes); how many were wrong.
-function DB.RepairLook(t)
-    local fixed = 0
+-- (its name alone goes aside).
+function DB.RepairLook(t, where, drop)
     for _, key in ipairs({ "iconOnly", "nameOnly" }) do
         if t[key] ~= nil and t[key] ~= true then
-            t[key], fixed = nil, fixed + 1
+            drop(t, key, where .. "." .. key, "not true")
         end
     end
     if t.iconOnly and t.nameOnly then
-        t.nameOnly, fixed = nil, fixed + 1
+        drop(t, "nameOnly", where .. ".nameOnly", "with its icon alone")
     end
-    return fixed
 end
 
-local function repairMacro(m)
-    local fixed = DB.RepairLook(m)
+local function repairMacro(m, where, drop)
+    DB.RepairLook(m, where, drop)
     if m.icon ~= nil and not DB.FOLDER_CHOICES.icon[m.icon] then
-        m.icon, fixed = nil, fixed + 1
+        drop(m, "icon", where .. ".icon", "not an icon of this version")
     end
     if m.note ~= nil and m.note ~= true then
-        m.note, fixed = nil, fixed + 1
+        drop(m, "note", where .. ".note", "not true")
     end
     local most = m.note and DB.NOTE_BYTES or DB.MACRO_BYTES
     if m.text ~= nil and not (type(m.text) == "string" and #m.text <= most) then
-        m.text, fixed = nil, fixed + 1
+        drop(m, "text", where .. ".text", "not a text or too long")
     end
     if m.macro ~= nil and not (type(m.macro) == "string" and m.macro ~= "" and #m.macro <= DB.NAME_BYTES) then
-        m.macro, fixed = nil, fixed + 1
+        drop(m, "macro", where .. ".macro", "not a macro's name")
     end
     -- its right-click's own commands, as long as its own; its own tooltip, as long as a note's text (Ikar 2026-11-17)
     if m.right ~= nil and not (type(m.right) == "string" and m.right ~= "" and #m.right <= DB.MACRO_BYTES) then
-        m.right, fixed = nil, fixed + 1
+        drop(m, "right", where .. ".right", "not a text or too long")
     end
     if m.tip ~= nil and not (type(m.tip) == "string" and m.tip ~= "" and #m.tip <= DB.NOTE_BYTES) then
-        m.tip, fixed = nil, fixed + 1
+        drop(m, "tip", where .. ".tip", "not a text or too long")
     end
     -- its buttons' descriptions, a line each (Ikar 2026-11-18)
     for _, key in ipairs({ "leftDesc", "rightDesc" }) do
         local d = m[key]
         if d ~= nil and not (type(d) == "string" and d:find("%S") and not d:find("[\r\n]") and #d <= DB.DESC_BYTES) then
-            m[key], fixed = nil, fixed + 1
+            drop(m, key, where .. "." .. key, "not a line or too long")
         end
     end
     if m.seed ~= nil and not (type(m.seed) == "string" and m.seed:find("^[^:]+:.") and #m.seed <= DB.NAME_BYTES) then
-        m.seed, fixed = nil, fixed + 1
+        drop(m, "seed", where .. ".seed", "not a seed")
     end
-    return fixed
+    -- each button a toggle (Ikar 2026-12-07), its commands to switch off as long as its own, its icon once on the
+    -- library's; which is on, one that is a toggle
+    for _, side in ipairs({ "left", "right" }) do
+        local key, off, icon = side .. "Toggle", side .. "Off", side .. "Icon"
+        if m[key] ~= nil and m[key] ~= true then
+            drop(m, key, where .. "." .. key, "not true")
+        end
+        if m[off] ~= nil and not (type(m[off]) == "string" and m[off] ~= "" and #m[off] <= DB.MACRO_BYTES) then
+            drop(m, off, where .. "." .. off, "not a text or too long")
+        end
+        if m[icon] ~= nil and not DB.FOLDER_CHOICES.icon[m[icon]] then
+            drop(m, icon, where .. "." .. icon, "not an icon of this version")
+        end
+        -- none on a note, nor on a left button running one of the game's macros (Macros' toggles; the review of
+        -- 2026-12-07: armed, its icon switched and its commands never ran); what's a toggle's, with it alone
+        if m[key] and (m.note or side == "left" and m.macro ~= nil) then
+            drop(m, key, where .. "." .. key, m.note and "on a note" or "on a game's macro")
+        end
+        for _, k in ipairs({ off, icon }) do
+            if m[k] ~= nil and not m[key] then
+                drop(m, k, where .. "." .. k, "not a toggle's")
+            end
+        end
+    end
+    if m.on ~= nil and not ((m.on == "left" or m.on == "right") and m[m.on .. "Toggle"]) then
+        drop(m, "on", where .. ".on", "not a toggle's button")
+    end
 end
 
--- The saved table, made usable: { data, info } or nil and why it's refused. info.fixed counts values put right.
 -- The file as it is kept: the account's settings where the settings in use are read. While a character plays on
 -- its own, those stand there and the account's wait aside (`account`); this puts each back where it is kept, the
 -- character's under its name. Before the game writes the file; and as it opens, for one written without this (the
@@ -428,115 +467,229 @@ local function leave(db)
 end
 DB.Leave = leave
 
-function DB.Open(saved)
-    if saved == nil then
-        local data = blank()
-        setmetatable(data.options, OPTIONS)
-        return data, { firstRun = true, fixed = 0 }
+-- ---------- Upgrades ----------
+
+-- Step n turns version n - 1 into version n, on the copy Open works on: the file's settings and the ones it keeps
+-- (each character's own, the sets kept under a name) alike. A released step never changes and reads no table that may
+-- change later (DEFAULTS, CHOICES): what it needs is written in it. What it takes out that no other place keeps goes
+-- aside as a repair's does, by `aside(at, why, v)` (the rule above; the review of 2026-12-07). A new format: a step, a
+-- fixture in KaLiHUD_Tests/Test_DB.lua (never edited afterwards) and a line in docs/saved-data.md.
+DB.STEPS = {
+    -- 2026-12-07. Version 1, every build up to 0.9.6, was rewritten each time a load read it; once now, here.
+    [2] = function(db, aside)
+        -- the status bars' settings both shared until each had its own (2026-11-15): to each bar not set yet
+        local shared = { "Text", "Texture", "Ticks", "Numbers", "FontSize", "Width" }
+        -- cartouches no longer made, each to its nearest still made, the same piece so its lift still fits (the
+        -- Ornates, 2026-11-16; the Steampunk 2, 2026-11-20); rings no longer made, to the one in their place (2026-11-20)
+        local arts = { complex1 = "complex1darkgold", complex2 = "complex2silver", steampunk2 = "steampunk" }
+        local rings = { steampunk1 = "steampunk", steampunk2 = "steampunk" }
+        -- what was tried and dropped (2026-11-16); the clock's own two settings, the game's read since 2026-11-17; the
+        -- info bar's sizes but its text's; a cartouche's size as its ring's, which says nothing of its width since
+        -- 2026-11-20
+        local gone = { "borderProfile", "borderPolish", "borderNotches", "light", "innerShade", "innerShadeAlpha",
+            "innerLine", "slotWells", "emptySlotAlpha", "slotRecess", "clock24", "clockServer", "infoHeight",
+            "infoFontSize", "infoIconSize", "foldArtSize" }
+        local function options(o, where)
+            if type(o) ~= "table" then
+                return
+            end
+            for _, suffix in ipairs(shared) do
+                local v = o["status" .. suffix]
+                if v ~= nil then
+                    local taken = false
+                    for _, bar in ipairs({ "statusLeft", "statusRight" }) do
+                        if o[bar .. suffix] == nil then
+                            o[bar .. suffix], taken = v, true
+                        end
+                    end
+                    if not taken then
+                        aside(where .. "status" .. suffix, "each bar has its own", v)
+                    end
+                    o["status" .. suffix] = nil
+                end
+            end
+            o.foldArt = arts[o.foldArt] or o.foldArt
+            o.minimapRing = rings[o.minimapRing] or o.minimapRing
+            -- the fold's animation a list until 2026-11-18 ("none", "blind", "shade"): none off, either blind on
+            if type(o.foldAnim) == "string" then
+                o.foldAnim = o.foldAnim ~= "none"
+            end
+            if o.infoSize == nil and o.infoFontSize ~= nil then
+                o.infoSize = o.infoFontSize
+            end
+            for _, key in ipairs(gone) do
+                if o[key] ~= nil then
+                    aside(where .. key, "no longer an option", o[key])
+                    o[key] = nil
+                end
+            end
+        end
+        options(db.options, "options.")
+        for name, list in pairs({ chars = db.chars, presets = db.presets }) do
+            if type(list) == "table" then
+                for key, kept in pairs(list) do
+                    if type(kept) == "table" and type(kept.settings) == "table" then
+                        options(kept.settings.options, name .. "." .. tostring(key) .. ".settings.options.")
+                    end
+                end
+            end
+        end
+    end,
+}
+
+-- ---------- Set aside ----------
+
+-- The file's list of what was set aside, read: { t, at, why, v } each, in order; what else it holds goes into it as
+-- it is.
+local function asideList(kept, now)
+    local list = {}
+    if kept == nil then
+        return list
+    elseif type(kept) ~= "table" then
+        list[1] = { t = now, at = "setAside", why = "not a list", v = kept }
+        return list
     end
-    if type(saved) ~= "table" then
-        return nil, "not a table"
+    local keys = {}
+    for k in pairs(kept) do
+        if finite(k) then
+            keys[#keys + 1] = k
+        end
     end
-    if not finite(saved.version) then
-        return nil, "no version"
+    table.sort(keys)
+    for _, k in ipairs(keys) do
+        local e = kept[k]
+        list[#list + 1] = type(e) == "table" and type(e.at) == "string" and e
+            or { t = now, at = "setAside", why = "not an entry", v = e }
     end
-    if saved.version > DB.VERSION then
-        return nil, "version " .. tostring(saved.version)
+    for k, e in pairs(kept) do
+        if not finite(k) then
+            list[#list + 1] = { t = now, at = "setAside", why = "not an entry", v = e }
+        end
     end
-    leave(saved)
+    return list
+end
+
+-- The list kept to its most, the oldest going first, counted.
+local function cap(db)
+    local list = db.setAside
+    local over = #list - DB.SET_ASIDE_MAX
+    if over > 0 then
+        local kept = {}
+        for i = over + 1, #list do
+            kept[#kept + 1] = list[i]
+        end
+        db.setAside = kept
+        db.setAsideDropped = (finite(db.setAsideDropped) and db.setAsideDropped or 0) + over
+    end
+end
+
+-- An option's value set aside, back in its place once this version can use it (a version gone back to, then left),
+-- the latest first: only into an option still unset, so one chosen since, other than its default, stays. From the
+-- file's list, under `prefix`: "options.", or a character's own settings' "chars.<key>.settings.options.".
+local function restore(db, prefix, o)
+    local list, back = db.setAside, {}
+    for i = #list, 1, -1 do
+        local e = list[i]
+        local key = e.at:sub(1, #prefix) == prefix and e.at:sub(#prefix + 1)
+        if key and DB.DEFAULTS[key] ~= nil and rawget(o, key) == nil and not optionWrong(key, e.v) then
+            o[key] = e.v
+            back[i] = true
+        end
+    end
+    if next(back) then
+        local n, len = 0, #list
+        for i = 1, len do
+            if not back[i] then
+                n = n + 1
+                list[n] = list[i]
+            end
+        end
+        for i = len, n + 1, -1 do
+            list[i] = nil
+        end
+    end
+end
+
+-- ---------- Opening ----------
+
+-- The repairs, on the copy Open works on: every table there and of its kind, every value one this version can use,
+-- what isn't set aside. Returns how many were put right.
+local function repair(saved, now, stepped)
+    local list = asideList(saved.setAside, now)
+    -- what the steps took out, after what was aside before (not counted: no repair)
+    for _, e in ipairs(stepped) do
+        list[#list + 1] = e
+    end
     local fixed = 0
+    local function aside(where, why, v)
+        list[#list + 1] = { t = now, at = where, why = why, v = v }
+        fixed = fixed + 1
+    end
+    local function drop(t, key, where, why)
+        aside(where, why, t[key])
+        t[key] = nil
+    end
     for key in pairs(blank()) do
-        if key ~= "version" and type(saved[key]) ~= "table" then
-            if saved[key] ~= nil or not ADDED[key] then
+        if key ~= "version" and key ~= "setAside" and type(saved[key]) ~= "table" then
+            if saved[key] ~= nil then
+                aside(key, "not a table", saved[key])
+            elseif not ADDED[key] then
                 fixed = fixed + 1
             end
             saved[key] = {}
         end
     end
+    saved.setAside = list
+    if saved.setAsideDropped ~= nil and not finite(saved.setAsideDropped) then
+        saved.setAsideDropped = nil
+    end
     local o = saved.options
-    for _, suffix in ipairs(SHARED_STATUS) do
-        local shared = o["status" .. suffix]
-        if shared ~= nil then
-            for _, bar in ipairs({ "statusLeft", "statusRight" }) do
-                if o[bar .. suffix] == nil then
-                    o[bar .. suffix] = shared
-                end
-            end
-            o["status" .. suffix] = nil
-        end
-    end
-    -- the Ornates as drawn, with their blue, gone (Ikar 2026-11-16): a window folded by one keeps its piece, in silver
-    o.foldArt = RETIRED_ARTS[o.foldArt] or o.foldArt
-    o.minimapRing = RETIRED_RINGS[o.minimapRing] or o.minimapRing
-    -- a cartouche's size, its ring's (50 to 200 % of one size for all) until 2026-11-20, its width as a share of its
-    -- window's since (foldArtWidth): a size set before says nothing of that, so it goes, the default taken
-    o.foldArtSize = nil
-    -- the fold's animation a list until 2026-11-18 ("none", "blind", "shade"), now on or off: none off, either blind on
-    if type(o.foldAnim) == "string" then
-        o.foldAnim = o.foldAnim ~= "none"
-    end
-    -- the info bar's one size, its text's: the text size it had, its height and icons' gone
-    if o.infoSize == nil and o.infoFontSize ~= nil then
-        o.infoSize = o.infoFontSize
-    end
-    o.infoHeight, o.infoFontSize, o.infoIconSize = nil, nil, nil
-    -- what was tried (Ikar 2026-11-16), now baked in or dropped: the border's profile, polish and notches, the light,
-    -- the inner shadow and line, the action buttons' wells and empty slots; and the recesses' darkness (no recess);
-    -- the clock's hours and whose time it tells, the game's own two settings read since 2026-11-17 (UI/Hub/Items.lua)
-    for _, gone in ipairs({ "borderProfile", "borderPolish", "borderNotches", "light", "innerShade", "innerShadeAlpha",
-        "innerLine", "slotWells", "emptySlotAlpha", "slotRecess", "clock24", "clockServer" }) do
-        o[gone] = nil
-    end
     for key, v in pairs(o) do
-        local default = DB.DEFAULTS[key]
-        local range = DB.RANGES[key]
-        if default ~= nil and (type(v) ~= type(default)
-            or DB.CHOICES[key] and not DB.CHOICES[key][v]
-            or DB.COLORS[key] and not isColor(v)
-            or range and not (finite(v) and v >= range[1] and v <= range[2])) then
-            o[key] = nil
-            fixed = fixed + 1
+        local why = optionWrong(key, v)
+        if why then
+            drop(o, key, "options." .. key, why)
         end
     end
+    -- once what can't be used is aside: an older value that can comes back in its place at this load, not the next
+    -- (the review of 2026-12-07)
+    restore(saved, "options.", o)
     for id, f in pairs(saved.folders) do
+        local where = "folders." .. tostring(id)
         if badFolder(id, f) then
-            saved.folders[id] = nil
-            fixed = fixed + 1
+            drop(saved.folders, id, where, "not a folder")
         else
-            fixed = fixed + repairFolder(f)
+            repairFolder(f, where, drop)
         end
     end
     for id, m in pairs(saved.macros) do
+        local where = "macros." .. tostring(id)
         if badMacro(id, m) then
-            saved.macros[id] = nil
-            fixed = fixed + 1
+            drop(saved.macros, id, where, "not a macro")
         else
-            fixed = fixed + repairMacro(m)
+            repairMacro(m, where, drop)
         end
     end
-    -- a copy: the item it shows, by its name; one that isn't so goes
+    -- a copy: the item it shows, by its name
     for id, c in pairs(saved.copies) do
         if not isId("copies", id) or type(c) ~= "table" or type(c.of) ~= "string" or c.of == ""
             or #c.of > DB.NAME_BYTES then
-            saved.copies[id] = nil
-            fixed = fixed + 1
+            drop(saved.copies, id, "copies." .. tostring(id), "not a copy")
         end
     end
     for key, done in pairs(saved.seeds) do
         if done ~= true then
-            saved.seeds[key] = nil
-            fixed = fixed + 1
+            drop(saved.seeds, key, "seeds." .. tostring(key), "not true")
         end
     end
     for name, was in pairs(saved.cvars) do
         if not DB.KEPT_CVARS[name] or type(was) ~= "string" then
-            saved.cvars[name] = nil
-            fixed = fixed + 1
+            drop(saved.cvars, name, "cvars." .. tostring(name), "not a game setting kept")
         end
     end
     -- an element's key is its name, a text: any other (a file edited by hand, or damaged) reached the code that reads
     -- names and stopped the first setup (the review of 2026-11-17)
     for name, item in pairs(saved.items) do
+        local where = "items." .. tostring(name)
         if type(name) ~= "string" or type(item) ~= "table"
             or item.side ~= nil and not DB.SIDES[item.side]
             or item.last ~= nil and not DB.SIDES[item.last]
@@ -545,34 +698,29 @@ function DB.Open(saved)
             or item.angle ~= nil and not (finite(item.angle) and item.angle >= 0 and item.angle < 360)
             or item.pos ~= nil and not (finite(item.pos) and item.pos >= 0 and item.pos <= 1)
             or item.show ~= nil and not DB.SHOW_MODES[item.show] then
-            saved.items[name] = nil
-            fixed = fixed + 1
+            drop(saved.items, name, where, "not an element's place")
         elseif item.slot ~= nil and not (finite(item.slot) and item.slot == math.floor(item.slot) and item.slot >= 1
             and item.slot <= 64) then
             -- a pocket's place that can't be: the first free one
-            item.slot = nil
-            fixed = fixed + 1
+            drop(item, "slot", where .. ".slot", "not a pocket")
         end
-        -- how it shows (UI/Hub/Hub.lua's Shows, Rename, SetIcon): its name and its icon of the player's, its name and its
-        -- icon shown or not, the look of before read once; one that can't be goes, the element as it comes
+        -- how it shows (UI/Hub/Hub.lua's Shows, Rename, SetIcon): its name and its icon of the player's, its name, its
+        -- icon and its value shown or not, the look of before read once; one that can't be goes aside, the element as
+        -- it comes
         if saved.items[name] == item and type(item) == "table" then
             if item.look ~= nil and not DB.ITEM_LOOKS[item.look] then
-                item.look = nil
-                fixed = fixed + 1
+                drop(item, "look", where .. ".look", "not a look")
             end
             if item.label ~= nil and not (type(item.label) == "string" and item.label ~= ""
                 and #item.label <= DB.NAME_BYTES) then
-                item.label = nil
-                fixed = fixed + 1
+                drop(item, "label", where .. ".label", "not a name")
             end
             if item.icon ~= nil and not DB.FOLDER_CHOICES.icon[item.icon] then
-                item.icon = nil
-                fixed = fixed + 1
+                drop(item, "icon", where .. ".icon", "not an icon of this version")
             end
-            for _, key in ipairs({ "showName", "showIcon" }) do
+            for _, key in ipairs({ "showName", "showIcon", "showValue" }) do
                 if item[key] ~= nil and type(item[key]) ~= "boolean" then
-                    item[key] = nil
-                    fixed = fixed + 1
+                    drop(item, key, where .. "." .. key, "not true or false")
                 end
             end
         end
@@ -593,27 +741,26 @@ function DB.Open(saved)
             end
             at, steps = item.folder, steps + 1
             if at == id then
-                saved.items[id] = nil
-                fixed = fixed + 1
+                drop(saved.items, id, "items." .. id, "in a ring of folders")
                 break
             end
         end
     end
     -- a separator stands in a folder (UI/Hub/Separators.lua): true, or its title and whether it starts a line of the
-    -- list ({ name, line }); one that's anything else, or in no folder, goes; a field that can't be goes, the rest stays
+    -- list ({ name, line }); one that's anything else, or in no folder, goes aside; a field that can't be too, the rest
+    -- stays
     for id, on in pairs(saved.separators) do
         local item = saved.items[id]
+        local where = "separators." .. tostring(id)
         if not (on == true or type(on) == "table") or not isId("separators", id)
             or not (type(item) == "table" and item.side == "folder") then
-            saved.separators[id] = nil
-            fixed = fixed + 1
+            drop(saved.separators, id, where, "not a separator in a folder")
         elseif type(on) == "table" then
             for key, v in pairs(on) do
                 local good = key == "name" and type(v) == "string" and v ~= "" and #v <= DB.NAME_BYTES
                     or key == "line" and v == true
                 if not good then
-                    on[key] = nil
-                    fixed = fixed + 1
+                    drop(on, key, where .. "." .. tostring(key), "not a separator's")
                 end
             end
             if next(on) == nil then
@@ -623,82 +770,131 @@ function DB.Open(saved)
     end
     for name, left in pairs(saved.buttonsLeft) do
         if type(name) ~= "string" or left ~= true then
-            saved.buttonsLeft[name] = nil
-            fixed = fixed + 1
+            drop(saved.buttonsLeft, name, "buttonsLeft." .. tostring(name), "not true")
         end
     end
     for side, place in pairs(saved.statusPlaces) do
         if not DB.PLACES[side] or type(place) ~= "table"
             or not (finite(place.x) and finite(place.y) and finite(place.w)) then
-            saved.statusPlaces[side] = nil
-            fixed = fixed + 1
+            drop(saved.statusPlaces, side, "statusPlaces." .. tostring(side), "not a place")
         end
     end
     for key, entry in pairs(saved.gold) do
         if type(entry) ~= "table" or not finite(entry.money) then
-            saved.gold[key] = nil
-            fixed = fixed + 1
+            drop(saved.gold, key, "gold." .. tostring(key), "not a sum")
         end
     end
     -- each character's trigger words (Ikar 2026-12-01: "trigger words per character"), a text of its own
     for key, words in pairs(saved.chatWords) do
         if type(key) ~= "string" or type(words) ~= "string" or #words > DB.WORDS_BYTES then
-            saved.chatWords[key] = nil
-            fixed = fixed + 1
+            drop(saved.chatWords, key, "chatWords." .. tostring(key), "not a text or too long")
         end
     end
     for key, p in pairs(saved.plates) do
-        local plate, wrong = repairPlate(p)
-        saved.plates[key] = type(key) == "string" and plate or nil
-        fixed = fixed + wrong + ((type(key) ~= "string" and plate) and 1 or 0)
+        local where = "plates." .. tostring(key)
+        if type(key) ~= "string" or not plateWhole(p) then
+            drop(saved.plates, key, where, "not a plate")
+        else
+            repairPlate(p, where, drop)
+        end
     end
-    -- each character's own settings and the sets kept under a name: one that isn't what it should be goes; what each
-    -- holds is repaired when it is taken (DB.Repaired), as this file's is here
+    -- each character's own settings and the sets kept under a name: one that isn't what it should be goes aside; what
+    -- each holds is repaired when it is taken (DB.Repaired), as this file's is here
     for key, c in pairs(saved.chars) do
         if type(key) ~= "string" or type(c) ~= "table" or (c.settings ~= nil and type(c.settings) ~= "table") then
-            saved.chars[key] = nil
-            fixed = fixed + 1
+            drop(saved.chars, key, "chars." .. tostring(key), "not a character's")
         end
     end
     local sets = {}
-    for _, p in pairs(saved.presets) do
+    for i, p in pairs(saved.presets) do
+        local where = "presets." .. tostring(i)
         if type(p) == "table" and type(p.name) == "string" and p.name ~= "" and type(p.settings) == "table" then
             -- when it was kept and by whom, whether it is the settings as they were, whether it came from a text: one
-            -- that can't be goes, the set stays (a date that was a text stopped its window from opening: the review
-            -- of 2026-11-19)
+            -- that can't be goes aside, the set stays (a date that was a text stopped its window from opening: the
+            -- review of 2026-11-19)
             if p.at ~= nil and not finite(p.at) then
-                p.at, fixed = nil, fixed + 1
+                drop(p, "at", where .. ".at", "not a date")
             end
             if p.by ~= nil and type(p.by) ~= "string" then
-                p.by, fixed = nil, fixed + 1
+                drop(p, "by", where .. ".by", "not a character's")
             end
             for _, mark in ipairs({ "backup", "imported" }) do
                 if p[mark] ~= nil and p[mark] ~= true then
-                    p[mark], fixed = nil, fixed + 1
+                    drop(p, mark, where .. "." .. mark, "not true")
                 end
             end
             sets[#sets + 1] = p
         else
-            fixed = fixed + 1
+            aside(where, "not a set", p)
         end
     end
     table.sort(sets, function(a, b)
         return (tonumber(a.at) or 0) < (tonumber(b.at) or 0)
     end)
     saved.presets = sets
-    saved.version = DB.VERSION
-    setmetatable(o, OPTIONS)
-    return saved, { firstRun = false, fixed = fixed }
+    cap(saved)
+    return fixed
 end
 
--- Settings from elsewhere (a character's own, a set kept, a text imported) made fit to be used: the tables they are
--- made of, each repaired as the file's own are when it opens; nil for what can't be settings. A copy is what to hand
--- it: it is repaired in place.
-function DB.Repaired(settings)
+-- The saved table, made usable: data and info ({ firstRun, fixed: how many values were put right, each set aside }),
+-- or nil and why it's refused. The data is a copy, which the caller keeps: the saved table is never changed.
+function DB.Open(saved, now)
+    if saved == nil then
+        local data = blank()
+        setmetatable(data.options, OPTIONS)
+        return data, { firstRun = true, fixed = 0 }
+    end
+    if type(saved) ~= "table" then
+        return nil, "not a table"
+    end
+    local version = saved.version
+    if not finite(version) then
+        return nil, "no version"
+    elseif version < 1 or version % 1 ~= 0 then
+        return nil, "bad version " .. tostring(version)
+    elseif version > DB.VERSION then
+        return nil, "version " .. tostring(version)
+    end
+    now = now or time()
+    local data = deepCopy(saved)
+    local ok, err = pcall(leave, data)
+    if not ok then
+        return nil, "own settings: " .. tostring(err)
+    end
+    -- the steps and repairs read what is saved, not the defaults leave gives the options to read through
+    if type(data.options) == "table" then
+        setmetatable(data.options, nil)
+    end
+    -- what a step takes out, set aside by the repairs (rule 3)
+    local stepped = {}
+    local function aside(at, why, v)
+        stepped[#stepped + 1] = { t = now, at = at, why = why, v = v }
+    end
+    for v = version + 1, DB.VERSION do
+        ok, err = pcall(DB.STEPS[v], data, aside)
+        if not ok then
+            return nil, "step " .. v .. ": " .. tostring(err)
+        end
+        data.version = v
+    end
+    local fixed
+    ok, fixed = pcall(repair, data, now, stepped)
+    if not ok then
+        return nil, "repair: " .. tostring(fixed)
+    end
+    setmetatable(data.options, OPTIONS)
+    return data, { firstRun = false, fixed = fixed }
+end
+
+-- Settings from elsewhere (a character's own, a set kept, a text imported) made fit to be used, as the file's own are
+-- when it opens: the steps from `version` (this version's by default, as what the file keeps is brought up to it), then
+-- the repairs. The settings are left as they are. Returns a copy, and what was set aside ({ t, at, why, v }, `at` in
+-- the settings); nil for what can't be settings.
+function DB.Repaired(settings, version)
     if type(settings) ~= "table" then
         return nil
     end
-    local file = { version = DB.VERSION }
+    local file = { version = version or DB.VERSION }
     for _, field in ipairs(DB.SET_FIELDS) do
         file[field] = settings[field]
     end
@@ -711,19 +907,36 @@ function DB.Repaired(settings)
         out[field] = opened[field]
     end
     setmetatable(out.options, nil)
-    return out
+    return out, opened.setAside
 end
 
 -- As a character logs in: its own settings in the settings' place where it has some, the account's set aside until
--- the file is written (leave). False when it plays on the account's.
+-- the file is written (leave). What its own held that can't be used goes into the file's list, under its name; what
+-- that list holds of its options that can be used now comes back. False when it plays on the account's.
 function DB.Enter(db, key)
     local c = db.chars[key]
     if not (type(c) == "table" and c.own == true and type(c.settings) == "table") then
         return false
     end
-    local own = DB.Repaired(c.settings)
+    local where = "chars." .. key .. ".settings"
+    local own, aside = DB.Repaired(c.settings)
+    if type(db.setAside) ~= "table" then
+        db.setAside = {}
+    end
     if not own then
+        aside = { { t = time(), at = where, why = "not settings", v = c.settings } }
         c.own, c.settings = false, nil
+    else
+        restore(db, where .. ".options.", own.options)
+    end
+    for _, e in ipairs(aside) do
+        if own then
+            e.at = where .. "." .. e.at
+        end
+        db.setAside[#db.setAside + 1] = e
+    end
+    cap(db)
+    if not own then
         return false
     end
     db.account = {}
