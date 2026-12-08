@@ -1,9 +1,11 @@
 -- The plate: the HUD's metal base under the frames it takes. It takes what Frames.ACCEPTED lists when it shows and
 -- stands within reach above the plate (Geometry.Cover). Static outside Edit Mode (Ikar 2026-11-15: "people do not
--- expect their UI to change with dynamic events"): in Edit Mode it follows the frames live; leaving it, they're frozen
--- as they stand, saved per character, and the plate is drawn from that until Edit Mode again, a UI scale or screen
--- change, or /kh redraw; a bar that shows or hides meanwhile changes nothing. What the player moves himself (the chat
--- by its tab) is followed once he lets go, that frame alone. A window folding sinks its own place alone, the rest as
+-- expect their UI to change with dynamic events"): in Edit Mode, or a bar addon's own unlock mode, it follows the
+-- frames live; leaving it, they're frozen as they stand, saved per character, and the plate is drawn from that until
+-- Edit Mode again, a UI scale or screen change, a bar addon's own bars switched on or off (FlareUI's, Bartender4's,
+-- DaylightUI's), a login after leaving the game unlocked, or /kh redraw; a bar that shows or hides meanwhile changes
+-- nothing. What the player moves himself (the chat by its tab) is followed once he lets go, that frame alone.
+-- A window folding sinks its own place alone, the rest as
 -- it stands. Its pieces (Geometry.Pieces) are its fill, the background's colour lit
 -- from the top with its material; its edge, one line along the outline (Geometry.Path), takes the KaLi border
 -- (UI/Border.lua's Profile), its shadow outside, as a band of quads cut along each bend (Geometry.Band), each a texture
@@ -43,7 +45,9 @@ local masks, masksUsed = {}, 0
 local colorMin, colorMax
 local lastCoords, lastCount = {}, 0
 local liveOn, dirty = false, false
--- The frames as frozen leaving Edit Mode: { W, H, t, frames = { { key, x, y, w, h } } }, nil until the first freeze.
+-- The frames as frozen leaving Edit Mode: { W, H, t, frames = { { key, x, y, w, h } }, bars, barAddon, stale }, nil
+-- until the first freeze; barAddon: the bar addon whose own bars stood in for Blizzard's (Frames.BarAddon), false for
+-- none; stale: the game left while they moved (made again at the next login).
 local frozen
 -- How long after the world shows the first freeze waits, when none fits the screen: late frames have come by then.
 local SETTLE = 3
@@ -382,9 +386,14 @@ local function readSpan(name, W, H)
     end
 end
 
--- Whether the frames are read from the game now: in Edit Mode, or before the first freeze.
+-- Edit Mode open, or a bar addon's own unlock mode on (Frames.Unlocked): the frames move.
+local function editing()
+    return Frames.IsEditing() or Frames.Unlocked() ~= nil
+end
+
+-- Whether the frames are read from the game now: while they move, or before the first freeze.
 local function live()
-    return frozen == nil or Frames.IsEditing()
+    return frozen == nil or editing()
 end
 
 -- Whether an accepted frame moved, showed, hid or changed size since the last drawing (to a quarter unit). Nothing
@@ -471,7 +480,8 @@ function Plate.Freeze()
             frames[#frames + 1] = { key = entry[1], x = x, y = y, w = w, h = h }
         end
     end
-    frozen = { W = W, H = H, t = time(), frames = frames, bars = ns.StatusBars.Shows() }
+    frozen = { W = W, H = H, t = time(), frames = frames, bars = ns.StatusBars.Shows(),
+        barAddon = Frames.BarAddon() or false }
     ns.db.plates[ns.CharKey()] = frozen
     Plate.Request()
 end
@@ -488,7 +498,7 @@ for i, entry in ipairs(Frames.ACCEPTED) do
 end
 
 local function follow(name)
-    if not frozen or Frames.IsEditing() then
+    if not frozen or editing() then
         return
     end
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
@@ -536,7 +546,9 @@ local function watchMoves()
         for i = 0, with and #with or 0 do
             local target
             if i == 0 then
+                -- a bar addon's own bar moves only while unlocked, the plate live then
                 target = Frames.Get(name)
+                target = Frames.IsSystem(target) and target or nil
             else
                 target = _G[with[i]]
             end
@@ -559,6 +571,13 @@ end
 -- A saved freeze this screen can use: made at its size (the UI scale and the resolution give it).
 local function fits(p)
     return type(p) == "table" and math.abs(p.W - UIParent:GetWidth()) < 0.5 and math.abs(p.H - UIParent:GetHeight()) < 0.5
+end
+
+-- A freeze made with other bars than those showing now: a bar addon's own bars switched on or off since, or another's
+-- (Ikar 2026-12-08: FlareUI 7.3's bars came, the plate frozen without them, none taken; one frozen before KaLi HUD
+-- knew them says nothing of them, as Blizzard's).
+local function otherBars(p)
+    return (p.barAddon or false) ~= (Frames.BarAddon() or false)
 end
 
 function Plate.Frozen()
@@ -826,12 +845,13 @@ local function onLiveUpdate()
     end
 end
 
--- Live in Edit Mode alone: each frame, whatever was dragged, resized, shown or hidden is followed.
+-- Live in Edit Mode alone, or a bar addon's unlock mode: each frame, whatever was dragged, resized, shown or hidden is
+-- followed.
 local function syncLive()
     if not frame then
         return
     end
-    local want = Frames.IsEditing()
+    local want = editing()
     if want ~= liveOn then
         liveOn = want
         -- An error there stops the following (ns.EveryFrame): the plate stays as last drawn, and the next time Edit
@@ -840,12 +860,17 @@ local function syncLive()
     end
 end
 
--- Frozen again once the game has settled: the next frame, Edit Mode closed.
+-- Frozen again once the game has settled: two frames on, Edit Mode closed and no bar addon unlocked. The second, as
+-- DaylightUI puts Blizzard's micro menu and bag bar back at its own spots the frame after Edit Mode closes (its
+-- ActionBars' Hide.lua, a timer started after the plate's): read the frame before, they were frozen at Edit Mode's.
+local function freezeNow()
+    if not editing() then
+        Plate.Freeze()
+    end
+end
 local function freezeLater()
     ns.Later("freeze", function()
-        if not Frames.IsEditing() then
-            Plate.Freeze()
-        end
+        ns.Later("freeze, settled", freezeNow)
     end)
 end
 
@@ -868,16 +893,22 @@ function Plate.Text()
             elseif far then
                 state = string.format("%.1f above the plate, out of reach", far)
             else
-                state = f:IsVisible() and "off screen" or "hidden"
+                state = Frames.Shown(name):IsVisible() and "off screen" or "hidden"
             end
             lines[#lines + 1] = name .. ": " .. state
         end
+    end
+    local by = Frames.BarAddon()
+    if by then
+        lines[#lines + 1] = "the bars: " .. by .. "'s own, standing in for Blizzard's"
     end
     if ns.db then
         lines[#lines + 1] = string.format("reach %s, bridge %s", tostring(ns.db.options.reach), tostring(ns.db.options.bridge))
     end
     if Frames.IsEditing() then
         lines[#lines + 1] = "live: Edit Mode"
+    elseif Frames.Unlocked() then
+        lines[#lines + 1] = "live: " .. Frames.Unlocked() .. "'s unlock mode"
     elseif frozen then
         lines[#lines + 1] = string.format("frozen %s, %d frames", date("%Y-%m-%d %H:%M", frozen.t or 0), #frozen.frames)
     else
@@ -894,22 +925,62 @@ function Plate.Start()
     frame:SetAllPoints(UIParent)
     frame:EnableMouse(false)
     Plate.frame = frame
-    -- this character's last freeze, when made at this screen's size; else one as soon as the world has settled
+    -- this character's last freeze, when made at this screen's size; else one as soon as the world has settled, and
+    -- again then when it was made with other bars (otherBars) or left stale
     local saved = ns.db.plates[ns.CharKey()]
     frozen = fits(saved) and saved or nil
     local settling = false
+    -- Edit Mode opening, or closing: live, then frozen as the frames stand
+    local function editOpened()
+        syncLive()
+        Plate.Request()
+    end
+    local function editClosed()
+        syncLive()
+        watchMoves()
+        freezeLater()
+    end
+    -- a bar addon's unlock mode is as Edit Mode for the plate: told by the addon (hooked at each login, one loaded
+    -- since too), under the handlers' guard; heard only when it changes what the plate is (Bartender4 locks again at
+    -- each fight's start, locked or not: the plate frozen again there took what a fight shows)
+    local unlockChanged = ns.Guarded(function()
+        if editing() == liveOn then
+            return
+        end
+        if editing() then
+            editOpened()
+        else
+            editClosed()
+        end
+    end)
     watchMoves()
     ns.On("PLAYER_ENTERING_WORLD", function()
         watchMoves()
-        if not frozen and not settling then
+        Frames.WatchUnlock(unlockChanged)
+        if not settling then
             settling = true
             C_Timer.After(SETTLE, function()
-                if not frozen then
+                settling = false
+                if not frozen or frozen.stale or otherBars(frozen) then
                     freezeLater()
                 end
             end)
         end
         Plate.Request()
+    end)
+    -- Blizzard's bars parked or given back by a bar addon after the settling, too (FlareUI's, after a fight or a slow
+    -- load): frozen again then
+    Frames.WatchBars(function()
+        if frozen and not editing() and otherBars(frozen) then
+            freezeLater()
+        end
+    end)
+    -- the game left with a bar addon unlocked, or Edit Mode open: what moved stays where it was dragged (a bar addon
+    -- keeps it at once), but the addon comes back locked without a word, so the freeze is made again at the next login
+    ns.On("PLAYER_LOGOUT", function()
+        if frozen and editing() then
+            frozen.stale = true
+        end
     end)
     -- the screen's units change with the UI scale and the resolution: the frames are read again where they stand
     for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
@@ -925,15 +996,8 @@ function Plate.Start()
         hooksecurefunc(manager, "OnSystemSettingChange", request)
     end
     if EventRegistry then
-        EventRegistry:RegisterCallback("EditMode.Enter", ns.Guarded(function()
-            syncLive()
-            Plate.Request()
-        end), Plate)
-        EventRegistry:RegisterCallback("EditMode.Exit", ns.Guarded(function()
-            syncLive()
-            watchMoves()
-            freezeLater()
-        end), Plate)
+        EventRegistry:RegisterCallback("EditMode.Enter", ns.Guarded(editOpened), Plate)
+        EventRegistry:RegisterCallback("EditMode.Exit", ns.Guarded(editClosed), Plate)
     end
     Plate.Request()
 end

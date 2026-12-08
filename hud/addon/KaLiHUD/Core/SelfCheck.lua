@@ -1,7 +1,7 @@
 -- KaLi HUD's assumptions about the game, tried on the player's own (Shared/SelfCheck.lua runs them at login and in
--- each report, and says once in chat when one fails): the frames the plate takes are Edit Mode's, Edit Mode says when
--- one moves, textures take a gradient, the info bar's sources answer, and the folders' icons and their names are the
--- game's.
+-- each report, and says once in chat when one fails, here once the bars have settled): the frames the plate takes
+-- are Edit Mode's, Edit Mode says when one moves, a bar addon's own bars are where the plate looks for them, textures
+-- take a gradient, the info bar's sources answer, and the folders' icons and their names are the game's.
 local _, ns = ...
 
 local SelfCheck = ns.SelfCheck
@@ -35,6 +35,28 @@ SelfCheck.Add("edit mode", function()
     end
     return 2, wrong
 end)
+
+-- FlareUI's, Bartender4's and DaylightUI's own bars, as Core/Frames.lua reads them in Blizzard's place: a new version
+-- that renamed what the plate looks for, or a bar addon it doesn't know, says so here.
+SelfCheck.Add("bar addons", function()
+    return ns.Frames.BarAddonProblems()
+end)
+
+-- Told once the bars have settled, not at login: a bar addon parks Blizzard's bars as late as it likes (Bartender4
+-- makes its own at login, FlareUI waits for the game's settings, then for a fight's end). Tried again, and told, a few
+-- seconds after the world first shows (as the plate's first freeze), and each time Blizzard's main bar changes parent.
+local SETTLE = 3
+local function again()
+    ns.Later("self-check", SelfCheck.Store)
+end
+local function shown()
+    ns.Off("PLAYER_ENTERING_WORLD", shown)
+    C_Timer.After(SETTLE, again)
+end
+function SelfCheck.AfterLogin()
+    ns.Frames.WatchBars(again)
+    ns.On("PLAYER_ENTERING_WORLD", shown)
+end
 
 local probe
 SelfCheck.Add("textures", function()

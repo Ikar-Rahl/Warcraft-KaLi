@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The action bars of FlareUI (7.3 and later), Bartender4 and DaylightUI sit on the plate as Blizzard's did: the plate covers them and the status bars lie under them. It follows them in Edit Mode, and in Bartender4's and DaylightUI's own unlock modes, then stays as they were left when locked. The plate is made again by itself when one of these addons' bars are switched on or off, even seconds after the login (FlareUI waits for the game's settings, or for a fight to end), and at the next login after leaving the game with them unlocked.
+- Leaving Edit Mode with DaylightUI, the plate is made where DaylightUI puts the micro menu and bag bar back, not where Edit Mode had them.
+- The self-check (said once in chat once the bars have settled, and in each bug report) tells when one of these addons' bars aren't where KaLi HUD looks for them, as after a new version renamed them, or when an addon it doesn't know has hidden Blizzard's bars, naming the known ones loaded.
+
 ## 0.9.7 (2026-12-07)
 
 - **Toggle macros:** in the macro editor, the left and the right click can each be a « Toggle ». A click runs its commands to switch on and the macro wears the icon you picked for it (« Icon once on »); the next runs its commands to switch off and its own icon comes back. One button on at a time: switching the other on switches this one off first. It works in combat too, what's on is remembered, and the tooltip says which is on.
