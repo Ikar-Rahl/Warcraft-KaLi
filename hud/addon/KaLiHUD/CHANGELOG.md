@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.8 (2026-12-08)
 
 - The action bars of FlareUI (7.3 and later), Bartender4 and DaylightUI sit on the plate as Blizzard's did: the plate covers them and the status bars lie under them. It follows them in Edit Mode, and in Bartender4's and DaylightUI's own unlock modes, then stays as they were left when locked. The plate is made again by itself when one of these addons' bars are switched on or off, even seconds after the login (FlareUI waits for the game's settings, or for a fight to end), and at the next login after leaving the game with them unlocked.
 - Leaving Edit Mode with DaylightUI, the plate is made where DaylightUI puts the micro menu and bag bar back, not where Edit Mode had them.
