@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The plate finds action bars by their buttons, whichever addon made them: no longer only FlareUI's, Bartender4's and DaylightUI's, but any bar addon whose buttons are action buttons, or the game's own pet, stance, micro menu and bag buttons. Each bar is covered by the outline of its buttons that show. The vehicle bar and the extra action button, which come and go, are left out.
+- In Edit Mode, the plate covers the pet bar even with no pet out, where Edit Mode shows it (Blizzard's or FlareUI's). Leaving Edit Mode with no pet out, the plate is made without it, as before.
+- The plate follows the bars live in Edit Mode only. A bar moved in a bar addon's own unlock mode (Bartender4's, DaylightUI's) is covered where it stands the next time you open and close Edit Mode, or with /kh redraw.
+- The plate is made again at login when one of the bars it covers is gone: a bar addon switched off, or replaced by another.
+- The self-check tells when a bar addon has put Blizzard's bars away and KaLi HUD recognises none of its bars, or when it no longer recognises Blizzard's own action, pet, stance or micro menu buttons, wherever a bar addon put them. It stays quiet when you hide the bars yourself, in a vehicle or a pet battle, and while the interface is hidden.
+- KaLi HUD leaves the minimap to another addon that has it: one that gives it its own shape (SexyMap, FlareUI's square minimap) or takes it away for a while (a farming HUD). The map is then left as that addon made it, with no ring, mask or shape of KaLi HUD's, and the plate is drawn without its dome. The map back (the farming HUD or the map addon switched off), the dome is back with it, and the map is KaLi HUD's again.
+
 ## 0.9.8 (2026-12-08)
 
 - The action bars of FlareUI (7.3 and later), Bartender4 and DaylightUI sit on the plate as Blizzard's did: the plate covers them and the status bars lie under them. It follows them in Edit Mode, and in Bartender4's and DaylightUI's own unlock modes, then stays as they were left when locked. The plate is made again by itself when one of these addons' bars are switched on or off, even seconds after the login (FlareUI waits for the game's settings, or for a fight to end), and at the next login after leaving the game with them unlocked.

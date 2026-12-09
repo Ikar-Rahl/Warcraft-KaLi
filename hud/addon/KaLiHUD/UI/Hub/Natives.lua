@@ -1,8 +1,8 @@
 -- Blizzard's minimap widgets as elements of the slot hub: Tracking, Mail, Calendar, the Addon Compartment and the
 -- Day/Night cycle, round the map (UI/Minimap.lua's dome), on the bar or in folders like any other, their art at the
 -- icon size, their own clicks kept, a right-click opening their hub menu. While the map is ours (UI/Minimap.lua's
--- Owned: the option on and the plate taking it); else each is given back to Blizzard as it was, from the bar and the
--- folders too (Ikar 2026-11-15).
+-- Owned: the option on, the plate taking it and no other addon having it); else each is given back to Blizzard as it
+-- was, from the bar and the folders too (Ikar 2026-11-15).
 local _, ns = ...
 
 local Natives = {}

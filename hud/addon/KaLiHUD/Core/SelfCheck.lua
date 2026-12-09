@@ -1,7 +1,7 @@
 -- KaLi HUD's assumptions about the game, tried on the player's own (Shared/SelfCheck.lua runs them at login and in
 -- each report, and says once in chat when one fails, here once the bars have settled): the frames the plate takes
--- are Edit Mode's, Edit Mode says when one moves, a bar addon's own bars are where the plate looks for them, textures
--- take a gradient, the info bar's sources answer, and the folders' icons and their names are the game's.
+-- are Edit Mode's, Edit Mode says when one moves, the bars that show are found by their buttons, textures take a
+-- gradient, the info bar's sources answer, and the folders' icons and their names are the game's.
 local _, ns = ...
 
 local SelfCheck = ns.SelfCheck
@@ -36,10 +36,10 @@ SelfCheck.Add("edit mode", function()
     return 2, wrong
 end)
 
--- FlareUI's, Bartender4's and DaylightUI's own bars, as Core/Frames.lua reads them in Blizzard's place: a new version
--- that renamed what the plate looks for, or a bar addon it doesn't know, says so here.
-SelfCheck.Add("bar addons", function()
-    return ns.Frames.BarAddonProblems()
+-- The bars found by their buttons (Frames.FindBars, Frames.BarProblems): Blizzard's own buttons no longer marked as
+-- they were, or a bar addon's in place of Blizzard's that aren't seen as a bar's, says so here.
+SelfCheck.Add("bars", function()
+    return ns.Frames.BarProblems()
 end)
 
 -- Told once the bars have settled, not at login: a bar addon parks Blizzard's bars as late as it likes (Bartender4

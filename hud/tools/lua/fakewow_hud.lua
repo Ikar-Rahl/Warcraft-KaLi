@@ -116,6 +116,47 @@ system("PetActionBar", 0, "Barre du familier", 0, 1151.5, 318, 30).shown = false
 system("MultiCastActionBarFrame", 25, "Barre de totems", 555.2, 140, 184, 30.4)
 system("MicroMenuContainer", 13, "Menu", 1162.6, 94.5, 211.4, 28)
 system("BagsBar", 14, "Sacs", 1391.3, 98.3, 33.8, 236.2)
+-- A bar's buttons as the game marks them (Core/Frames.lua finds the bars by them): two, at its two ends, so their
+-- outline is the bar's, moved with it. `mark`: an action button's type, the attribute its click reads ("action",
+-- LibActionButton's "empty" and "pet"), else the method its template copies into each button (F.PET, F.STANCE,
+-- F.MICRO). o.parent: what holds them, the bar's own frame by default; o.wrap: each in a container of its own, as
+-- Blizzard's main bar holds them; o.name: their names, numbered, or o.names, each one's. The scenarios' bar addons
+-- make theirs so too.
+F.PET, F.STANCE, F.MICRO = "PetActionButtonMixin_OnLoad", "StanceButtonMixin_OnLoad", "MainMenuBarMicroButton_OnLoad"
+function F.BarButtons(bar, mark, o)
+    o = o or {}
+    local s = math.min(bar.width, bar.height)
+    local made = {}
+    for i, at in ipairs({ { bar.left, bar.top - bar.height }, { bar.left + bar.width - s, bar.top - s } }) do
+        local parent = o.parent or bar
+        if o.wrap then
+            parent = CreateFrame("Frame", nil, parent)
+        end
+        local name = o.names and o.names[i] or o.name and o.name .. i
+        local b = geometry(CreateFrame("CheckButton", name, parent), at[1], at[2], s, s)
+        if mark:find("_OnLoad$") then
+            b[mark] = function() end
+        else
+            b:SetAttribute("type", mark)
+        end
+        made[i] = b
+        bar.attached = bar.attached or {}
+        bar.attached[#bar.attached + 1] = b
+    end
+    return made
+end
+F.BarButtons(MainActionBar, "action", { wrap = true, name = "ActionButton" })
+F.BarButtons(MultiBarBottomLeft, "action", { name = "MultiBarBottomLeftButton" })
+F.BarButtons(MultiBarBottomRight, "action", { name = "MultiBarBottomRightButton" })
+F.BarButtons(MultiBarRight, "action", { name = "MultiBarRightButton" })
+F.BarButtons(MultiBarLeft, "action", { name = "MultiBarLeftButton" })
+F.BarButtons(StanceBar, F.STANCE, { name = "StanceButton" })
+F.BarButtons(PetActionBar, F.PET, { name = "PetActionButton" })
+F.BarButtons(MultiCastActionBarFrame, "action", { parent = CreateFrame("Frame", "MultiCastActionPage1",
+    MultiCastActionBarFrame), name = "MultiCastActionButton" })
+MicroMenu = CreateFrame("Frame", "MicroMenu", MicroMenuContainer)
+F.BarButtons(MicroMenuContainer, F.MICRO, { parent = MicroMenu,
+    names = { "CharacterMicroButton", "MainMenuMicroButton" } })
 -- BagsBar's buttons as Forever lays them up the bar (BagsBar:Layout), in MainMenuBarBagManager's order: the backpack,
 -- 4 bags, the reagent bag and the keyring (Blizzard keeps these two shown, the bags folded or not), 2 apart. The game's
 -- slots are 45 high, its keyring 33 (on its side); the bar is sized for them all, hidden ones too, so they fill it: k
@@ -316,7 +357,11 @@ function F.Press(frame, button)
     end
     F.RunTimers()
 end
-function MinimapCluster:UpdateMinimapConfig() end
+-- Blizzard's (Camelot/Minimap.lua): its mask on the container's map, wherever that map stands now.
+MinimapCluster.MinimapContainer.Minimap = Minimap
+function MinimapCluster:UpdateMinimapConfig()
+    self.MinimapContainer.Minimap:SetMaskTexture("ui-hud-minimap-frame-generic-mask")
+end
 -- Edit Mode's "header underneath" setting, F.headerUnderneath; F.header is what the cluster was last told.
 F.headerUnderneath, F.headerUpdates = false, 0
 function MinimapCluster:SetHeaderUnderneath(underneath)

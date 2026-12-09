@@ -1086,9 +1086,20 @@ do
     F.EnterEditMode()
     F.RunTimers()
     expect(not taken("PetActionBar"), "in Edit Mode, a pet bar that doesn't show is still taken")
+    -- Edit Mode showing it with no pet out (its box ticked in Edit Mode's options), its buttons hidden: taken. Edit
+    -- Mode closed, the bar left showing with none of its buttons (as an action bar with nothing on it): frozen
+    -- without it.
+    PetActionButton1:Hide()
+    PetActionButton2:Hide()
+    PetActionBar:Show()
+    F.RunScript(Plate.frame, "OnUpdate")
+    expect(taken("PetActionBar"), "in Edit Mode, a pet bar that shows with no pet out isn't taken")
     F.ExitEditMode()
     F.RunTimers()
     expect(not taken("PetActionBar") and not changedAt(was), "frozen again, the plate isn't as it was")
+    PetActionBar:Hide()
+    PetActionButton1:Show()
+    PetActionButton2:Show()
 end
 
 -- The screen grows: the plate stays round the frames where they are.

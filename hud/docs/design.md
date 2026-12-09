@@ -43,29 +43,38 @@ On 2026-11-13, in this order (a later line replaces an earlier one):
 
 ## The art
 
-**What the plate takes.** A fixed list (`Frames.ACCEPTED`): action bars 1 to 8, stance, pet, totems, micro menu,
-bags, the chat (`ChatFrame1`, with FlareUI's skin), the damage meter (with FlareUI's skin) and the minimap. A bar
-addon's own bars are read under Blizzard's names (`BAR_ADDONS` in `Frames.lua`): it parks Blizzard's under a hidden
-frame of its own, its frames in their place. FlareUI's (its 7.3: bars 1 to 8, stance, pet and totems,
-`FlareUI_ActionBar1` to `8` and so on; Ikar 2026-12-08: "can we just be compatible and adapt to flare ui bars ?");
-then Bartender4's (4.19) and DaylightUI's (2.8) ("we already has a request for daylight, bartender need also to
-work"). Bartender4's are matched by the action page each holds (its bar 1 is Blizzard's main bar, 3 and 4 the side
-bars, 5 and 6 the bottom ones, 13 to 15 bars 6 to 8), with its micro menu and bag bar; its bars 2 and 7 to 10, which
-no bar of Blizzard's matches, are taken under their own names (`BT4Bar2`...). Each of its bars is a 1 x 1 frame at
-a corner of its buttons: the plate reads their span from its overlay's size. DaylightUI's are read through its public
-API (`DaylightUI.API`: its bars by number, its unlock mode), which it keeps from one version to the next; Bartender4
-and FlareUI have none, so their frames' names and Bartender4's lock are read as they are. DaylightUI leaves Blizzard's
-pet bar in place at alpha 0: an unseen bar of Blizzard's, the addon's main bar parked, is the addon's too. Which
-addon's bars stand in is known by where Blizzard's main bar is parked, not by the addon's bar 1, which may be switched
-off (Bartender4 makes none then). The self-check's « bar addons », on the player's own game (Ikar 2026-12-08: "in the
-user test report, if they have one of thoses addon, check that the name is good"; not in the suite, which stays
-offline): Blizzard's main bar parked by a known addon with none of its bars there (renamed in a new version); for
-FlareUI and DaylightUI, which make each bar before parking Blizzard's in its place, a parked one with none of theirs
-there (Bartender4 parks them all, its bars switched off too, so not for it); parked by an addon KaLi HUD doesn't know,
-or under a hidden frame a known one renamed (the known ones loaded named); and the lock and overlays Bartender4's are
-read by, DaylightUI's API. Said in chat once the bars have settled, not at login: 3 seconds after the world shows,
-and again each time Blizzard's main bar changes parent (FlareUI parks it once the game's settings are loaded, after a
-fight). One is
+**What the plate takes.** Blizzard's frames in a fixed list (`Frames.ACCEPTED`): action bars 1 to 8, stance, pet,
+totems, micro menu, bags, the chat (`ChatFrame1`, with FlareUI's skin), the damage meter (with FlareUI's skin) and the
+minimap; and the bars found by their buttons (`Frames.FindBars`), whichever addon made them, with no addon's names in
+the code (Ikar 2026-12-08: "can't we have a generic solution ? Like detection that this is a bar ?", then "no more
+specific code to bartender or others ?"; 0.9.8 read FlareUI's, Bartender4's and DaylightUI's by their names). Every
+frame the game has is walked, about 15 ms for 30,000 frames on Ikar's game (FlareUI's six bars found, their outlines
+the freeze's to the tenth), so only as the plate is frozen and as Edit Mode opens. A bar's button is an action button,
+by the type its click reads (`action`: Blizzard's and those made on Blizzard's template, DaylightUI's; LibActionButton's
+`empty` and `pet`: FlareUI's, Bartender4's), not what casts a spell, an item or a macro (FlareUI's buff reminders, which
+come and go); a pet, stance or micro menu button, by the method its Blizzard template copies into each button
+(Bartender4 makes its pet and stance buttons from those templates, FlareUI and DaylightUI move Blizzard's into their
+bars); a bag button, from the game's list of them. Grouped by parent, each group is a bar; Blizzard's main bar holds
+each button in a container of its own, seen through. A group at or under one of Blizzard's frames is that frame, read
+as before, and taken only while one of its buttons there shows (DaylightUI leaves Blizzard's pet bar in place at alpha
+0, its buttons moved into its own). In Edit Mode, a bar that shows with its buttons hidden is taken by where they stand
+(Ikar 2026-12-09: "posture bar is detected, but not the familliar bar, I see it in edit mode": with no pet out, Edit
+Mode shows Blizzard's pet bar by its box, FlareUI's by empty slots under the hidden buttons); outside Edit Mode,
+nothing of it shows, and it isn't frozen.
+Any other group is the outline of its buttons that show on the screen (a Bartender4
+bar is a 1 x 1 frame at a corner of its buttons; one button parked far off the screen would stretch it), under its
+frame's name, else its first button's (DaylightUI's frames have none; nor is the path the game gives a frame with
+none, when it holds the frame's address, new each session: `FlareUI_BuffReminders.221ee221f10`), in the margin group
+of its buttons (the micro menu's: the bags'). Left out, what comes and goes (Ikar: "no vehicle bar, it is not
+persistent"): the vehicle bar, the pet battle's (Blizzard moves the micro menu into each), the extra action button.
+`/kh status` names the bars found that show, the others counted (Blizzard's gamepad bars: dozens on Ikar's game). The
+self-check's « bars », on the player's own game: Blizzard's own buttons by their names, one of each kind
+(`ActionButton1`, `PetActionButton1`, `StanceButton1`, `CharacterMicroButton`), each found by the walk wherever a bar
+addon put it or the player hid it (a new build marking one otherwise would take its bars off the plate without a
+word); Blizzard's main bar under another frame with no bar's buttons showing (an addon whose buttons aren't seen as a
+bar's), not asked while the game hides the bars (a vehicle, a pet battle, the interface hidden). Said in chat once
+the bars have settled, not at login: 3 seconds after the world shows, and again each time
+Blizzard's main bar changes parent (FlareUI parks it once the game's settings are loaded, after a fight). One is
 taken when it shows and its foot stands at most the **reach** above the plate under it: the status bars' top along
 the info bar (they lie under the bars wherever those are; Ikar 2026-11-13: with the info bar off, the bars on them
 were let go), or a frame's already taken, so a stack of bars is taken from the bottom up and a bar left hanging above
@@ -121,18 +130,22 @@ name and rectangle, each bar's kind and whether it showed). From then on the pla
 game does: a pet called or dismissed, a vehicle, the stance bar, the bags unfolded, a status bar with nothing to show
 (the XP bar at the level cap keeps its place until the next Edit Mode), a frame another addon moves. Frozen again:
 leaving Edit Mode, the UI scale or the resolution changing, `/kh redraw`, and a login (3 seconds after the world
-shows) whose bars aren't those of the freeze: a bar addon's own bars switched on or off since, Blizzard's names now
-another addon's frames (the freeze says whose, `barAddon`; one from before 0.9.8 says nothing, taken as Blizzard's, so
-with an addon's bars on it is made again: Ikar's, frozen without FlareUI's, took no bar); and a bar addon parking
-Blizzard's bars or giving them back at any time (Blizzard's main bar changing parent: FlareUI parks them once the
-game's settings are loaded, after a fight, at times past the login's 3 seconds). A bar addon's own unlock mode
-(Bartender4's `/bt4 lock`, DaylightUI's `/dui unlock`) is Edit Mode for the plate: live while it's on, frozen as it
-locks; its bars move there, not in Edit Mode. Heard only when it changes the plate's state: Bartender4 locks again at
-each fight's start, already locked, and a plate frozen then took what the fight showed. The game left with one on, or
-with Edit Mode open, marks the freeze `stale`, made again at the next login: the addon keeps its bars where they were
-dragged but comes back locked without a word (and Edit Mode's moves not saved are lost). **Not for bars changed outside Edit Mode
-either** (the review's D6; Ikar 2026-11-17: "No, only in edit mode, I don't think the user will be happy with the new
-form without changing the other bara", the other bars): an action bar ticked or unticked in the game's options, or
+shows) whose bars aren't those of the freeze: Blizzard's main bar under another frame than the freeze found it (the
+freeze says which, `under`: false for UIParent, else the frame's name, "" for one with none; one from before 0.9.9
+says nothing, so it is made again), or a bar of the freeze found by its buttons that the game no longer has (its addon
+switched off, or another bar addon in its place that parks Blizzard's bars under a frame with no name too, as
+Bartender4 does: the main bar's place then says nothing). Bars come and go with a login or a reload alone, so they're
+looked for then, not after each loading screen (every frame walked); one named by its place in the walk is never
+taken as gone, that place another from one session to the next. A bar of a newly loaded addon that leaves Blizzard's
+bars in place waits for Edit Mode. Frozen again too as a bar addon parks Blizzard's bars or gives them back at any time
+(Blizzard's main bar changing parent: FlareUI parks them once the game's settings are loaded, after a fight, at times
+past the login's 3 seconds). A bar found by its buttons is frozen with its margin group. A bar addon's own unlock mode
+(Bartender4's `/bt4 lock`, DaylightUI's `/dui unlock`) isn't followed: the plate is live in Edit Mode alone (Ikar
+2026-12-08: "redraw only in edit mode, this is a fine limitation"), and a bar moved there is taken where it stands at
+the next freeze (0.9.8 followed Bartender4's and DaylightUI's live). The game left with Edit Mode open marks the
+freeze `stale`, made again at the next login (Edit Mode's moves not saved are lost). **Not for bars changed outside Edit
+Mode either** (the review's D6; Ikar 2026-11-17: "No, only in edit mode, I don't think the user will be happy with the
+new form without changing the other bara", the other bars): an action bar ticked or unticked in the game's options, or
 another Edit Mode layout the game applies with the specialisation, leave the plate as frozen until Edit Mode is
 opened or `/kh redraw`. A plate that took a new shape by itself would stand wrong beside the bars the player hasn't
 arranged for it yet. **What the player moves himself is followed**
@@ -1003,7 +1016,7 @@ boxes too) unless its own switch is off.
   elements set round it wait hidden, other addons' buttons set round it go back to their addon on the map
   (`Collect.GiveBack`, taken again as they are once the map is ours). Taken again, all is ours again. It changes
   hands as the map is dragged in Edit Mode, not at the drop (Ikar 2026-11-16: "can't it happen during drag?"): out of
-  reach it's Blizzard's at once, back in reach ours at once. The zone stands under the map's centre, ours or not. It says where the hub's elements stand round the map
+  reach it's Blizzard's at once, back in reach ours at once. **Nor while another addon has the map** (Ikar 2026-12-09, after the bars found by their buttons: "could we have a similar treatments for them ?", then "let's go for 1. No support for other damage meter and chat for now"), by no addon's name (`Frames.MapAway`): one that shapes it, by its own `GetMinimapShape` (no function of the game's: SexyMap's, FlareUI's square map; FlareUI's round map defines none), or one that took it out of `MinimapCluster` (a farming HUD while it's on). The plate doesn't take the map then, and what the HUD changed is given back but the map's shape and mask, that addon's (Blizzard's `UpdateMinimapConfig` masks the map wherever it stands). Watched on the map's `SetParent`, its showing and its hiding (FarmHud puts it back past the hook, hiding and showing it), a frame on. No map, no dome (Ikar 2026-12-09: "if there is no minimap, there should be no dome no ?"): while another addon has the map, the plate is drawn without it, the freeze keeping the map's place, and drawn again with it as the map comes back; a farming HUD switched on or off has the plate drawn again at once (on the map's showing, hiding or `SetParent`). The freeze says whether another addon had the map (`mapAway`): one made then has no place for it (Edit Mode closed while a farming HUD had it, bars parked or a loading screen meanwhile, a map addon at the first login) and is made again as soon as the map is back (`mapBack`: on its showing, hiding or `SetParent`, or after any loading screen), not at the next login. A farming HUD taking the map past every hook is found by the next dressing asked for, which draws the plate again at once, the map given back through `SetDome`, the hub and Blizzard's widgets told; an auto zoom out pending then leaves its zoom alone. The zone stands under the map's centre, ours or not. It says where the hub's elements stand round the map
   (`Minimap.Dome`): the plate's dome. Blizzard's widgets (tracking, mail, calendar, compartment, day/night;
   `UI/Hub/Natives.lua`) leave `MinimapCluster` for `UIParent` while placed: the cluster is a `ResizeLayoutFrame`, and
   Edit Mode's size slider calls its `Layout()`, which sized it round them, up the whole screen, the map on its top

@@ -1,9 +1,9 @@
--- The plate: the HUD's metal base under the frames it takes. It takes what Frames.ACCEPTED lists when it shows and
--- stands within reach above the plate (Geometry.Cover). Static outside Edit Mode (Ikar 2026-11-15: "people do not
--- expect their UI to change with dynamic events"): in Edit Mode, or a bar addon's own unlock mode, it follows the
--- frames live; leaving it, they're frozen as they stand, saved per character, and the plate is drawn from that until
--- Edit Mode again, a UI scale or screen change, a bar addon's own bars switched on or off (FlareUI's, Bartender4's,
--- DaylightUI's), a login after leaving the game unlocked, or /kh redraw; a bar that shows or hides meanwhile changes
+-- The plate: the HUD's metal base under the frames it takes. It takes what Frames.ACCEPTED lists, and the bars found
+-- by their buttons (Frames.FindBars), when it shows and stands within reach above the plate (Geometry.Cover). Static
+-- outside Edit Mode (Ikar 2026-11-15: "people do not expect their UI to change with dynamic events"): in Edit Mode it
+-- follows the frames live; leaving it, they're frozen as they stand, saved per character, and the plate is drawn from
+-- that until Edit Mode again, a UI scale or screen change, a bar addon's bars put in place of Blizzard's or taken
+-- away, a login after leaving the game in Edit Mode, or /kh redraw; a bar that shows or hides meanwhile changes
 -- nothing. What the player moves himself (the chat by its tab) is followed once he lets go, that frame alone.
 -- A window folding sinks its own place alone, the rest as
 -- it stands. Its pieces (Geometry.Pieces) are its fill, the background's colour lit
@@ -45,12 +45,16 @@ local masks, masksUsed = {}, 0
 local colorMin, colorMax
 local lastCoords, lastCount = {}, 0
 local liveOn, dirty = false, false
--- The frames as frozen leaving Edit Mode: { W, H, t, frames = { { key, x, y, w, h } }, bars, barAddon, stale }, nil
--- until the first freeze; barAddon: the bar addon whose own bars stood in for Blizzard's (Frames.BarAddon), false for
--- none; stale: the game left while they moved (made again at the next login).
+-- The frames as frozen leaving Edit Mode: { W, H, t, frames = { { key, x, y, w, h, group } }, bars, under, mapAway,
+-- stale }, nil until the first freeze; group: a bar found by its buttons' margin group (Frames.Extra); under: what held
+-- Blizzard's main bar (Frames.MainBarUnder); mapAway: another addon had the map (Frames.MapAway); stale: the game left
+-- while they moved (made again at the next login).
 local frozen
 -- How long after the world shows the first freeze waits, when none fits the screen: late frames have come by then.
+-- settling: that wait under way, at each loading screen (Plate.Start); the map given back meanwhile is left to the
+-- freeze it may make (Plate.MapBack).
 local SETTLE = 3
+local settling = false
 local ACCEPTED_BY = {}
 for _, entry in ipairs(Frames.ACCEPTED) do
     ACCEPTED_BY[entry[1]] = entry
@@ -369,35 +373,49 @@ end
 -- Which accepted frames were read this time (seen[frame] == stamp), so a frame under two names is read once.
 local seen, stamp = {}, 0
 
--- An accepted frame's span in UIParent's units as the game shows it: shown and on the screen; nil otherwise, or when
--- read already this time.
+local function onScreen(x, y, w, h, W, H)
+    return x and w > 0 and h > 0 and x < W and x + w > 0 and y < H and y + h > 0
+end
+
+-- An accepted frame's span in UIParent's units as the game shows it: shown, holding a button that shows when it's a
+-- bar (Frames.Holds), and on the screen; nil otherwise, or when read already this time.
 local function readSpan(name, W, H)
     local f = Frames.Get(name)
     if not f or seen[f] == stamp then
         return nil
     end
     seen[f] = stamp
-    if not Frames.Shown(name):IsVisible() then
+    if not Frames.Shown(name):IsVisible() or not Frames.Holds(name) then
         return nil
     end
     local x, y, w, h = Frames.Span(name)
-    if x and w > 0 and h > 0 and x < W and x + w > 0 and y < H and y + h > 0 then
+    if onScreen(x, y, w, h, W, H) then
         return x, y, w, h
     end
 end
 
--- Edit Mode open, or a bar addon's own unlock mode on (Frames.Unlocked): the frames move.
-local function editing()
-    return Frames.IsEditing() or Frames.Unlocked() ~= nil
+-- The i-th other bar's span (Frames.ExtraSpan), on the screen; nil otherwise.
+local function readExtra(i, W, H)
+    local x, y, w, h = Frames.ExtraSpan(i)
+    if onScreen(x, y, w, h, W, H) then
+        return x, y, w, h
+    end
 end
 
 -- Whether the frames are read from the game now: while they move, or before the first freeze.
 local function live()
-    return frozen == nil or editing()
+    return frozen == nil or Frames.IsEditing()
 end
 
--- Whether an accepted frame moved, showed, hid or changed size since the last drawing (to a quarter unit). Nothing
--- allocated: it runs every frame while live.
+-- Whether the last drawing's frame after the n first isn't this one, here at this size (to a quarter unit).
+local function differs(n, key, x, y, w, h)
+    local base = n * 5
+    return lastCoords[base + 1] ~= key or lastCoords[base + 2] ~= quant(x) or lastCoords[base + 3] ~= quant(y)
+        or lastCoords[base + 4] ~= quant(w) or lastCoords[base + 5] ~= quant(h)
+end
+
+-- Whether a frame the plate takes moved, showed, hid or changed size since the last drawing. Nothing allocated: it
+-- runs every frame while live.
 function Plate.Moved()
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
     stamp = stamp + 1
@@ -406,12 +424,19 @@ function Plate.Moved()
         local name = entry[1]
         local x, y, w, h = readSpan(name, W, H)
         if x then
-            local base = n * 5
-            n = n + 1
-            if lastCoords[base + 1] ~= name or lastCoords[base + 2] ~= quant(x) or lastCoords[base + 3] ~= quant(y)
-                or lastCoords[base + 4] ~= quant(w) or lastCoords[base + 5] ~= quant(h) then
+            if differs(n, name, x, y, w, h) then
                 return true
             end
+            n = n + 1
+        end
+    end
+    for i = 1, Frames.ExtraCount() do
+        local x, y, w, h = readExtra(i, W, H)
+        if x then
+            if differs(n, (Frames.Extra(i)), x, y, w, h) then
+                return true
+            end
+            n = n + 1
         end
     end
     return n ~= lastCount
@@ -429,8 +454,8 @@ local function recordCoords(candidates)
     end
 end
 
--- The accepted frames that show on the screen, in UIParent's units, each with its slot's padding and margin; a frame
--- under two names once. Read from the game while live, else as frozen.
+-- The accepted frames that show on the screen, then the other bars, in UIParent's units, each with its slot's padding
+-- and margin; a frame under two names once. Read from the game while live, else as frozen.
 function Plate.Candidates()
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
     local o, hug = ns.db.options, ns.Border.Hug()
@@ -454,10 +479,22 @@ function Plate.Candidates()
                 add(entry, x, y, w, h)
             end
         end
+        for i = 1, Frames.ExtraCount() do
+            local x, y, w, h = readExtra(i, W, H)
+            if x then
+                local key, group = Frames.Extra(i)
+                add({ key, "bar", group }, x, y, w, h)
+            end
+        end
     else
+        -- no map, no dome (Ikar 2026-12-09: "if there is no minimap, there should be no dome no ?"): while another
+        -- addon has the map (Frames.MapAway), its record left out, kept for when it's back
+        local away = Frames.MapAway()
         for _, f in ipairs(frozen.frames) do
+            -- one of Blizzard's, or a bar found by its buttons (a name once Blizzard's no more: none)
             local entry = ACCEPTED_BY[f.key]
-            if entry then
+                or f.group ~= nil and { f.key, "bar", f.group == "bags" and "bags" or "bars" }
+            if entry and not (away and entry[2] == "minimap") then
                 add(entry, f.x, f.y, f.w, f.h)
             end
         end
@@ -473,6 +510,7 @@ function Plate.Freeze()
     end
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
     local frames = {}
+    Frames.FindBars()
     stamp = stamp + 1
     for _, entry in ipairs(Frames.ACCEPTED) do
         local x, y, w, h = readSpan(entry[1], W, H)
@@ -480,8 +518,15 @@ function Plate.Freeze()
             frames[#frames + 1] = { key = entry[1], x = x, y = y, w = w, h = h }
         end
     end
-    frozen = { W = W, H = H, t = time(), frames = frames, bars = ns.StatusBars.Shows(),
-        barAddon = Frames.BarAddon() or false }
+    for i = 1, Frames.ExtraCount() do
+        local x, y, w, h = readExtra(i, W, H)
+        if x then
+            local key, group = Frames.Extra(i)
+            frames[#frames + 1] = { key = key, x = x, y = y, w = w, h = h, group = group }
+        end
+    end
+    frozen = { W = W, H = H, t = time(), frames = frames, bars = ns.StatusBars.Shows(), under = Frames.MainBarUnder(),
+        mapAway = Frames.MapAway() }
     ns.db.plates[ns.CharKey()] = frozen
     Plate.Request()
 end
@@ -498,7 +543,7 @@ for i, entry in ipairs(Frames.ACCEPTED) do
 end
 
 local function follow(name)
-    if not frozen or editing() then
+    if not frozen or Frames.IsEditing() then
         return
     end
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
@@ -508,7 +553,7 @@ local function follow(name)
     for i, f in ipairs(list) do
         if f.key == name then
             at = i
-        elseif not before and (ORDER_OF[f.key] or 0) > ORDER_OF[name] then
+        elseif not before and (ORDER_OF[f.key] or #Frames.ACCEPTED + 1) > ORDER_OF[name] then
             before = i
         end
     end
@@ -546,9 +591,7 @@ local function watchMoves()
         for i = 0, with and #with or 0 do
             local target
             if i == 0 then
-                -- a bar addon's own bar moves only while unlocked, the plate live then
                 target = Frames.Get(name)
-                target = Frames.IsSystem(target) and target or nil
             else
                 target = _G[with[i]]
             end
@@ -573,11 +616,32 @@ local function fits(p)
     return type(p) == "table" and math.abs(p.W - UIParent:GetWidth()) < 0.5 and math.abs(p.H - UIParent:GetHeight()) < 0.5
 end
 
--- A freeze made with other bars than those showing now: a bar addon's own bars switched on or off since, or another's
--- (Ikar 2026-12-08: FlareUI 7.3's bars came, the plate frozen without them, none taken; one frozen before KaLi HUD
--- knew them says nothing of them, as Blizzard's).
+-- A freeze made with other bars than those showing now: Blizzard's main bar parked by a bar addon since, its own bars
+-- in place of Blizzard's, or given back (Ikar 2026-12-08: FlareUI 7.3's bars came, the plate frozen without them, none
+-- taken); one made before KaLi HUD read that says nothing of it.
 local function otherBars(p)
-    return (p.barAddon or false) ~= (Frames.BarAddon() or false)
+    return p.under ~= Frames.MainBarUnder()
+end
+
+-- A freeze holding a bar found by its buttons that the game no longer has: its addon switched off, or another bar
+-- addon in its place, which may park Blizzard's bars under a frame with no name too (Bartender4's), Blizzard's main
+-- bar's place then the same. Found again first: the last walk may be older than the bars there now.
+local function goneBars(p)
+    Frames.FindBars()
+    for _, f in ipairs(p.frames) do
+        if f.group ~= nil and not Frames.Found(f.key) then
+            return true
+        end
+    end
+    return false
+end
+
+-- A freeze made while another addon had the map, the map Blizzard's again since: a map addon switched off, or one made
+-- while a farming HUD had it (Edit Mode closed, bars parked by a bar addon or a loading screen meanwhile), the HUD
+-- switched off since. Made again then, not at the next login: it has no place for the map. One made while the map was
+-- Blizzard's needs none as another addon takes it: its place is left out meanwhile (Plate.Candidates).
+local function mapBack(p)
+    return p.mapAway == true and not Frames.MapAway()
 end
 
 function Plate.Frozen()
@@ -845,13 +909,13 @@ local function onLiveUpdate()
     end
 end
 
--- Live in Edit Mode alone, or a bar addon's unlock mode: each frame, whatever was dragged, resized, shown or hidden is
--- followed.
+-- Live in Edit Mode alone (a bar moved in a bar addon's own unlock mode is taken where it stands at the next freeze):
+-- each frame, whatever was dragged, resized, shown or hidden is followed.
 local function syncLive()
     if not frame then
         return
     end
-    local want = editing()
+    local want = Frames.IsEditing()
     if want ~= liveOn then
         liveOn = want
         -- An error there stops the following (ns.EveryFrame): the plate stays as last drawn, and the next time Edit
@@ -860,11 +924,11 @@ local function syncLive()
     end
 end
 
--- Frozen again once the game has settled: two frames on, Edit Mode closed and no bar addon unlocked. The second, as
+-- Frozen again once the game has settled: two frames on, Edit Mode closed. The second, as
 -- DaylightUI puts Blizzard's micro menu and bag bar back at its own spots the frame after Edit Mode closes (its
 -- ActionBars' Hide.lua, a timer started after the plate's): read the frame before, they were frozen at Edit Mode's.
 local function freezeNow()
-    if not editing() then
+    if not Frames.IsEditing() then
         Plate.Freeze()
     end
 end
@@ -874,6 +938,14 @@ local function freezeLater()
     end)
 end
 
+-- The map Blizzard's again, another addon giving it back (UI/Minimap.lua), while the freeze was made without it
+-- (mapBack): frozen again with it. While the world settles, the settling does it, the late frames come.
+function Plate.MapBack()
+    if frozen and not settling and mapBack(frozen) then
+        freezeLater()
+    end
+end
+
 -- For /kh status and the report: each accepted frame this client has, and what the plate made of it.
 function Plate.Text()
     local art = Plate.last
@@ -881,34 +953,52 @@ function Plate.Text()
     for _, f in ipairs(art and art.taken or {}) do
         taken[f.key] = f
     end
+    local function stateOf(key, shows)
+        local t, far = taken[key], art and art.far[key]
+        if t then
+            return string.format("taken, %.1f %.1f %.1f x %.1f", t.x, t.y, t.w, t.h)
+        elseif far then
+            return string.format("%.1f above the plate, out of reach", far)
+        end
+        return shows and "off screen" or "hidden"
+    end
     for _, entry in ipairs(Frames.ACCEPTED) do
         local name = entry[1]
         local f = Frames.Get(name)
         if f and not seen[f] then
             seen[f] = true
-            local t, far = taken[name], art and art.far[name]
-            local state
-            if t then
-                state = string.format("taken, %.1f %.1f %.1f x %.1f", t.x, t.y, t.w, t.h)
-            elseif far then
-                state = string.format("%.1f above the plate, out of reach", far)
-            else
-                state = Frames.Shown(name):IsVisible() and "off screen" or "hidden"
+            local shows = Frames.Shown(name):IsVisible()
+            local state = stateOf(name, shows)
+            if shows and not Frames.Holds(name) then
+                state = Frames.KIND_OF[name] == "minimap" and "its map another addon's" or "none of its buttons shows"
             end
             lines[#lines + 1] = name .. ": " .. state
         end
     end
-    local by = Frames.BarAddon()
-    if by then
-        lines[#lines + 1] = "the bars: " .. by .. "'s own, standing in for Blizzard's"
+    -- the other bars that show, or that the plate holds; those hidden or off the screen counted (the game's gamepad
+    -- bars, a bar addon's switched off: dozens on Ikar's game)
+    local hidden = 0
+    for i = 1, Frames.ExtraCount() do
+        local key = Frames.Extra(i)
+        local shows = Frames.ExtraSpan(i) ~= nil
+        if shows or taken[key] or art and art.far[key] then
+            lines[#lines + 1] = key .. ": " .. stateOf(key, shows)
+        else
+            hidden = hidden + 1
+        end
+    end
+    if hidden > 0 then
+        lines[#lines + 1] = string.format("other bars not showing: %d", hidden)
+    end
+    local under = Frames.MainBarUnder()
+    if under then
+        lines[#lines + 1] = "Blizzard's main bar under " .. (under ~= "" and under or "a frame with no name")
     end
     if ns.db then
         lines[#lines + 1] = string.format("reach %s, bridge %s", tostring(ns.db.options.reach), tostring(ns.db.options.bridge))
     end
     if Frames.IsEditing() then
         lines[#lines + 1] = "live: Edit Mode"
-    elseif Frames.Unlocked() then
-        lines[#lines + 1] = "live: " .. Frames.Unlocked() .. "'s unlock mode"
     elseif frozen then
         lines[#lines + 1] = string.format("frozen %s, %d frames", date("%Y-%m-%d %H:%M", frozen.t or 0), #frozen.frames)
     else
@@ -926,12 +1016,14 @@ function Plate.Start()
     frame:EnableMouse(false)
     Plate.frame = frame
     -- this character's last freeze, when made at this screen's size; else one as soon as the world has settled, and
-    -- again then when it was made with other bars (otherBars) or left stale
+    -- again then when it was made with other bars (otherBars, goneBars), without the map that's Blizzard's again
+    -- (mapBack), or left stale
     local saved = ns.db.plates[ns.CharKey()]
     frozen = fits(saved) and saved or nil
-    local settling = false
-    -- Edit Mode opening, or closing: live, then frozen as the frames stand
+    -- Edit Mode opening, or closing: the bars found again (what a bar addon made or moved since), live; then frozen as
+    -- the frames stand
     local function editOpened()
+        Frames.FindBars()
         syncLive()
         Plate.Request()
     end
@@ -940,28 +1032,18 @@ function Plate.Start()
         watchMoves()
         freezeLater()
     end
-    -- a bar addon's unlock mode is as Edit Mode for the plate: told by the addon (hooked at each login, one loaded
-    -- since too), under the handlers' guard; heard only when it changes what the plate is (Bartender4 locks again at
-    -- each fight's start, locked or not: the plate frozen again there took what a fight shows)
-    local unlockChanged = ns.Guarded(function()
-        if editing() == liveOn then
-            return
-        end
-        if editing() then
-            editOpened()
-        else
-            editClosed()
-        end
-    end)
     watchMoves()
-    ns.On("PLAYER_ENTERING_WORLD", function()
+    ns.On("PLAYER_ENTERING_WORLD", function(_, isLogin, isReload)
         watchMoves()
-        Frames.WatchUnlock(unlockChanged)
+        -- an addon comes or goes with a login or a reload alone: its bars looked for then, not after each loading
+        -- screen (goneBars walks every frame); the map given back, after any (mapBack)
+        local fresh = isLogin or isReload
         if not settling then
             settling = true
             C_Timer.After(SETTLE, function()
                 settling = false
-                if not frozen or frozen.stale or otherBars(frozen) then
+                if not frozen or frozen.stale or otherBars(frozen) or mapBack(frozen)
+                    or fresh and goneBars(frozen) then
                     freezeLater()
                 end
             end)
@@ -971,14 +1053,14 @@ function Plate.Start()
     -- Blizzard's bars parked or given back by a bar addon after the settling, too (FlareUI's, after a fight or a slow
     -- load): frozen again then
     Frames.WatchBars(function()
-        if frozen and not editing() and otherBars(frozen) then
+        if frozen and not Frames.IsEditing() and otherBars(frozen) then
             freezeLater()
         end
     end)
-    -- the game left with a bar addon unlocked, or Edit Mode open: what moved stays where it was dragged (a bar addon
-    -- keeps it at once), but the addon comes back locked without a word, so the freeze is made again at the next login
+    -- the game left with Edit Mode open: what moved stays where it was dragged, Edit Mode shut without a word, so the
+    -- freeze is made again at the next login
     ns.On("PLAYER_LOGOUT", function()
-        if frozen and editing() then
+        if frozen and Frames.IsEditing() then
             frozen.stale = true
         end
     end)

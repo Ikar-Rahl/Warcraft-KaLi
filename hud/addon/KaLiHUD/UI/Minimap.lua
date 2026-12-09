@@ -1,10 +1,10 @@
 -- The minimap, owned while the minimap option is on and the plate takes it (Ikar 2026-11-15: not linked, it's left as
--- Blizzard has it, nothing of ours on it): masked round, its header (zone, clock) hidden since the info bar shows both
--- right under it, its ring (Blizzard's Forever compass by default, our border round the map, one of the rings Ikar
--- picked from his own art, or none), its zoom
--- buttons always, on hover or never, an auto zoom out; at whatever size Edit Mode gives it, never scaled. It says where
--- the slot hub's elements stand round it (Dome: the plate's) and when the pointer is over it. Blizzard's widgets are
--- UI/Hub/Natives.lua's. Not owned, all is given back as it was.
+-- Blizzard has it, nothing of ours on it), and no other addon has it (Frames.MapAway): masked round, its header (zone,
+-- clock) hidden since the info bar shows both right under it, its ring (Blizzard's Forever compass by default, our
+-- border round the map, one of the rings Ikar picked from their own art, or none), its zoom buttons always, on hover or
+-- never, an auto zoom out; at whatever size Edit Mode gives it, never scaled. It says where the slot hub's elements
+-- stand round it (Dome: the plate's) and when the pointer is over it. Blizzard's widgets are UI/Hub/Natives.lua's. Not
+-- owned, all is given back as it was.
 local _, ns = ...
 
 local MinimapUI = {}
@@ -28,17 +28,15 @@ local ART_UNDER = 1.5
 
 -- How the map's pieces were before we changed them (Frames.Keep).
 local kept = {}
-local savedShape, active = nil, false
+local active = false
 local ringBand, ringPool, grainPool, ringArt = nil, {}, {}, nil
 local zoomTimer
 -- The dome in use and whether it's the plate's; dirty: something asked for the dressing to be done again; owned: the
--- option on and the plate taking the map.
+-- option on and the plate taking the map, which it doesn't while another addon has it.
 local dome, onPlate, dirty, owned = nil, false, true, false
 local hoverHooked, leaving = {}, false
 
-local function roundShape()
-    return "ROUND"
-end
+local roundShape = Frames.RoundShape
 
 -- How far past a map mapW wide the ring reaches at the map's foot, and the dome's edge round its top, whatever the
 -- ring (Ikar 2026-11-16: "no matter the skin, the outer border must be preserved. Compared to the default blizard, our
@@ -61,7 +59,8 @@ function MinimapUI.Dome()
     return dome, onPlate
 end
 
--- Whether KaLi HUD dresses the map and places Blizzard's widgets: the option on and the plate taking it.
+-- Whether KaLi HUD dresses the map and places Blizzard's widgets: the option on, the plate taking it and no other
+-- addon having it.
 function MinimapUI.Owned()
     return owned
 end
@@ -270,14 +269,17 @@ MinimapUI.Coords = { Take = takeCoords, Give = giveCoords, Back = backAtLogout }
 
 -- Everything as it was before the minimap option: the shape, Blizzard's ring and header, its widgets, the zoom's
 -- hover area; then the cluster's own config, and its header where Edit Mode's setting has it (with the widgets it
--- places by it, mail and compartment), never forced.
+-- places by it, mail and compartment), never forced. Given back as another addon takes the map (Frames.MapAway): the
+-- shape then left as that addon put it, and the map's mask too (Blizzard's config puts its own on the map wherever it
+-- stands).
 local function restore()
     if not active then
         return
     end
     active = false
-    _G.GetMinimapShape = savedShape
-    savedShape = nil
+    if _G.GetMinimapShape == roundShape then
+        _G.GetMinimapShape = nil
+    end
     drawRing(nil)
     drawArt(nil)
     for _, key in ipairs({ "compass", "compassUnder", "zone", "clock", "borderTop", "zoomHit" }) do
@@ -291,7 +293,7 @@ local function restore()
     ns.Natives.Restore()
     giveCoords()
     local cluster = _G.MinimapCluster
-    if type(cluster.UpdateMinimapConfig) == "function" then
+    if type(cluster.UpdateMinimapConfig) == "function" and not Frames.MapAway() then
         pcall(cluster.UpdateMinimapConfig, cluster)
     end
     if type(cluster.UpdateSystemSettingHeaderUnderneath) == "function" then
@@ -300,6 +302,8 @@ local function restore()
 end
 
 -- The map dressed as the options say round the dome in use, Blizzard's widgets placed; or given back while not owned.
+-- Another addon having taken it past every hook, found here first: the plate drawn again at once, without the dome,
+-- which gives the map back undressed (SetDome), the hub and Blizzard's widgets told.
 function MinimapUI.Apply()
     dirty = false
     local map = _G.Minimap
@@ -307,13 +311,16 @@ function MinimapUI.Apply()
         return
     end
     local o = ns.db.options
+    if owned and Frames.MapAway() then
+        ns.Plate.Redraw()
+        return
+    end
     if not (owned and o.minimap) then
         restore()
         return
     end
     if not active then
         active = true
-        savedShape = _G.GetMinimapShape
         _G.GetMinimapShape = roundShape
         ns.Natives.Activate()
         takeCoords()
@@ -340,6 +347,7 @@ end
 -- drawn again when the map became ours or stopped being (Blizzard's widgets take a place on the bar or none), or when
 -- its pockets hold more or fewer places. Live through a drag in Edit Mode too (Ikar 2026-11-16: "can't it happen
 -- during drag?"): a map dragged out of the plate's reach is Blizzard's again as it goes, ours again as it comes back.
+-- While another addon has the map (Frames.MapAway), the plate has no dome to give.
 function MinimapUI.SetDome(fromPlate)
     local own = ns.db.options.minimap and fromPlate ~= nil
     local d, on = nil, false
@@ -387,11 +395,24 @@ local function onZoomChanged()
     if o.minimapAutoZoom > 0 and map:GetZoom() > 0 then
         zoomTimer = C_Timer.NewTicker(o.minimapAutoZoom, function()
             zoomTimer = nil
-            if ns.db.options.minimap and ns.db.options.minimapAutoZoom > 0 then
+            -- ours still: another addon's map (a farming HUD's, taken meanwhile) keeps its zoom
+            if owned and ns.db.options.minimap and ns.db.options.minimapAutoZoom > 0 then
                 map:SetZoom(0)
             end
         end, 1)
     end
+end
+
+-- Another addon taking the map or giving it back (a farming HUD, on and off): the plate drawn again, a frame on, once
+-- the addon is done, without the dome or with it, the map owned or given back as it says; given back, the plate frozen
+-- again with it if it was frozen while the addon had it (Plate.MapBack). One calls the map's SetParent; another the
+-- method itself, past the hook, but hides and shows the map as it does.
+local function ownAgain()
+    ns.Plate.Redraw()
+    ns.Plate.MapBack()
+end
+local function mapChanged()
+    ns.Later("minimap taken", ownAgain)
 end
 
 -- Blizzard laying the cluster out again (its config, its header) has the dressing done again over it; Edit Mode's
@@ -412,7 +433,11 @@ local function hookCluster()
             ns.Plate.Request()
         end))
     end
-    map:HookScript("OnShow", ns.Guarded(MinimapUI.Request))
+    hooksecurefunc(map, "SetParent", ns.Guarded(mapChanged))
+    map:HookScript("OnShow", ns.Guarded(function()
+        MinimapUI.Request()
+        mapChanged()
+    end))
     map:HookScript("OnHide", ns.Guarded(function()
         if ringBand then
             ringBand:Hide()
@@ -420,6 +445,7 @@ local function hookCluster()
         if ringArt then
             ringArt:Hide()
         end
+        mapChanged()
     end))
 end
 

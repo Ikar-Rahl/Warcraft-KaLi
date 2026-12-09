@@ -10,6 +10,7 @@ Shared\Harness.lua
 Shared\Locales.lua
 Shared\Hidden.lua
 Shared\Commands.lua
+Bars.lua
 Folder.lua
 Test_Geometry.lua
 Test_Format.lua

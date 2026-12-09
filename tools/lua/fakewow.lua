@@ -179,6 +179,23 @@ end
 function frameMethods:GetName()
     return self.name
 end
+-- The game's: its name, else its parent's debug name and its address there, a new one each session (KaLi HUD's bars
+-- found in game: "FlareUI_BuffReminders.221ee221f10"). The address here: 221, then the frame's place in F.frames.
+function frameMethods:GetDebugName()
+    if self.name then
+        return self.name
+    end
+    local at
+    for i, f in ipairs(F.frames) do
+        if f == self then
+            at = i
+            break
+        end
+    end
+    local address = "221" .. string.format("%08x", at or 0)
+    local parent = self.parent
+    return parent and parent.GetDebugName and parent:GetDebugName() .. "." .. address or address
+end
 function frameMethods:GetObjectType()
     return self.kind
 end

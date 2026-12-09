@@ -8,33 +8,32 @@ ns.Frames = Frames
 
 -- What the plate takes, by global name, with its kind and margin group: the bars, the chat and the damage meter,
 -- and the minimap, which gets the dome. One this client hasn't is skipped. MainActionBar is the main bar's name since
--- 11.0, MainMenuBar's before; its page switch stays outside the measured rect so stacked bars remain aligned. A bar
--- a bar addon stands in for is read from the addon's (Frames.Shown, Frames.Span); Bartender4's bars that no bar of
--- Blizzard's matches are taken under their own names (BAR_ADDONS).
+-- 11.0, MainMenuBar's before; its page switch stays outside the measured rect so stacked bars remain aligned.
+-- Blizzard's own; a bar addon's are found by their buttons (Frames.FindBars).
 Frames.ACCEPTED = {
     { "MainActionBar", "bar", "bars" }, { "MainMenuBar", "bar", "bars" },
     { "MultiBarBottomLeft", "bar", "bars" }, { "MultiBarBottomRight", "bar", "bars" },
     { "MultiBarRight", "bar", "bars" }, { "MultiBarLeft", "bar", "bars" },
     { "MultiBar5", "bar", "bars" }, { "MultiBar6", "bar", "bars" }, { "MultiBar7", "bar", "bars" },
-    { "BT4Bar2", "bar", "bars" }, { "BT4Bar7", "bar", "bars" }, { "BT4Bar8", "bar", "bars" },
-    { "BT4Bar9", "bar", "bars" }, { "BT4Bar10", "bar", "bars" },
     { "StanceBar", "bar", "bars" }, { "PetActionBar", "bar", "bars" }, { "MultiCastActionBarFrame", "bar", "bars" },
     { "MicroMenuContainer", "bar", "bags" }, { "BagsBar", "bar", "bags" },
     { "ChatFrame1", "window", "chat" }, { "DamageMeter", "window", "meter" },
     { "MinimapCluster", "minimap", "dome" },
 }
+-- Each accepted name's kind.
+Frames.KIND_OF = {}
+for _, entry in ipairs(Frames.ACCEPTED) do
+    Frames.KIND_OF[entry[1]] = entry[2]
+end
 
 -- A frame Edit Mode moves: registered as one of its systems.
 function Frames.IsSystem(f)
     return type(f) == "table" and f.system ~= nil and type(f.OnSystemPositionChange) == "function"
 end
 
--- The accepted names that are a bar addon's own frame, no system of Edit Mode's: name -> the addon (BAR_ADDONS).
-local OWN = {}
-
 function Frames.Get(name)
     local f = type(name) == "string" and _G[name]
-    if Frames.IsSystem(f) or OWN[name] and type(f) == "table" and f.GetRect then
+    if Frames.IsSystem(f) then
         return f
     end
     return nil
@@ -153,296 +152,409 @@ local SPAN = {
     end,
 }
 
--- ---------- Bar addons ----------
--- The addons whose own action bars stand in for Blizzard's: each parks Blizzard's out of sight under a hidden frame
--- of its own (`parks`), or leaves one where it is, unseen (DaylightUI's pet bar, at alpha 0), its own frame showing
--- in their place. The plate takes theirs under Blizzard's names (`bars`, by the action page each holds); Bartender4's
--- that no bar of Blizzard's matches under their own (`own`, Frames.ACCEPTED). Moved in Edit Mode, or in the addon's
--- own unlock mode (Frames.Unlocked), where the plate is as live as in Edit Mode.
--- FlareUI's Action Bars module, since its 7.3 (Ikar 2026-12-08: "can we just be compatible and adapt to flare ui bars
--- ?"); Bartender4 (4.19) and DaylightUI (2.8): "we already has a request for daylight, bartender need also to work".
--- Each addon's entry:
---   label         its name, in the report and the self-check; its folder's too (C_AddOns)
---   bars          Blizzard's bar name -> how its own in that place is found: a global name, or a key for `find`
---   parks(p)      whether p is a hidden frame it parks Blizzard's bars under (never for nil)
---   find(key)     its own bar by its key, where not by a global name (DaylightUI's API)
---   own           its bars no bar of Blizzard's matches, taken under their own names
---   span(f)       one of its bars' span, where not Frames.Rect's
---   everyBar      it makes each of its bars before parking Blizzard's in its place: one parked with none of its own
---                 there was renamed (Bartender4 parks them all, its bars switched off too, and isn't one)
---   unlocked()    whether its own unlock mode is on; watch(fn): fn told as it turns on or off, true once hooked
---   check(wrong, first)  what else of it KaLi HUD reads, tried by the self-check (first: one of its bars there, or
---                 nil): how many things it looked at
+-- ---------- The bars as their buttons show them ----------
+-- Whichever addon made a bar, it is found by its buttons, never by the addon's names (Ikar 2026-12-08: "can't we have
+-- a generic solution ? Like detection that this is a bar ?"; "no more specific code to bartender or others ?"). Every
+-- frame the game has is walked (Frames.FindBars: some 15 ms for Ikar's 30,000 frames, so only as the plate is frozen
+-- and as Edit Mode opens), and a bar's buttons kept:
+--   an action button, by the type the game reads on its click: "action" (Blizzard's, and those made on Blizzard's
+--     template: DaylightUI's), LibActionButton's "empty" and "pet" too (FlareUI's, Bartender4's). What else a click
+--     casts is no bar's: FlareUI's buff reminders cast as "spell", "item" or "macro", and come and go;
+--   a pet, stance or micro menu button, which has no type, its click its template's own code: Blizzard's templates
+--     copy their methods into each button they make, one named for the template alone, read raw (Blizzard's own
+--     buttons, moved into FlareUI's or DaylightUI's bars, and Bartender4's own, made from the same templates);
+--   a bag button: the game's own list of them (MainMenuBarBagManager), and the backpack.
+-- Grouped by their parent, each group is a bar; Blizzard's own bars hold each button in a container of its own, seen
+-- through (the measure of 2026-12-08 on Ikar's game: 96 groups of one). A group at or under one of Blizzard's frames
+-- the plate takes is that frame, read as Blizzard's (Frames.Span); one of those that holds none of its buttons that
+-- show any more isn't taken (Frames.Holds: DaylightUI leaves Blizzard's pet bar in place at alpha 0, its buttons moved
+-- into its own). Any other group is taken by the outline of its buttons that show (Frames.Extra...), under its frame's
+-- name (nameOf), else its first button's. In Edit Mode, a bar that shows with its buttons hidden (a pet bar with no pet
+-- out) is taken by where they stand (placed). Left out, what comes and goes (Ikar: "no vehicle bar, it is not
+-- persistent"): the vehicle bar, the pet battle's (Blizzard moves the micro menu into each,
+-- MicroMenuMixin:OverrideMicroMenuPosition), the extra action button. Moved in a bar addon's own unlock mode, a bar is
+-- taken where it stands at the next freeze: the plate is live in Edit Mode alone (Ikar: "redraw only in edit mode, this
+-- is a fine limitation").
+local KINDS = { action = true, empty = true, pet = true }
+local PET, STANCE, MICRO = "PetActionButtonMixin_OnLoad", "StanceButtonMixin_OnLoad", "MainMenuBarMicroButton_OnLoad"
+-- Blizzard's bars that stand in for all while they show: the vehicle's, the pet battle's.
+local STAND_IN = { "OverrideActionBar", "PetBattleFrame" }
+-- What comes and goes, a button under it no bar's: those, and the extra action button.
+local SKIP = { "ExtraActionBarFrame", unpack(STAND_IN) }
+-- How far above a button its bar, and Blizzard's frame holding it, are looked for; above the map, Blizzard's cluster
+-- (Frames.MapAway).
+local DEPTH = 10
+-- Frame's own method, which any frame answers, asked of each frame in one guarded call (a forbidden frame errs,
+-- caught): a third of the walk's cost saved against looking it up on each and asking first whether it's forbidden.
+local getAttribute = UIParent.GetAttribute
+-- What the last walk found: each bar's button (its margin group), Blizzard's frames' groups by name, the other
+-- groups in order and their names.
+local found = { walked = false, buttons = {}, owned = {}, extras = {}, keys = {} }
+-- The name of a bar neither whose frame nor whose first button has one: its place in the walk, which says nothing of
+-- which bar it is from one session to the next.
+local PLACED = "^bar %d+$"
 
--- A Bartender4 bar is a 1 x 1 frame at a corner of its buttons, or at their top's or bottom's middle; its overlay,
--- shown while unlocked, their size, hung from the bar by that same point (Bartender4's Bar.lua, AnchorOverlay).
--- Dragged with snapping, the bar takes the overlay's size, the same point held.
-local function bartenderSpan(bar)
-    local x, y, w, h = Frames.Rect(bar)
-    local o = bar.overlay
-    local anchor = x and type(o) == "table" and o.GetPoint and o:GetPoint(1)
-    if type(anchor) ~= "string" then
-        return x, y, w, h
+-- A frame's name: its own, else the path the game gives it under its parent's (FlareUI_StanceBar.grid); nil when
+-- that path holds a frame's address (FlareUI_BuffReminders.221ee221f10, for one with no key there), which changes
+-- each session: a name kept in the freeze must be the same at the next login.
+local function nameOf(f)
+    local name = ns.Call(f.GetName, f)
+    if type(name) == "string" then
+        return name
     end
-    local k = scaleOf(o)
-    local ow, oh = o:GetWidth() * k, o:GetHeight() * k
-    local left = x + (w - ow) / 2
-    if anchor:find("LEFT", 1, true) then
-        left = x
-    elseif anchor:find("RIGHT", 1, true) then
-        left = x + w - ow
-    end
-    local bottom = anchor:find("TOP", 1, true) and y + h - oh or y
-    return left, bottom, ow, oh
-end
-
--- DaylightUI's public API (DaylightUI.API, which it keeps from one version to the next), or nil.
-local function daylightAPI()
-    local d = _G.DaylightUI
-    local api = type(d) == "table" and d.API
-    return type(api) == "table" and api or nil
-end
-
-local BAR_ADDONS = {
-    {
-        -- placed in Edit Mode as Blizzard's were (LibEditMode); its totem bar parked apart. Each of its bars made
-        -- before Blizzard's is parked (ActionBarsOwn.lua OB.Build, ActionBarsSmall.lua SB.TakeButtons).
-        label = "FlareUI",
-        bars = {
-            MainActionBar = "FlareUI_ActionBar1", MultiBarBottomLeft = "FlareUI_ActionBar2",
-            MultiBarBottomRight = "FlareUI_ActionBar3", MultiBarRight = "FlareUI_ActionBar4",
-            MultiBarLeft = "FlareUI_ActionBar5", MultiBar5 = "FlareUI_ActionBar6", MultiBar6 = "FlareUI_ActionBar7",
-            MultiBar7 = "FlareUI_ActionBar8", StanceBar = "FlareUI_StanceBar", PetActionBar = "FlareUI_PetBar",
-            MultiCastActionBarFrame = "FlareUI_TotemBar",
-        },
-        everyBar = true,
-        parks = function(p)
-            return p ~= nil and (p == _G.FlareUI_HiddenBarParent or p == _G.FlareUI_TotemBarParked)
-        end,
-    },
-    {
-        -- its bars by their pages: 1 the main bar's, 3 to 6 the side and bottom bars', 13 to 15 bars 6 to 8's; 2 and 7
-        -- to 10 (the forms' pages) Blizzard has no bar for. Its micro menu and bag bar too. It parks Blizzard's bars at
-        -- load, and makes none of its own that are switched off (HideBlizzard.lua, ActionBars.lua). Unlocked by its
-        -- own command, and while Edit Mode is open; locked again at each fight's start, locked or not (Bartender4.lua).
-        label = "Bartender4",
-        bars = {
-            MainActionBar = "BT4Bar1", MultiBarRight = "BT4Bar3", MultiBarLeft = "BT4Bar4",
-            MultiBarBottomRight = "BT4Bar5", MultiBarBottomLeft = "BT4Bar6", MultiBar5 = "BT4Bar13",
-            MultiBar6 = "BT4Bar14", MultiBar7 = "BT4Bar15", StanceBar = "BT4BarStanceBar", PetActionBar = "BT4BarPetBar",
-            MultiCastActionBarFrame = "BT4BarTotemBar", MicroMenuContainer = "BT4BarMicroMenu", BagsBar = "BT4BarBagBar",
-        },
-        own = { "BT4Bar2", "BT4Bar7", "BT4Bar8", "BT4Bar9", "BT4Bar10" },
-        span = bartenderSpan,
-        parks = function(p)
-            local b = _G.Bartender4
-            return p ~= nil and type(b) == "table" and p == b.UIHider
-        end,
-        unlocked = function()
-            local b = _G.Bartender4
-            return type(b) == "table" and b.Locked == false
-        end,
-        watch = function(fn)
-            local b = _G.Bartender4
-            if type(b) ~= "table" or type(b.Lock) ~= "function" or type(b.Unlock) ~= "function" then
-                return false
-            end
-            hooksecurefunc(b, "Lock", fn)
-            hooksecurefunc(b, "Unlock", fn)
-            return true
-        end,
-        check = function(wrong, first)
-            local b = _G.Bartender4
-            if type(b.Locked) ~= "boolean" or type(b.Lock) ~= "function" or type(b.Unlock) ~= "function" then
-                wrong[#wrong + 1] = "Bartender4's lock (Locked, Lock, Unlock) isn't as KaLi HUD knows it: the plate "
-                    .. "won't follow its bars while unlocked"
-            end
-            local o = first and first.overlay
-            if first and not (type(o) == "table" and o.GetPoint and type((o:GetPoint(1))) == "string") then
-                wrong[#wrong + 1] = "Bartender4's " .. tostring(first:GetName()) .. " has no overlay hung by a point: "
-                    .. "the plate reads its bars as 1 x 1"
-            end
-            return 2
-        end,
-    },
-    {
-        -- through its API (1.5 and later): its bars by their numbers 1 to 8 and keys, its unlock mode (/dui unlock)
-        -- and the "UnlockChanged" it tells. Its pet bar left in place at alpha 0, so its buttons still colour out of
-        -- range. Each of its bars made at load, before Blizzard's are parked (DaylightUI_ActionBars' Bars.lua).
-        label = "DaylightUI",
-        bars = {
-            MainActionBar = 1, MultiBarBottomLeft = 2, MultiBarBottomRight = 3, MultiBarRight = 4, MultiBarLeft = 5,
-            MultiBar5 = 6, MultiBar6 = 7, MultiBar7 = 8, StanceBar = "stance", PetActionBar = "pet",
-            MultiCastActionBarFrame = "totem",
-        },
-        find = function(key)
-            local api = daylightAPI()
-            return api and type(api.GetActionBar) == "function" and api.GetActionBar(key) or nil
-        end,
-        everyBar = true,
-        parks = function(p)
-            return p ~= nil and p == _G.DaylightUIParkedBars
-        end,
-        unlocked = function()
-            local api = daylightAPI()
-            return api ~= nil and type(api.IsUnlocked) == "function" and api.IsUnlocked() == true
-        end,
-        watch = function(fn)
-            local api = daylightAPI()
-            if not api or type(api.On) ~= "function" then
-                return false
-            end
-            return api.On("UnlockChanged", fn, "KaLi HUD") ~= nil
-        end,
-        check = function(wrong)
-            local api = daylightAPI()
-            if not (api and type(api.On) == "function" and type(api.IsUnlocked) == "function"
-                and type(api.GetActionBar) == "function") then
-                wrong[#wrong + 1] = "DaylightUI's API (DaylightUI.API: On, IsUnlocked, GetActionBar) isn't as KaLi HUD "
-                    .. "knows it: the plate won't take its bars, or follow them while unlocked"
-            end
-            return 1
-        end,
-    },
-}
-for _, addon in ipairs(BAR_ADDONS) do
-    for _, name in ipairs(addon.own or {}) do
-        OWN[name] = addon
-    end
-end
-
--- The bar addon that parks Blizzard's bars under p, or nil.
-local function parker(p)
-    if p == nil then
+    name = ns.Call(f.GetDebugName, f)
+    if type(name) ~= "string" then
         return nil
     end
-    for _, addon in ipairs(BAR_ADDONS) do
-        if addon.parks(p) then
-            return addon
+    for part in name:gmatch("[^.]+") do
+        if #part >= 8 and not part:find("%X") then
+            return nil
         end
     end
-    return nil
+    return name
 end
 
--- The addon's own bar in the place of Blizzard's `name`, or nil.
-local function ownBar(addon, name)
-    local key = addon.bars[name]
-    if key == nil then
-        return nil
-    end
-    local f
-    if addon.find then
-        f = addon.find(key)
-    else
-        f = _G[key]
-    end
-    if type(f) == "table" and f.GetRect then
-        return f
-    end
-    return nil
-end
-
--- The frame of a bar addon's standing in for Blizzard's bar `f`, and the addon; nil when none does: `f` parked under
--- the addon's hidden frame, or unseen while the addon has Blizzard's main bar parked.
-local function standIn(name, f)
-    local addon = parker(f:GetParent())
-    if not addon and f:GetAlpha() == 0 then
-        local main = Frames.Get("MainActionBar")
-        addon = main and parker(main:GetParent())
-    end
-    local own = addon and ownBar(addon, name)
-    if own then
-        return own, addon
-    end
-    return nil
-end
-
--- The bar addon whose own bars stand in for Blizzard's, by its name; nil for Blizzard's own. Known by where it parked
--- Blizzard's main bar, not by its own bar 1, which may be switched off (Bartender4 makes none then).
-function Frames.BarAddon()
-    local main = Frames.Get("MainActionBar")
-    local addon = main and parker(main:GetParent())
-    return addon and addon.label or nil
-end
-
--- The bar addon whose own unlock mode is on, by its name, or nil: its bars, and whatever else it moves, move then
--- outside Edit Mode.
-function Frames.Unlocked()
-    for _, addon in ipairs(BAR_ADDONS) do
-        if addon.unlocked and addon.unlocked() then
-            return addon.label
+-- Blizzard's frames the plate takes that hold buttons (the bars, the micro menu, the bag bar): frame -> name, the
+-- first it's listed under (the one the plate reads it by: Plate.lua's readSpan reads a frame once).
+local function blizzardFrames()
+    local by = {}
+    for _, entry in ipairs(Frames.ACCEPTED) do
+        if entry[2] == "bar" then
+            local f = Frames.Get(entry[1])
+            if f and not by[f] then
+                by[f] = entry[1]
+            end
         end
     end
-    return nil
+    return by
 end
 
--- Whether the bar addons are as KaLi HUD reads them, tried on the player's own game for the self-check
--- (Core/SelfCheck.lua; Ikar 2026-12-08: "in the user test report, if they have one of thoses addon, check that the
--- name is good"). Blizzard's main bar parked by a known addon: none of its own bars there (renamed in a new version),
--- or, for an addon that makes every bar before parking Blizzard's, a parked one with none of its own in its place;
--- and what else the addon is read by (`check`). Parked elsewhere than under UIParent by an addon KaLi HUD doesn't
--- know, or under a hidden frame a known one renamed: said, with the known ones loaded. How many things it looked at,
--- and what didn't hold.
-function Frames.BarAddonProblems()
-    local main = Frames.Get("MainActionBar")
-    local wrong = {}
-    if not main then
-        return 0, wrong
+-- Every bar's button the game has, and each one's margin group: "bars", "bags" for the micro menu's and the bags'. A
+-- template's mark is read whatever the click's type: a stance button an addon casts through as a "spell" is one still.
+local function walk()
+    local buttons, groupOf = {}, {}
+    local f = EnumerateFrames()
+    while f do
+        local ok, kind = pcall(getAttribute, f, "type")
+        if ok then
+            if kind ~= nil and KINDS[ns.Plain(kind)] or rawget(f, PET) ~= nil or rawget(f, STANCE) ~= nil then
+                buttons[#buttons + 1], groupOf[f] = f, "bars"
+            elseif rawget(f, MICRO) ~= nil then
+                buttons[#buttons + 1], groupOf[f] = f, "bags"
+            end
+        end
+        f = EnumerateFrames(f)
     end
-    local parent = main:GetParent()
-    local addon = parker(parent)
-    if addon then
-        local looked, first, missing = 0, nil, {}
-        for _, entry in ipairs(Frames.ACCEPTED) do
-            local name = entry[1]
-            local f = addon.bars[name] ~= nil and Frames.Get(name)
-            if f then
-                looked = looked + 1
-                local own = ownBar(addon, name)
-                first = first or own
-                if not own and addon.everyBar and parker(f:GetParent()) == addon then
-                    missing[#missing + 1] = name
+    local bags = { _G.MainMenuBarBackpackButton }
+    local m = _G.MainMenuBarBagManager
+    if type(m) == "table" and type(m.EnumerateBagButtons) == "function" then
+        pcall(function()
+            for _, b in m:EnumerateBagButtons() do
+                bags[#bags + 1] = b
+            end
+        end)
+    end
+    for _, b in ipairs(bags) do
+        if type(b) == "table" and b.GetParent and not groupOf[b] then
+            buttons[#buttons + 1], groupOf[b] = b, "bags"
+        end
+    end
+    return buttons, groupOf
+end
+
+-- Each button's bar: its parent; but where the parent holds it alone (a container of Blizzard's), the first frame
+-- above that holds more, as long as each button that one holds comes through a container of its own; else the parent
+-- still (a bar of one button, beside others); one standing on UIParent itself is a bar alone. A button under what
+-- comes and goes is left out.
+local function barsOf(buttons)
+    local skip = {}
+    for _, name in ipairs(SKIP) do
+        local f = _G[name]
+        if type(f) == "table" then
+            skip[f] = true
+        end
+    end
+    local holds, chains, kept = {}, {}, {}
+    for _, b in ipairs(buttons) do
+        local chain, p, left = {}, ns.Call(b.GetParent, b), false
+        while p and #chain < DEPTH do
+            if skip[p] then
+                left = true
+                break
+            end
+            chain[#chain + 1] = p
+            p = ns.Call(p.GetParent, p)
+        end
+        if not left and chain[1] then
+            kept[#kept + 1] = b
+            chains[b] = chain
+            for _, a in ipairs(chain) do
+                holds[a] = (holds[a] or 0) + 1
+            end
+        end
+    end
+    local up, through = {}, {}
+    for _, b in ipairs(kept) do
+        local chain = chains[b]
+        if holds[chain[1]] == 1 then
+            for k = 2, #chain do
+                if holds[chain[k]] > 1 then
+                    up[b] = chain[k]
+                    through[chain[k]] = (through[chain[k]] or 0) + 1
+                    break
                 end
             end
         end
-        for _, name in ipairs(addon.own or {}) do
-            first = first or Frames.Get(name)
-        end
-        if not first then
-            wrong[#wrong + 1] = addon.label .. " parked Blizzard's bars, but none of its own are there: the plate "
-                .. "takes none of them"
-        else
-            for _, name in ipairs(missing) do
-                wrong[#wrong + 1] = addon.label .. " parked Blizzard's " .. name .. ", but its own isn't there in its "
-                    .. "place: the plate leaves it out"
-            end
-        end
-        return looked + (addon.check and addon.check(wrong, first) or 0), wrong
     end
-    if parent ~= nil and parent ~= UIParent then
-        local loaded = {}
-        for _, a in ipairs(BAR_ADDONS) do
-            if ns.Call(C_AddOns and C_AddOns.IsAddOnLoaded, a.label) then
-                loaded[#loaded + 1] = a.label
-            end
+    local bar = {}
+    for _, b in ipairs(kept) do
+        local a = up[b]
+        bar[b] = (a and through[a] == holds[a]) and a or chains[b][1]
+        if bar[b] == UIParent then
+            bar[b] = b
         end
-        wrong[#wrong + 1] = "Blizzard's main bar is under " .. (parent:GetName() or "a frame with no name")
-            .. ", which KaLi HUD doesn't know"
-            .. (#loaded > 0 and " (" .. table.concat(loaded, ", ") .. " loaded: renamed in a new version?)" or "")
-            .. ": the plate takes none of the bars there"
     end
-    return 1, wrong
+    return kept, bar
 end
 
--- fn() told each time a bar addon's unlock mode turns on or off: each addon hooked once, once loaded (asked again,
--- one loaded since is hooked then). Bartender4 tells it at each fight's start too, its lock unchanged.
-local watching = {}
-function Frames.WatchUnlock(fn)
-    for _, addon in ipairs(BAR_ADDONS) do
-        if addon.watch and not watching[addon] and addon.watch(fn) then
-            watching[addon] = true
+-- Walks the game's frames for the bars' buttons (above). Asked again as the plate is frozen, and as Edit Mode opens:
+-- what a bar addon made or moved since is found then.
+function Frames.FindBars()
+    local buttons, groupOf = walk()
+    local kept, bar = barsOf(buttons)
+    local blizzard = blizzardFrames()
+    local byHolder, owned, extras = {}, {}, {}
+    for _, b in ipairs(kept) do
+        local holder = bar[b]
+        local g = byHolder[holder]
+        if not g then
+            g = { holder = holder, group = groupOf[b] }
+            byHolder[holder] = g
+            local owner, p = nil, holder
+            for _ = 1, DEPTH do
+                owner = p and blizzard[p]
+                if owner or not p then
+                    break
+                end
+                p = ns.Call(p.GetParent, p)
+            end
+            if owner then
+                owned[owner] = owned[owner] or {}
+                table.insert(owned[owner], g)
+            else
+                extras[#extras + 1] = g
+            end
+        end
+        g[#g + 1] = b
+    end
+    -- each other bar under its parent's name, else its first button's, else its place
+    local keys = {}
+    for i, g in ipairs(extras) do
+        local first = nameOf(g[1])
+        g.key = nameOf(g.holder) or (first and first .. "'s bar") or ("bar " .. i)
+        keys[g.key] = true
+    end
+    found = { walked = true, buttons = groupOf, owned = owned, extras = extras, keys = keys }
+end
+
+local function walked()
+    if not found.walked then
+        Frames.FindBars()
+    end
+    return found
+end
+
+-- Whether the last walk found a bar under `key` (Frames.Extra's); one named by its place alone (PLACED) always.
+function Frames.Found(key)
+    return walked().keys[key] == true or type(key) == "string" and key:find(PLACED) ~= nil
+end
+
+-- ---------- The map: Blizzard's, or another addon's ----------
+-- The shape the HUD gives the map while it dresses it (UI/Minimap.lua). GetMinimapShape is no function of the game's:
+-- an addon that shapes the map defines it, for the libraries that place buttons round the map to read.
+function Frames.RoundShape()
+    return "ROUND"
+end
+
+-- Whether another addon has the map, whichever (Ikar 2026-12-09, after the bars found by their buttons: "could we have
+-- a similar treatments for them ?"): one that shapes it (its own GetMinimapShape: SexyMap, FlareUI's square map), or
+-- one that took it out of Blizzard's cluster (a farming HUD, while it's on). The plate leaves the map to it then, and
+-- the HUD doesn't dress it. Nothing allocated: asked every frame in Edit Mode.
+function Frames.MapAway()
+    local shape, map = _G.GetMinimapShape, _G.Minimap
+    if shape ~= nil and shape ~= Frames.RoundShape then
+        return true
+    end
+    if type(map) ~= "table" then
+        return false
+    end
+    local cluster, p = _G.MinimapCluster, ns.Call(map.GetParent, map)
+    for _ = 1, DEPTH do
+        if p == cluster then
+            return false
+        elseif not p then
+            break
+        end
+        p = ns.Call(p.GetParent, p)
+    end
+    return true
+end
+
+-- A bar's button on a bar that shows, itself hidden or not: in Edit Mode, its place. A pet bar's with no pet out (Ikar
+-- 2026-12-09: "posture bar is detected, but not the familliar bar, I see it in edit mode"): Edit Mode shows
+-- Blizzard's by its box, FlareUI's by empty slots under its hidden buttons. Outside Edit Mode, nothing shows there.
+local function placed(b)
+    local p = b:GetParent()
+    return p ~= nil and p:IsVisible()
+end
+
+-- Whether one of Blizzard's frames the plate takes is taken: one that holds buttons (Frames.ACCEPTED's "bar" kind)
+-- while one of them, there, shows, or in Edit Mode stands in its place (placed); the minimap while it's no other
+-- addon's (Frames.MapAway); the chat and the meter always.
+function Frames.Holds(name)
+    local entry = Frames.KIND_OF[name]
+    if entry == "minimap" then
+        return not Frames.MapAway()
+    elseif entry ~= "bar" then
+        return true
+    end
+    local groups = walked().owned[name]
+    local editing = Frames.IsEditing()
+    for i = 1, groups and #groups or 0 do
+        local g = groups[i]
+        for j = 1, #g do
+            local b = g[j]
+            if b:IsVisible() or editing and placed(b) then
+                return true
+            end
         end
     end
+    return false
+end
+
+-- The outline of a group's buttons on the screen, in UIParent's units: those that show, or with `hidden` those on a
+-- bar that shows (placed).
+local function outline(g, hidden, W, H)
+    local x0, y0, x1, y1
+    for j = 1, #g do
+        local b = g[j]
+        if hidden and placed(b) or not hidden and b:IsVisible() then
+            local x, y, w, h = Frames.Rect(b)
+            if x and x < W and x + w > 0 and y < H and y + h > 0 then
+                if x0 then
+                    x0, y0 = math.min(x0, x), math.min(y0, y)
+                    x1, y1 = math.max(x1, x + w), math.max(y1, y + h)
+                else
+                    x0, y0, x1, y1 = x, y, x + w, y + h
+                end
+            end
+        end
+    end
+    return x0, y0, x1, y1
+end
+
+-- The other bars found: how many; each one's name and margin group; its outline in UIParent's units, of its buttons
+-- that show on the screen (one parked off it, rather than hidden, which a fight refuses, would stretch the outline to
+-- it), in Edit Mode of those in their place when none shows (placed), nil when none does. Nothing allocated: read
+-- every frame in Edit Mode.
+function Frames.ExtraCount()
+    return #walked().extras
+end
+function Frames.Extra(i)
+    local g = found.extras[i]
+    return g.key, g.group
+end
+function Frames.ExtraSpan(i)
+    local g = found.extras[i]
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    local x0, y0, x1, y1 = outline(g, false, W, H)
+    if not x0 and Frames.IsEditing() then
+        x0, y0, x1, y1 = outline(g, true, W, H)
+    end
+    if x0 then
+        return x0, y0, x1 - x0, y1 - y0
+    end
+    return nil
+end
+
+-- What holds Blizzard's main bar: false for UIParent, else that frame's name ("" for one with none). A bar addon that
+-- puts its own bars in place of Blizzard's parks Blizzard's under a hidden frame of its own, and gives them back.
+function Frames.MainBarUnder()
+    local main = Frames.Get("MainActionBar") or Frames.Get("MainMenuBar")
+    local p = main and main:GetParent()
+    if p == nil or p == UIParent then
+        return false
+    end
+    return nameOf(p) or ""
+end
+
+-- Whether the game itself hides the bars: one of Blizzard's standing in for all (STAND_IN), or the whole UI out of
+-- sight (a cinematic, the interface hidden).
+local function barsAway()
+    if not UIParent:IsVisible() then
+        return true
+    end
+    for _, name in ipairs(STAND_IN) do
+        local f = _G[name]
+        if type(f) == "table" and f.IsVisible and f:IsVisible() then
+            return true
+        end
+    end
+    return false
+end
+
+-- Whether a bar's buttons show: one of Blizzard's the plate takes, or another found (the last walk's).
+local function someBarShows()
+    for _, entry in ipairs(Frames.ACCEPTED) do
+        local f = entry[3] == "bars" and Frames.Get(entry[1])
+        if f and f:IsVisible() and Frames.Holds(entry[1]) then
+            return true
+        end
+    end
+    for i = 1, Frames.ExtraCount() do
+        local _, group = Frames.Extra(i)
+        if group == "bars" and Frames.ExtraSpan(i) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Blizzard's own buttons by their names, one of each kind the walk knows by its click's type or its template's mark,
+-- and what the plate leaves out when it no longer knows that one (a new build marking it otherwise).
+local MARKED = {
+    { "ActionButton1", "Blizzard's action bars" }, { "PetActionButton1", "the pet bar" },
+    { "StanceButton1", "the stance bar" }, { "CharacterMicroButton", "the micro menu" },
+}
+
+-- For the self-check, on the player's own game. Blizzard's own buttons (MARKED), wherever a bar addon put them or the
+-- player hid them: each found by the walk, as it was. Blizzard's main bar under another frame than UIParent, a bar
+-- addon's own bars in its place: some bar's buttons show, else the plate takes no bars (the addon's made of buttons
+-- the walk doesn't see as a bar's); not asked while the game hides the bars.
+function Frames.BarProblems()
+    local wrong, looked, note = {}, 0, nil
+    Frames.FindBars()
+    for _, m in ipairs(MARKED) do
+        local b = _G[m[1]]
+        if type(b) == "table" then
+            looked = looked + 1
+            if not found.buttons[b] then
+                wrong[#wrong + 1] = "Blizzard's " .. m[1] .. " isn't seen as a bar's button: the plate leaves out "
+                    .. m[2]
+            end
+        end
+    end
+    local under = Frames.MainBarUnder()
+    if under and barsAway() then
+        note = "the game hides the bars"
+    elseif under then
+        looked = looked + 1
+        if not someBarShows() then
+            wrong[#wrong + 1] = "Blizzard's main bar is under " .. (under ~= "" and under or "a frame with no name")
+                .. ", and no bar's buttons show: the plate takes no bars"
+        end
+    end
+    return looked, wrong, note
 end
 
 -- fn() told, under the handlers' guard, each time Blizzard's main bar changes parent: a bar addon parking Blizzard's
@@ -468,13 +580,6 @@ function Frames.Span(name)
     if not f then
         return nil
     end
-    local own, addon = standIn(name, f)
-    if own then
-        return (addon.span or Frames.Rect)(own)
-    end
-    if OWN[name] then
-        return (OWN[name].span or Frames.Rect)(f)
-    end
     local fn = SPAN[name]
     if fn then
         return fn(f)
@@ -482,14 +587,13 @@ function Frames.Span(name)
     return Frames.Rect(f)
 end
 
--- What shows of a frame the plate takes: for the chat, the window docked with it whose tab is picked; for a bar a
--- bar addon parked, its own standing in.
+-- What shows of a frame the plate takes: for the chat, the window docked with it whose tab is picked.
 function Frames.Shown(name)
     local f = Frames.Get(name)
     if f and name == "ChatFrame1" then
         return shownChat(f)
     end
-    return f and standIn(name, f) or f
+    return f
 end
 
 function Frames.IsEditing()
