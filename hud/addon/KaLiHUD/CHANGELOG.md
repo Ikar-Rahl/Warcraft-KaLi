@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.9 (2026-12-09)
 
 - The plate finds action bars by their buttons, whichever addon made them: no longer only FlareUI's, Bartender4's and DaylightUI's, but any bar addon whose buttons are action buttons, or the game's own pet, stance, micro menu and bag buttons. Each bar is covered by the outline of its buttons that show. The vehicle bar and the extra action button, which come and go, are left out.
 - In Edit Mode, the plate covers the pet bar even with no pet out, where Edit Mode shows it (Blizzard's or FlareUI's). Leaving Edit Mode with no pet out, the plate is made without it, as before.
