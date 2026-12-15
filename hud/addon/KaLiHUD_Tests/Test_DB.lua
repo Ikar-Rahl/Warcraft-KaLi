@@ -490,6 +490,55 @@ T.Add("db", "macros: a name, a library icon, their own commands or a game macro'
     T.True(type(older.macros) == "table" and next(older.macros) == nil, "a file from before macros: none")
 end)
 
+-- An action (Ikar 2026-12-09, UI/Hub/Actions.lua): a name and one thing of the game's, a spell, an item or a toy by its
+-- id, or one of the game's macros by name, the first of them kept; one with none of them, or no name, goes. Its icon
+-- the game's, none of its own ("no change icon or rename on them"); its count hidden or not.
+T.Add("db", "actions: a name and one thing of the game's, the first kept; none, or no name, the action gone", function()
+    local icon = KaLiHUDDev.ns.ICONS[2][1]
+    local db, info = DB.Open({
+        version = 1,
+        options = {},
+        items = {},
+        gold = {},
+        actions = {
+            KaLiHUD_Action1 = { name = "Désenchanter", spell = 13262, iconOnly = true, icon = icon },
+            KaLiHUD_Action2 = { name = "Pierre de foyer", item = 6948, hideValue = true },
+            KaLiHUD_Action9 = { name = "Potion", item = 118, hideValue = "yes" },
+            KaLiHUD_Action10 = { name = "Potion de soins", item = 118, iconOnly = true, nameOnly = true },
+            KaLiHUD_Action3 = { name = "Deux", spell = 13262, toy = 64488, macro = "Monture" },
+            KaLiHUD_Action4 = { name = "Faux", spell = 1.5, toy = 64488, iconOnly = "yes" },
+            KaLiHUD_Action5 = { name = "Rien", spell = "13262" },
+            KaLiHUD_Action6 = { spell = 13262 },
+            KaLiHUD_Action7 = { name = "Monture", macro = "Monture" },
+            KaLiHUD_Action8 = "x",
+            KaLiHUD_Macro1 = { name = "Ailleurs", spell = 13262 },
+        },
+    })
+    local a = db.actions
+    local spell = a.KaLiHUD_Action1
+    T.True(spell and spell.spell == 13262 and spell.iconOnly == true and spell.icon == nil,
+        "a spell by its id, its icon alone, an icon of its own gone")
+    local hearth, potion = a.KaLiHUD_Action2, a.KaLiHUD_Action9
+    T.True(hearth and hearth.item == 6948 and hearth.hideValue == true and potion and potion.hideValue == nil,
+        "an item by its id, its count hidden; hidden by anything but true, shown")
+    local count = a.KaLiHUD_Action10
+    T.True(count and count.iconOnly == true and count.nameOnly == true,
+        "an item's count shown alone, neither its name nor its icon: kept (a folder's, a macro's, its icon)")
+    local two = a.KaLiHUD_Action3
+    T.True(two and two.spell == 13262 and two.toy == nil and two.macro == nil,
+        "a spell with a toy and a game's macro: the spell alone")
+    local bad = a.KaLiHUD_Action4
+    T.True(bad and bad.spell == nil and bad.toy == 64488 and bad.iconOnly == nil,
+        "an id that isn't a whole number gone, the toy after it kept")
+    T.True(a.KaLiHUD_Action5 == nil and a.KaLiHUD_Action6 == nil and a.KaLiHUD_Action8 == nil
+        and a.KaLiHUD_Macro1 == nil, "an action with nothing of the game's, or no name, or not one, gone")
+    T.Eq(a.KaLiHUD_Action7 and a.KaLiHUD_Action7.macro, "Monture", "a game's macro by name")
+    T.Eq(info.fixed, 10, "repairs counted")
+    local fresh, older = DB.Open(nil), DB.Open({ version = 1 })
+    T.True(type(fresh.actions) == "table" and type(older.actions) == "table" and next(older.actions) == nil,
+        "a first run, a file from before actions: none")
+end)
+
 -- A macro's own right-click and its own tooltip (Ikar 2026-11-17): text, the right-click as long as its commands, the
 -- tooltip as a note's; one that can't be goes, the macro kept.
 T.Add("db", "macros: a right-click's commands and a tooltip of its own; one that can't be gone, the macro kept", function()

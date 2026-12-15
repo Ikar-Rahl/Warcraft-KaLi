@@ -238,8 +238,9 @@ DB.SHOW_MODES = { always = true, hover = true }
 -- An element's look on the bar as it was saved until 2026-12-02 (`look`), read once as its two choices (UI/Hub/Hub.lua's
 -- LookOnce).
 DB.ITEM_LOOKS = { both = true, icon = true, text = true }
--- A folder's settings (UI/Hub/Folders.lua): what its list shows, which way it runs and opens, how it opens, the icon
--- it wears (Data/Icons.lua's).
+-- A folder's settings (UI/Hub/Folders.lua): what its list shows, which way it runs, how it opens, the icon it wears
+-- (Data/Icons.lua's). `dir`, which way its list opened until 2026-12-09 (each now opens up and to the right): no longer
+-- read, kept as it was saved.
 DB.FOLDER_CHOICES = {
     style = { icons = true, text = true, names = true },
     flow = { horizontal = true, vertical = true },
@@ -250,15 +251,20 @@ DB.FOLDER_CHOICES = {
 for _, icon in ipairs(ns.ICONS) do
     DB.FOLDER_CHOICES.icon[icon[1]] = true
 end
+-- A folder's boxes, each true or nothing: its list open, where other addons' buttons land, where what doesn't fit on
+-- the bar goes (UI/Hub/InfoBar.lua's fit), its icon alone or its name alone, its list's values hidden, aligned on its
+-- right, those that say nothing in grey (UI/Hub/Folders.lua).
+DB.FOLDER_FLAGS = { "opened", "default", "overflow", "iconOnly", "nameOnly", "hideValues", "align", "dim" }
 -- How many to a line of a folder's list: a slider up to 25 (Ikar 2026-11-20: "Ça doit être un slider avec la limite
 -- max à 25"), a column of the character's attributes holding fourteen.
 DB.PER_LINE = { 1, 25 }
 -- What the hub makes is saved under an id, its kind's prefix and a number (UI/Hub/Hub.lua's Made): a folder, a macro
 -- or a separator under any other key goes at load. A folder so saved had a plain button where its code takes a
 -- secure one for granted, and raised an error at every layout (the review of 2026-11-18).
--- A copy (UI/Hub/Hub.lua's copies): one of our items shown once more, out of the locked folder it stands in.
+-- A copy (UI/Hub/Hub.lua's copies): one of our items shown once more, out of the locked folder it stands in. An action
+-- (UI/Hub/Actions.lua): what an action bar's slot holds, let go on the hub.
 DB.IDS = { folders = "KaLiHUD_Folder", macros = "KaLiHUD_Macro", separators = "KaLiHUD_Separator",
-    copies = "KaLiHUD_Copy" }
+    copies = "KaLiHUD_Copy", actions = "KaLiHUD_Action" }
 local function isId(kind, id)
     return type(id) == "string" and id:find("^" .. DB.IDS[kind] .. "%d+$") ~= nil
 end
@@ -275,16 +281,17 @@ DB.PLACES = { left = true, right = true }
 
 local function blank()
     return { version = DB.VERSION, options = {}, items = {}, folders = {}, macros = {}, separators = {}, copies = {},
-        buttonsLeft = {}, statusPlaces = {}, gold = {}, plates = {}, seeds = {}, cvars = {}, chars = {}, presets = {},
-        chatWords = {}, setAside = {} }
+        actions = {}, buttonsLeft = {}, statusPlaces = {}, gold = {}, plates = {}, seeds = {}, cvars = {}, chars = {},
+        presets = {}, chatWords = {}, setAside = {} }
 end
 -- Tables a later build added: missing from an older file, they are made, not repaired.
 local ADDED = { folders = true, macros = true, separators = true, buttonsLeft = true, statusPlaces = true, plates = true,
-    seeds = true, cvars = true, chars = true, presets = true, copies = true, chatWords = true, setAside = true }
+    seeds = true, cvars = true, chars = true, presets = true, copies = true, chatWords = true, setAside = true,
+    actions = true }
 -- What the settings are made of (Core/Sets.lua): the tables a character has of its own when it leaves the account's,
 -- and a set kept under a name holds. Not the gold, the plates, the game's settings kept: each character's as it is.
-DB.SET_FIELDS = { "options", "items", "folders", "macros", "separators", "copies", "buttonsLeft", "statusPlaces",
-    "seeds" }
+DB.SET_FIELDS = { "options", "items", "folders", "macros", "separators", "copies", "actions", "buttonsLeft",
+    "statusPlaces", "seeds" }
 -- The game's own settings the HUD turns off while it has their part of the screen (`cvars`): each one's value as the
 -- player had it, put back when the HUD gives that part back (UI/Minimap.lua: the coordinates under the map), and at
 -- each logout, marked so (":back") to be taken again at the next login.
@@ -344,9 +351,7 @@ local function repairFolder(f, where, drop)
     if n ~= nil and not (finite(n) and n % 1 == 0 and n >= DB.PER_LINE[1] and n <= DB.PER_LINE[2]) then
         drop(f, "perLine", where .. ".perLine", "out of range")
     end
-    -- overflow: where what doesn't fit on the bar goes (UI/Hub/InfoBar.lua's fit)
-    -- align, dim: its list's values aligned on its right, those that say nothing in grey (UI/Hub/Folders.lua)
-    for _, key in ipairs({ "opened", "default", "overflow", "iconOnly", "nameOnly", "align", "dim" }) do
+    for _, key in ipairs(DB.FOLDER_FLAGS) do
         if f[key] ~= nil and f[key] ~= true then
             drop(f, key, where .. "." .. key, "not true")
         end
@@ -365,15 +370,16 @@ local function badMacro(id, m)
         or #m.name > DB.NAME_BYTES
 end
 
--- A folder's or a macro's look (UI/Hub/Hub.lua's Hub.Shows): its icon alone or its name alone, true, never both
--- (its name alone goes aside).
-function DB.RepairLook(t, where, drop)
+-- A folder's, a macro's or an action's look (UI/Hub/Hub.lua's Hub.Shows): its icon alone or its name alone, true,
+-- never both (its name alone goes aside); but an action's (`valued`), whose item's count may show alone (the review of
+-- 2026-12-10: set so, it went aside at the next login).
+function DB.RepairLook(t, where, drop, valued)
     for _, key in ipairs({ "iconOnly", "nameOnly" }) do
         if t[key] ~= nil and t[key] ~= true then
             drop(t, key, where .. "." .. key, "not true")
         end
     end
-    if t.iconOnly and t.nameOnly then
+    if t.iconOnly and t.nameOnly and not valued then
         drop(t, "nameOnly", where .. ".nameOnly", "with its icon alone")
     end
 end
@@ -436,6 +442,53 @@ local function repairMacro(m, where, drop)
     end
     if m.on ~= nil and not ((m.on == "left" or m.on == "right") and m[m.on .. "Toggle"]) then
         drop(m, "on", where .. ".on", "not a toggle's button")
+    end
+end
+
+-- An action (UI/Hub/Actions.lua): its name (the game's, as it was made), its look, and one thing of the game's, a
+-- spell, an item or a toy by its id, or one of the game's macros by name, in that order (DB.ACTION_KINDS).
+-- One with no name, or none of them, goes; with more than one, the first stays.
+DB.ACTION_KINDS = { "spell", "item", "toy", "macro" }
+function DB.IsGameThing(kind, v)
+    if kind == "macro" then
+        return type(v) == "string" and v ~= "" and #v <= DB.NAME_BYTES
+    end
+    return type(v) == "number" and v > 0 and v < 2 ^ 31 and v % 1 == 0
+end
+
+local function badAction(id, a)
+    if not isId("actions", id) or type(a) ~= "table" or type(a.name) ~= "string" or a.name == ""
+        or #a.name > DB.NAME_BYTES then
+        return true
+    end
+    for _, kind in ipairs(DB.ACTION_KINDS) do
+        if DB.IsGameThing(kind, a[kind]) then
+            return false
+        end
+    end
+    return true
+end
+
+local function repairAction(a, where, drop)
+    DB.RepairLook(a, where, drop, true)
+    -- its icon the game's (Ikar 2026-12-09: "no change icon or rename on them"); an item's count hidden or not
+    if a.icon ~= nil then
+        drop(a, "icon", where .. ".icon", "an action wears the game's")
+    end
+    if a.hideValue ~= nil and a.hideValue ~= true then
+        drop(a, "hideValue", where .. ".hideValue", "not true")
+    end
+    local kept
+    for _, kind in ipairs(DB.ACTION_KINDS) do
+        if a[kind] ~= nil then
+            if kept then
+                drop(a, kind, where .. "." .. kind, "with a " .. kept)
+            elseif not DB.IsGameThing(kind, a[kind]) then
+                drop(a, kind, where .. "." .. kind, "not the game's")
+            else
+                kept = kind
+            end
+        end
     end
 end
 
@@ -667,6 +720,14 @@ local function repair(saved, now, stepped)
             drop(saved.macros, id, where, "not a macro")
         else
             repairMacro(m, where, drop)
+        end
+    end
+    for id, a in pairs(saved.actions) do
+        local where = "actions." .. tostring(id)
+        if badAction(id, a) then
+            drop(saved.actions, id, where, "not an action")
+        else
+            repairAction(a, where, drop)
         end
     end
     -- a copy: the item it shows, by its name

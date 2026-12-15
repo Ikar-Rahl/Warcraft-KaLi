@@ -378,8 +378,21 @@ fouille »...), never by its id (the review of 2026-11-16 found eleven that were
     of SkillLineAbility, SpellMisc's passive attribute, the talents' left out), « Vivacité (Passif) », the game's
     `PASSIVE_PARENS`;
   - each only where what it needs is there (SpellEquippedItems, SpellShapeshift: a talent of melee weapons with one
-    in hand, a form's passive spell in the form, `GetShapeshiftFormID`'s number less one in the masks); an aura the
-    game applies is counted as the game applies it;
+    in hand, the off hand's with one in that hand, a form's passive spell in the form, `GetShapeshiftFormID`'s number
+    less one in the masks; what the words alone say, `make_effects.py`'s `WORDED`: a stance's passive in it, Lone Wolf
+    with no pet), and for the attacks that weapon makes (`Tried.CountsFor`: a scope's hit, a wand's talent the shots'
+    alone); an aura the game applies is counted as the game applies it;
+  - **never of itself** (`EFFECT_NEEDS`' « a »), only as an aura the game has on the character: a talent one casts
+    (Mortal Strike's -50 % of healing its victim's, Bestial Wrath's +50 % the pet's, Death Wish, Shadowform, Power
+    Infusion while they last), an item's bonus of some zones (« In a Forest or Grassland area... »), an effect on
+    another than its wearer; a consumable thrown at an enemy or given to a pet isn't tried on its user (`ITEM_USES`).
+    The review of 2026-12-15 (Ikar, after the wand's +13 %: "any other mistake like that ? How did we missed it ?"):
+    19 talents one casts and 57 bonuses of items, sets and enchantments had counted for being learnt or worn, Lone Wolf
+    with a pet, Spirit Weapons the wrong way with Rockbiter. Missed because the sources were
+    checked against the game's figure, « Autres » what's left, and the values the HUD sums alone have none (the
+    schools' shares, the healing, the damage taken, the threat, the stealth: `SUMMED`); and a test had the mistake in
+    it (the Black Book's +100 %, the pet's, on the hands). Hence `READ`: the build stops on a permanent bonus of those
+    values whose words hold a condition (« while », « only », « with »...) that nothing takes and no one has read;
   - **the camp's benefits**, a row each, « Camp : » and the item's name with its icon, « Camp : Bougie d'encens »
     (Ikar 2026-11-22: "we see it in avantages de feux de camps", then, seeing one row named after the buff, "camp:
     name of the item"; « Lager », « Campamento », Mexico's « Hoguera », the buff's own words). Each is a hidden aura
@@ -856,7 +869,7 @@ fouille »...), never by its id (the review of 2026-11-16 found eleven that were
 2026-11-20: "it shoudl appear where the user put it., not on the right")
 (Folders, World, Time, Character, Attributes, Skills, Social, Group, System, Minimap, Other addons; the macros
 left out since 2026-11-20, Ikar: "the emote huge list when you right click on the bar. The whole emote category shoudl
-go, keep only the folder": a macro is deleted, never hidden, and « Emote » stays among the folders;
+go, keep only the folder": a macro is deleted, never hidden, and « Emote » stays among the folders; the actions too;
 `obj.category`, natives' Minimap, other addons' last; separators none), each sorted,
 a tick for shown; unticked it's hidden, ticked again it goes back to the side it left (`item.last`). Where each goes
 is in its own menu (its right-click), not here.
@@ -1016,7 +1029,7 @@ boxes too) unless its own switch is off.
   elements set round it wait hidden, other addons' buttons set round it go back to their addon on the map
   (`Collect.GiveBack`, taken again as they are once the map is ours). Taken again, all is ours again. It changes
   hands as the map is dragged in Edit Mode, not at the drop (Ikar 2026-11-16: "can't it happen during drag?"): out of
-  reach it's Blizzard's at once, back in reach ours at once. **Nor while another addon has the map** (Ikar 2026-12-09, after the bars found by their buttons: "could we have a similar treatments for them ?", then "let's go for 1. No support for other damage meter and chat for now"), by no addon's name (`Frames.MapAway`): one that shapes it, by its own `GetMinimapShape` (no function of the game's: SexyMap's, FlareUI's square map; FlareUI's round map defines none), or one that took it out of `MinimapCluster` (a farming HUD while it's on). The plate doesn't take the map then, and what the HUD changed is given back but the map's shape and mask, that addon's (Blizzard's `UpdateMinimapConfig` masks the map wherever it stands). Watched on the map's `SetParent`, its showing and its hiding (FarmHud puts it back past the hook, hiding and showing it), a frame on. No map, no dome (Ikar 2026-12-09: "if there is no minimap, there should be no dome no ?"): while another addon has the map, the plate is drawn without it, the freeze keeping the map's place, and drawn again with it as the map comes back; a farming HUD switched on or off has the plate drawn again at once (on the map's showing, hiding or `SetParent`). The freeze says whether another addon had the map (`mapAway`): one made then has no place for it (Edit Mode closed while a farming HUD had it, bars parked or a loading screen meanwhile, a map addon at the first login) and is made again as soon as the map is back (`mapBack`: on its showing, hiding or `SetParent`, or after any loading screen), not at the next login. A farming HUD taking the map past every hook is found by the next dressing asked for, which draws the plate again at once, the map given back through `SetDome`, the hub and Blizzard's widgets told; an auto zoom out pending then leaves its zoom alone. The zone stands under the map's centre, ours or not. It says where the hub's elements stand round the map
+  reach it's Blizzard's at once, back in reach ours at once. **Nor while another addon has the map** (Ikar 2026-12-09, after the bars found by their buttons: "could we have a similar treatments for them ?", then "let's go for 1. No support for other damage meter and chat for now"), by no addon's name (`Frames.MapAway`): one that shapes it, by what its own `GetMinimapShape` answers (no function of the game's: FlareUI's square map), or one that took it out of `MinimapCluster` (SexyMap, whatever its shape; a farming HUD while it's on). One that answers round leaves the map to the HUD, its function kept in place: FlareUI 7.3.10 defines it as it loads, its own map off or round too, and the HUD, which took any such function for an owner, lost the map (Ikar 2026-12-15: "we have just lost the map from kali hud"). The plate doesn't take the map then, and what the HUD changed is given back but the map's shape and mask, that addon's (Blizzard's `UpdateMinimapConfig` masks the map wherever it stands). Watched on the map's `SetParent`, its showing and its hiding (FarmHud puts it back past the hook, hiding and showing it), a frame on. No map, no dome (Ikar 2026-12-09: "if there is no minimap, there should be no dome no ?"): while another addon has the map, the plate is drawn without it, the freeze keeping the map's place, and drawn again with it as the map comes back; a farming HUD switched on or off has the plate drawn again at once (on the map's showing, hiding or `SetParent`). The freeze says whether another addon had the map (`mapAway`): one made then has no place for it (Edit Mode closed while a farming HUD had it, bars parked or a loading screen meanwhile, a map addon at the first login) and is made again as soon as the map is back (`mapBack`: on its showing, hiding or `SetParent`, or after any loading screen), not at the next login. A farming HUD taking the map past every hook is found by the next dressing asked for, which draws the plate again at once, the map given back through `SetDome`, the hub and Blizzard's widgets told; an auto zoom out pending then leaves its zoom alone. The zone stands under the map's centre, ours or not. It says where the hub's elements stand round the map
   (`Minimap.Dome`): the plate's dome. Blizzard's widgets (tracking, mail, calendar, compartment, day/night;
   `UI/Hub/Natives.lua`) leave `MinimapCluster` for `UIParent` while placed: the cluster is a `ResizeLayoutFrame`, and
   Edit Mode's size slider calls its `Layout()`, which sized it round them, up the whole screen, the map on its top
@@ -1305,22 +1318,25 @@ boxes too) unless its own switch is off.
   and name, lit from the top left (upper and left walls in shadow, lower and right lips lit),
   the icon a unit down and right. It has no tooltip (Ikar 2026-11-14); one showing its icon alone, its name.
   Anything goes in (ours, other addons', Blizzard's widgets, other addons' map buttons, other folders). As many as wanted: made from the bar's menu or an element's placement (« Nouveau dossier… », named in a
-  popup), each with its settings in its menu (`db.folders[id]`): icons only, in a grid of N a line (`perLine`,
+  popup), each with its settings in its editor (below; `db.folders[id]`): icons only, in a grid of N a line (`perLine`,
   1–25, « Éléments par ligne », a slider: Ikar 2026-11-20, "Ça doit être un slider avec la limite max à 25"; the
-  game's own with its steppers in a frame of Blizzard's menu, `Menus.Slider`), or icons and their text, N to a line too, the next beside it (Ikar 2026-11-16: "let's
+  game's own with its steppers), or icons and their text, N to a line too, the next beside it (Ikar 2026-11-16: "let's
   add column even for text, same as icon only"; a column when the list runs down, a row when across); horizontal or
-  vertical; opening up or down, to the left or right
-  (`dir`, its side flush with the button's, kept on the screen); icons from the button, the first next to it; texts
-  read as a page, from the top left whichever way the list opens, as Blizzard's menus that open upwards still read
-  downwards (Ikar 2026-11-20, the attributes' list opening up from the bar: "somethings off", each title under its
-  group; then the emotes', opening to the left: "emote ordered weirdly", its columns from the right); on click, on click closing when the pointer has
+  vertical; every list opening up and to the right of its button, its left side flush with the button's, kept on the
+  screen (Ikar 2026-12-09: "s'ouvre vers is useless, not an option, alway in the direction of reading, top right";
+  `dir`, the choice it was until then, left unread in the saved data), read as a page from the top left, icons as
+  texts, as Blizzard's menus that open upwards still read downwards (Ikar 2026-11-20, the attributes' list opening up
+  from the bar: "somethings off", each title under its group; then the emotes', opening to the left: "emote ordered
+  weirdly", its columns from the right); on click, on click closing when the pointer has
   left it 0.4 s, or on hover; rename, delete. **Deleted, with all it holds (Ikar 2026-11-16: "prompt the user if he
   is sure, as the content will be deleted, not displaced"):** asked first, the question saying so (« Supprimer le
   dossier « X » et tout ce qu'il contient ? Ses macros, séparateurs et dossiers sont supprimés, les autres éléments
   masqués. »; an empty one, the short question); the folders, macros and separators in it deleted, however deep;
   what can't be (ours, other addons', Blizzard's widgets, map buttons) hidden, out of any folder, shown again from the
   bar's menu; undone from the bar's menu. Items in a folder are
-  `side = "folder"` with `folder = id`; dropped on a folder's icon they go last, in an open list before or after the
+  `side = "folder"` with `folder = id`; a spell, an item, a toy or a macro of the game's let go on a folder's button,
+  anywhere on it, is an action last in it, in its open list where it's let go (`Actions.Drop`; Ikar 2026-12-09: "We
+  shoudl be able to drag and drop a spell or item directly onto a folder"). Dropped on a folder's icon they go last, in an open list before or after the
   nearest, a rule across the line between the two marking where while dragged (a list running down, a horizontal
   one; across, an upright one; Ikar 2026-11-16: "highlight the line between two element, the current circle is
   unclear"), the ring left for a folder's icon and an empty list. Anywhere along the line, not only over a name; while dragging, no button lights up under the pointer (`Buttons.Highlights`): in a list a button is as wide as its text, so its gold hover light followed the names and read as the drop's place (Ikar 2026-11-19: "the position hight only when you hover on top of a texte, not the whole line"). In a list of several lines, the drop goes by the line the pointer is in (as thick as the line), then along it, each member as long as it takes: by a member's middle, the next column's won while the pointer was still over a long name's end (Ikar 2026-11-20: "it switch to the right column too early, when the cursor is still on the left"). At the first run, or the first with saved data from before folders, one comes made, « Add-ons », at the
@@ -1328,12 +1344,63 @@ boxes too) unless its own switch is off.
   land in it, and the launchers saved on the bar are moved in. Their data sources landed on the bar (Ikar
   2026-11-14) until 2026-11-17, when he agreed that nothing lands on the bar unasked (The second round's rulings,
   below): a new one lands in the folder too.
+  - **Its editor (`UI/Hub/FolderEditor.lua`; Ikar 2026-12-09: "configuring them rigth now is a pain, each
+    modification close the menu, you have to reopen the folder to see the effct ... Edit folder basically").** Its
+    menu has « Modifier… » and every element's entries (« Affichage », rename, icon, place, removal: "settings leave,
+    but affichage stays"); its settings are in the editor alone. What stands in a folder has no « Affichage », « Aller
+    à gauche », « Aller à droite » nor « Emplacement » in its menu (Ikar 2026-12-09: "The affichage, aller a gaucge
+    aller a droite and emplacement of an element inside a folder make no sense"): its folder's list shows it, the
+    editor or a drag moves it. The editor opens beside the folder, away from where
+    its list opens (off it and the lists it stands in), and can be dragged. The list opens and is held open while the
+    editor is (`Folders`' `held`: no auto-hide, no hover, no press elsewhere shutting it), and goes back as it was
+    after. Each change is made at once ("live changes"); all of them are one step to undo (`History.Begin`/`Finish`,
+    an undo meanwhile ending the step first): what the actions done to the folder while it's open changed (its record,
+    where what stands in it stands, whatever moved it: the editor's `ofFolder`), and those touching what they changed
+    (a macro made in it, its commands then saved), not what changed by none meanwhile (the padlock, a toggle macro
+    switched on; the review of 2026-12-10, the step had been the whole saved data's difference). An action done
+    meanwhile to anything else (a macro's commands saved, a member renamed, the rest of the bar arranged) is a step of
+    its own (the review of 2026-12-11: « Annuler » put it back, with nothing to do again); the bar's menu offers the
+    editor's step first to undo, and nothing to do again. « Annuler » puts back what they changed
+    (`History.Revert`), « Fermer », its X and Escape keep it. From the top: icon and name (typed), « Icône seule »,
+    the list's look as three pictures, the values' three boxes (greyed for icons alone; « Valeurs affichées » unticked,
+    `hideValues`, each member's name alone, the aligning greyed: Ikar 2026-12-09, "value may be shown or not in a
+    folder"), the way its lines run as arrows (the game's `common-icon-forwardarrow`, turned), the slider, how it opens (a
+    drop-down), where new addons land, where what doesn't fit goes. Then « Contenu » ("go for contenu and ajouter"):
+    its members in order, six lines and a wheel, each moved up or down, taken out next to the folder
+    (`Folders.TakeOut`) or taken off the HUD as its menu does; a click lights it, a right-click opens its menu.
+    « Ajouter… » (`Menus.AddTo`) makes a separator, a macro or a note in it, pastes the macro copied, and lists every
+    element that can go in by category (the actions apart from the macros), ticked while in it (ticked: put in last;
+    unticked: taken out). A locked folder's editor lists its contents with all greyed but how it opens. In a fight all
+    is greyed but « Fermer »; shut then, the lists it opened shut once the fight is over (the game refuses it before).
+    Unverified in game: the arrows turned with `SetRotation` on an atlas, the slider not jumping as it's dragged.
+  - **As a text (`UI/Hub/FolderShare.lua`; Ikar 2026-12-10: "on folder, I want an export option, that give you a
+    string, and right click, next to create new folder, import new folder").** Every folder's menu, a locked one's
+    too, has « Exporter… »: the folder and all it holds, however deep, written as saved data of its own (the tables a
+    set holds, its rows alone: its record but whether it's open, where new addons land, where what doesn't fit goes
+    and its role; its folders, macros, notes, actions, separators, copies; where each stands) under `KaLiHUDFolder:1:`,
+    the way a set is (`C_EncodingUtil`), shown selected in the presets' text window. KaLi HUD's own folders in it go
+    by their role, what neither KaLi HUD nor the player made (ours, another addon's, Blizzard's) by its name, one not
+    here now (an addon not loaded) too, where its saved place puts it (the review of 2026-12-11: it was left out). The
+    bar's menu has « Importer un dossier… » right after « Nouveau dossier… »: the same window, a text pasted, what's
+    wrong with it said under the box (not a folder's, a set's included; cut; from a newer version), the window
+    staying. One that reads is brought up to date and repaired as the file's own data (`DB.Repaired`), then made anew
+    where the menu was opened, one step to undo, not in a fight: a folder's settings those the repairs check alone
+    (`DB.FOLDER_CHOICES`, `DB.FOLDER_FLAGS`, `perLine`; any other key of the text left: the review of 2026-12-11),
+    each folder, macro, note, action, separator and copy
+    a new one of the player's (a macro's seed gone; a macro's and an action's look as it was, `iconOnly`, `nameOnly`,
+    `hideValue`); KaLi HUD's folder of each role and the elements the player has moved in from where they stand, a
+    copy of ours made where it stands in a locked folder; the place of what isn't here (an addon not loaded) saved in
+    it, all in the text's order (numbered once all are in: `InsertIntoFolder` counts only what's here); an id of the
+    hub's that the text has no row for (the player's own macro) never moved. A fight begun with the window open: said
+    under the box, the text kept. One holding macros (notes aside) asks first, their commands running on a click, as a
+    set's text warns. Unverified in game: the game's CBOR and deflate on these tables, the text window over the bar's
+    menu.
   - **Folders in folders (Ikar 2026-11-16: "I think we will also need folder in folders").** A folder goes into any
     other, however deep, never into itself nor into one it holds (its placement menu doesn't offer them, a drop
     there finds nothing, `Folders.CanHold`; saved data holding a ring of them puts the first by its id back where it
     goes by default). It opens as a menu's submenu: its list beside the list it stands in when that one runs down,
-    flush with its button's foot (opening up) or head; beyond it when it runs across, flush with its button's side;
-    which way, unset, its host's. One folder open at a time, but those it stands in (above), each shut
+    flush with its button's foot (opening up) or head, on its left where the screen ends past its right; beyond it
+    when it runs across, flush with its button's side. One folder open at a time, but those it stands in (above), each shut
     with the list it stands in, in a fight too: the snippets do it, from frame refs set out of combat (a list's
     folders as `sub1`…, a folder's button's list as `up`, a list's button as `owner`). A list closing on leaving is
     registered with the game's auto-hide again as one opens from it (`RegisterAutoHide` takes the rects at once), the
@@ -1342,7 +1409,7 @@ boxes too) unless its own switch is off.
     wherever it shows, an element goes into it before any open list's places count. Deleted, the folders it holds go
     with it, theirs too (above).
   - **Separators (`UI/Hub/Separators.lua`; Ikar 2026-11-16: "add a separator to the menu, draggable, deletable, added
-    by folder option").** « Ajouter un séparateur » in a folder's menu puts one last in it (`db.separators[id]`, its
+    by folder option").** « Ajouter un séparateur », first in its editor's « Ajouter… », puts one last in it (`db.separators[id]`, its
     place an item's); dragged like any member, into a folder only; its right-click deletes it (its own menu, the padlock shut or open); gone with
     its folder. A separator is a rule across its line, between its neighbours, one pixel thick, the game's menus'
     shade, in a gap of 9 (Ikar: "separators, I thought about horizontal, not vertical, vertical there is no need, max
@@ -1359,8 +1426,9 @@ boxes too) unless its own switch is off.
     alone until 2026-11-20, as the folder's button's look above it: "you also have 2 affichage in folder option, and
     the second has none for name only") offers icons alone, icons and their text, or their text alone (`style`
     "names": no icon by an item of ours or a launcher that has a text; Blizzard's widgets and other addons' map
-    buttons, frames of their own, keep theirs), and has two boxes for a list with
-    text: « Valeurs alignées à droite » (`align`: a data source's name, its label, on the left, its value, its text
+    buttons, frames of their own, keep theirs), and has three boxes for a list with
+    text: « Valeurs affichées » (unticked, `hideValues`: each member's name alone, none of its value), « Valeurs
+    alignées à droite » (`align`: a data source's name, its label, on the left, its value, its text
     less the label it starts with or another addon's text whole, on the column's right) and « Valeurs vides en gris »
     (`dim`: 0, 0 %, 0,0 %, 0 (0), a dash, « Aucun » in grey, name and value; « Révéré 0 % » says something).
   - **The bundled lists with them (Ikar 2026-11-20: "fais un tour sur tous nos menus et vois comment les améliorer
@@ -1491,6 +1559,47 @@ boxes too) unless its own switch is off.
   - **Next (Ikar: "will need soon"): action-button behaviour.** Not built: the macro's spell's icon and tooltip
     (`#showtooltip`), its cooldown sweep, charges and count, greyed when unusable or out of range, as Blizzard's action
     buttons draw them.
+- **Actions: what an action bar's slot holds, let go on the hub (Ikar 2026-12-09: "reduce the clutter in the action
+  bars, and move all the spell, trinket usage, spell like disenchant there"; "it should have its own type, not a
+  macro, as we it woudl be nice to have reload time with it. Then, when draging back, it shoudl be able to fill an
+  action bar").** A type of its own (`UI/Hub/Actions.lua`, `db.actions`), not a macro. Dragged from the spellbook, the
+  bags, the character's sheet (a trinket), the toy box, the game's macro window or an action bar and let go on the bar,
+  on one of the hub's buttons or in a folder's list, it becomes an action where it was let go, as a dragged element
+  would go there (`Actions.Drop`, `HubDrag.PlaceAt`); the bar takes it held by the pointer on a left click too.
+  - Its secure button runs the game's own action on a left click, whatever the modifiers: a spell by its id
+    (`CastSpellByID`); an item as `"item:<id>"` (the `item` action reads a bare number as a slot), used as /use does,
+    an equippable one not worn put on; a toy the player has by `UseToy`; a game's macro by name. One of them, the
+    first of spell, item, toy, macro, checked at load; one with none, or no name, set aside.
+  - Its icon alone at first (Ikar: "by default shoudl show only the icon"), its name shown at will as any element's;
+    its name, icon and tooltip the game's (`SetSpellByID`, `SetItemByID`, `SetToyByItemID`; an item's name without its
+    quality's icon), never the player's: no « Renommer… » nor « Changer l'icône… » in its menu (Ikar 2026-12-09: "no
+    change icon or rename on them"), a saved icon set aside at load. Its type a spell, an object (an item, a toy) or,
+    a game's macro, a macro (« Type : Sort », « Type : Objet »: "type shoudl be either object or spell").
+  - An item's value how many the player has, its uses for one that has them (`C_Item.GetItemCount`, as an action bar's
+    button counts them; Ikar 2026-12-09: "value of object shoudl be numebr of available"), by its icon, read again as
+    the bags change (`BAG_UPDATE_DELAYED`; during a fight, once it's over, as any secure button's drawing); hidden at
+    will as any element's value (`db.actions[id].hideValue`); or shown alone, its name and its icon hidden (both
+    `iconOnly` and `nameOnly`, which the repairs keep for an action alone: `DB.RepairLook`'s `valued`). None for a
+    spell, a toy or a game's macro.
+  - Its cooldown over its icon, as an action bar's button: a spell's through `C_Spell.GetSpellCooldownDuration` (its
+    start and length are secret during a fight), an item's or a toy's from `C_Item.GetItemCooldown`, a game's macro's
+    from the spell it casts or the item it uses now; the countdown's numbers as the game's « countdownForCooldowns »
+    says, read again as the game's settings change (`CVAR_UPDATE`).
+  - Its right-click the hub menu: its deletion, asked nothing, undone as any.
+  - Dragged while the padlock is open, it goes on the pointer as the game's own (`Actions.Lift`; its button stays
+    where it stood, running nothing meanwhile): let go on the hub, it moves as any element; on an action bar's slot,
+    it goes there and leaves the hub, one action to undo (what stood in the slot comes on the pointer, as the game
+    swaps them); anywhere else, it goes back. Where it went is read on the next frame: still held, back; taken while
+    an action bar's slot changed (`ACTIONBAR_SLOT_CHANGED`) that now holds it (`GetActionInfo`: a spell's id, an
+    item's; a macro's name, `C_ActionBar.GetActionText`), gone onto it. Another slot changing meanwhile (a macro's
+    icon following its conditions, a stance) says nothing of where it went: taken elsewhere (the character's sheet),
+    it stays (the review of 2026-12-10); nor one that held it already as the drag began (the 180 slots read then),
+    drawn again (the trinket put on: the review of 2026-12-11).
+  - A mount, a pet's action or anything else stays on the pointer; during a fight nothing is made nor lifted (the
+    game's « En combat » line): no secure button can be.
+  - Not seen in the game yet: a toy on the pointer, and whether the slot's event comes before the next frame (if not,
+    the action stays on the hub too, the safe way); what `GetActionInfo` says of a toy or a game's macro in a slot
+    (taken for "item" or "toy", "macro"; another answer, it stays on the hub too).
 - **In a fight (Ikar 2026-11-16: "grey out any menu item that becomes unusable, in case the user tries to show, hide
   or move anything during combat, with a clear tooltip. This seems like an acceptable tradeoff").** The game forbids
   any addon to move, show, hide or size a secure button during a fight, nor what holds it or what it's anchored to (the
@@ -3467,7 +3576,7 @@ menu", and "remove any dead code".
 **Every line follows, the same day.** Ikar, of the lines under the pointer: "Everything should follow, every, single,
 line. Not a single exception. Under no cisrcumstances, is that clear ?"; then "would degat infliger change weapon DPS
 ?". The scenario `follow` hovers a chest of every stat an item carries, weapons, real consumables for what only an
-effect changes (Data/Effects.lua's ITEM_USES: 941, 21670, 19344, 211815, 4420, 19337, 5206) and the chest again as a
+effect changes (Data/Effects.lua's ITEM_USES: 941, 21670, 19344, 211815, 4420, 5206) and the chest again as a
 mana user, and fails on any line none turned blue, a line to come included.
 
 - **The hands** (`Tried.Hand`, `Tried.HandLine`; the three weapon lines had no sources and never followed): the game's
@@ -3523,8 +3632,10 @@ built as sketch 10 ("yes, but keep the style").
   (`Tried.Availability`), never under the pointer, where the list would jump.
 - **« A % + B »** ("note the 7 magic, healing done, healing received and physical damage as A% + B simply"): a share
   and points, a part at 0 left out, « 0 » for none (`Tried.DualText`). The physical damage the game's (UnitDamage's
-  multiplier and bonuses), its sources Forever's 79 and 13 on the physical school; each school its 79 share and its
-  spell power; the healing done its 136 share and the spell healing; the healing taken its 118 share and 115 points;
+  multiplier and bonuses), its sources Forever's 79 and 13 on the physical school; each school its 79 share (never one
+  that needs a wand or a bow worn, on every school in the data but for that weapon's shots alone by its own text:
+  `Tried.AttacksOf`; Ikar 2026-12-15: "I see +13% damage to all school spells, why ?", a mage's Wand Specialization)
+  and its spell power; the healing done its 136 share and the spell healing; the healing taken its 118 share and 115 points;
   the damage taken its 87 share and 14 points (counted: the game gives none). Shares multiply. The old Soins des sorts
   and Soins reçus par soin retired (`retired`): out of the folder, a copy on the bar kept. Their card a table of «
   Part » and « Points », the regenerations' pattern, a total under it (`Tried.DualCard`).
@@ -3982,6 +4093,16 @@ wand); sixteen breaks « wand: », five older ones moved onto the lines as they 
   a fight that keeps them secret; four breaks. Still open: the hit and critical strike cards leave the wand out for the
   classes that wield one (`RANGED_CLASS`: their « Distance » rows); which, the ranged or the spells', is a wand's is the
   probe's to say.
+- Its talent, 2026-12-15 (Ikar, of the mage's Wand Specialization, +13 %: "why I don't see it in my wand damage ?").
+  The line was `UnitRangedDamage` as it comes, the sheet's figure, made for bows; the talent raises the magic schools,
+  not the physical one, and no file here says whether that figure holds it. `Tried.Shots` holds it against the wand's
+  own damage (its damage a second by its speed) and adds what it lacks, to the hits and to the multiplier each by
+  itself, so it counts once whichever way the game does it; in a fight, where the sources are hidden, what it lacked
+  before. The line, its damage a second, the cards and what is tried all read it. What raises a wand's school now
+  follows what is tried (`Tried.WandChange`), the card's share is named by its one source (`Tried.ShareName`, « Dégâts »
+  for several), and another school's wand is asked only under a share no source here makes (`Tried.WandUnsaid`). Held:
+  scenario `conditions` (the game's four ways, a fight, the next rank, another wand), six breaks « wand's talent: ».
+  Not seen in game: that the shots do get the 13 % rests on the talent's own words.
 
 **What the probe settled in play, 2026-11-28.** Ikar enabled the probe, played (grouped), `/reload` at 20:54 and 22:00:
 92 fights, 806 blows on his shaman (levels 28 and 29), no error of the probe's or KaLi HUD's. Then: "Check talents. Some

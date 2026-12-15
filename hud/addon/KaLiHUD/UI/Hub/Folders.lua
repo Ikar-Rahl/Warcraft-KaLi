@@ -26,8 +26,8 @@ local ICON = ns.ICONS[1][1]
 Folders.TINT = { 0.95, 0.8, 0.5 }
 local WHITE = { 1, 1, 1 }
 -- What a folder does when it says nothing of its own.
-local DEFAULTS = { style = "icons", flow = "horizontal", perLine = 5, dir = "upleft", open = "click", icon = ICON,
-    iconOnly = false }
+local DEFAULTS = { style = "icons", flow = "horizontal", perLine = 5, open = "click", icon = ICON, iconOnly = false,
+    hideValues = false }
 -- The ways it opens, as its menu offers them (shutsOnLeaving says each).
 local OPENINGS = { "click", "persist", "leave", "hover" }
 -- Between the list and its folder; round each icon; between items with their text; a separator's room along its
@@ -75,20 +75,12 @@ local function defaultOf(id, key)
     return DEFAULTS[key]
 end
 
--- One of its settings; which way it opens, unset, its host's for one in a folder (the way that one opens on).
+-- One of its settings. (Which way it opened, `dir`, is no longer one: every list opens up and to the right, read as a
+-- page, Ikar 2026-12-09: "s'ouvre vers is useless, not an option, alway in the direction of reading, top right"; what
+-- an older file saved of it stays there, unread.)
 function Folders.Setting(id, key)
     local f = all()[id]
     local v = f and f[key]
-    if v == nil and key == "dir" then
-        local at, steps = Folders.Host(id), 0
-        while at and steps <= #Folders.List() do
-            local d = all()[at] and all()[at].dir
-            if d ~= nil then
-                return d
-            end
-            at, steps = Folders.Host(at), steps + 1
-        end
-    end
     if v == nil then
         return defaultOf(id, key)
     end
@@ -99,9 +91,18 @@ end
 -- opening (`click`); the same, a click elsewhere leaving it open (`persist`; Ikar 2026-11-25: "a persist option ? when
 -- clicking outside do not close the menu"); on a click, or on hover, shut too once the pointer has left it (`leave`,
 -- `hover`: the game's auto-hide). Whether it shuts so.
+-- While its editor is open (UI/Hub/FolderEditor.lua), it and those it stands in are held open, so each change is seen
+-- as it's made: as one opening on a click that stays open, none shutting once left, nor opening on hover, nor shut by
+-- a press elsewhere.
+local function held(id)
+    local editing = ns.FolderEditor and ns.FolderEditor.Current()
+    return editing ~= nil and (editing == id or Folders.Within(editing, id))
+end
+Folders.Held = held
+
 local function shutsOnLeaving(id)
     local mode = Folders.Setting(id, "open")
-    return mode == "leave" or mode == "hover"
+    return (mode == "leave" or mode == "hover") and not held(id)
 end
 
 -- The folder's button: its icon, a white glyph in the folders' colour, and its name; which of them shows, as any
@@ -294,10 +295,10 @@ function Folders.Refresh(id)
     end
 end
 
--- Gone with all it holds (Ikar 2026-11-16: "the content will be deleted, not displaced"): the folders, macros and
--- separators in it deleted, however deep; what can't be (ours, the folders KaLi HUD makes, which are only ever taken
--- off the HUD, other addons', Blizzard's widgets) hidden, out of any folder; a hidden one forgets the way back into it.
--- Not during a fight.
+-- Gone with all it holds (Ikar 2026-11-16: "the content will be deleted, not displaced"): the folders, macros, actions
+-- and separators in it deleted, however deep; what can't be (ours, the folders KaLi HUD makes, which are only ever
+-- taken off the HUD, other addons', Blizzard's widgets) hidden, out of any folder; a hidden one forgets the way back
+-- into it. Not during a fight.
 function Folders.Delete(id)
     if not all()[id] or InCombatLockdown() then
         return
@@ -307,6 +308,8 @@ function Folders.Delete(id)
             Folders.Delete(e.name)
         elseif e.isMacro then
             ns.Macros.Delete(e.name)
+        elseif e.isAction then
+            ns.Actions.Delete(e.name)
         elseif e.isSeparator then
             ns.Separators.Drop(e.name)
         else
@@ -599,7 +602,7 @@ end
 -- 2026-11-16: "always auto close in combat. make it an option, on by default"): the snippets ask PlayerInCombat().
 local function arm(b, id)
     local leave = shutsOnLeaving(id) and LEAVE_DELAY or nil
-    local hover = Folders.Setting(id, "open") == "hover" or nil
+    local hover = Folders.Setting(id, "open") == "hover" and not held(id) or nil
     local fight = ns.db.options.folderCombatClose and LEAVE_DELAY or nil
     if b:GetAttribute("kali-leave") ~= leave then
         b:SetAttribute("kali-leave", leave)
@@ -662,8 +665,8 @@ end
 -- library or a question of the game's (a rename, a deletion) is theirs; one while a menu of the game's is open shuts
 -- that menu first, as the game's own stacked menus do. Not in a fight, when the game lets no addon hide a secure list:
 -- its own rule shuts one once the pointer has left it then (folderCombatClose).
-local OURS_OVER = { "KaLiHUDMacroEditor", "KaLiHUDIconPicker", "StaticPopup1", "StaticPopup2", "StaticPopup3",
-    "StaticPopup4" }
+local OURS_OVER = { "KaLiHUDMacroEditor", "KaLiHUDFolderEditor", "KaLiHUDIconPicker", "StaticPopup1", "StaticPopup2",
+    "StaticPopup3", "StaticPopup4" }
 local function pressed()
     if InCombatLockdown() or ns.HubDrag.Current() then
         return
@@ -703,7 +706,7 @@ local function pressed()
         end
     end
     for _, id in ipairs(open) do
-        if not keep[id] and Folders.Setting(id, "open") ~= "persist" then
+        if not keep[id] and Folders.Setting(id, "open") ~= "persist" and not held(id) then
             Folders.SetOpen(id, false)
         end
     end
@@ -800,35 +803,16 @@ function Folders.PickIcon(id)
     end, nil, f.icon ~= nil and f.icon ~= ICON and { atlas = ICON } or nil)
 end
 
--- What its list shows: icons alone or with their text (`styles`, its radios), then, for a list with text, two boxes
--- (Ikar 2026-11-20, the sketch of the attributes): the values set apart and aligned on the list's right, and those
--- that say nothing in grey (0, 0 %, « Aucun »). Any folder's, the player's own as those made with KaLi HUD.
-function Folders.ShowEntries(id, styles)
-    local entries = styles
-    entries[#entries + 1] = { divider = true }
-    for _, key in ipairs({ "align", "dim" }) do
-        entries[#entries + 1] = { text = L["FOLDER_" .. string.upper(key)], held = true,
-            tooltip = L["FOLDER_" .. string.upper(key) .. "_TIP"], checked = function()
-                return all()[id] ~= nil and all()[id][key] == true
-            end, func = function()
-                local f = all()[id]
-                if f then
-                    f[key] = not f[key] or nil
-                end
-            end }
-    end
-    return entries
-end
-
--- What its list does with its members' texts: each value set apart and aligned on its right, those that say nothing
--- in grey, texts alone without their icons (its style "names"); nil for a list of icons alone, or one doing none. One
--- table a folder, written again at each asking (asked at each layout: the profile of 2026-11-27); read, its fields
--- alone (Buttons.Fill).
+-- What its list does with its members' texts: their values hidden, each member's name alone (Ikar 2026-12-09: "value
+-- may be shown or not in a folder"), each value set apart and aligned on its right, those that say nothing in grey,
+-- texts alone without their icons (its style "names"); nil for a list of icons alone, or one doing none. One table a
+-- folder, written again at each asking (asked at each layout: the profile of 2026-11-27); read, its fields alone
+-- (Buttons.Fill).
 local valuesOf = {}
 function Folders.Values(id)
     local f = all()[id]
     local style = Folders.Setting(id, "style")
-    if not f or style == "icons" or not (f.align or f.dim or style == "names") then
+    if not f or style == "icons" or not (f.hideValues or f.align or f.dim or style == "names") then
         return nil
     end
     local v = valuesOf[id]
@@ -836,106 +820,90 @@ function Folders.Values(id)
         v = {}
         valuesOf[id] = v
     end
-    v.align, v.dim, v.names = f.align == true, f.dim == true, style == "names"
+    v.hideValues, v.align, v.dim, v.names = f.hideValues == true, f.align == true, f.dim == true, style == "names"
     return v
 end
 
--- The folder's settings, as the hub's menus take them.
+-- The ways its settings go, in the order its editor offers them (UI/Hub/FolderEditor.lua): what its list shows (icons
+-- alone, icons with their text, text alone), the way its lines run, how it opens.
+Folders.STYLES = { "icons", "text", "names" }
+Folders.FLOWS = { "horizontal", "vertical" }
+Folders.OPENINGS = OPENINGS
+
+-- One of its settings set (`key`: style, flow, perLine, open, hideValues, align, dim; false or nil for a box
+-- unticked): its default not kept (a spec's way of opening, its default: defaultOf). A locked one's way of opening
+-- alone (Ikar 2026-11-23: "No edit, no reset"; 2026-11-25: "users shoudl be able to set opening behaviour, even on
+-- locked folders").
+function Folders.Set(id, key, v)
+    local f = all()[id]
+    if not f or ns.Seeds.IsLockedFolder(id) and key ~= "open" then
+        return
+    end
+    if v == false then
+        v = nil
+    end
+    f[key] = v ~= nil and v ~= defaultOf(id, key) and v or nil
+end
+
+-- Whether `name` can be taken out of folder `id`: a separator stands in a folder only (UI/Hub/Drag.lua).
+function Folders.CanTakeOut(id, name)
+    local fe, e = Hub.Entry(id), Hub.Entry(name)
+    return fe ~= nil and e ~= nil and e.side == "folder" and e.folder == id
+        and not (e.isSeparator and fe.side ~= "folder")
+end
+
+-- `name` out of folder `id`, next to it (its editor's « Sortir du dossier »): after it in the folder it stands in, or
+-- by it on its side of the bar; round the map or taken off the HUD, at the bar's right end. False when it isn't in it,
+-- or can't stand there (CanTakeOut).
+function Folders.TakeOut(id, name)
+    if not Folders.CanTakeOut(id, name) then
+        return false
+    end
+    local fe = Hub.Entry(id)
+    if fe.side == "folder" then
+        local at
+        for i, m in ipairs(Hub.InFolder(fe.folder)) do
+            if m.name == id then
+                at = i + 1
+            end
+        end
+        return Hub.InsertIntoFolder(name, fe.folder, at)
+    elseif fe.side == "free" then
+        -- just past it: the bar's layout keeps them apart
+        Hub.Save(name, { side = "free", pos = fe.pos })
+    elseif Hub.BAR[fe.side] then
+        Hub.InsertNear(name, fe.side, id, true)
+    else
+        Hub.Insert(name, "right")
+    end
+    return true
+end
+
+-- Its menu's own entries (the hub's menus): « Modifier… », its editor, where all of it is set and seen at once (Ikar
+-- 2026-12-09: "configuring them rigth now is a pain, each modification close the menu, you have to reopen the folder to
+-- see the effct"; "settings leave, but affichage stays": its name, its icon, what of them shows and its removal are
+-- every element's, Menus.Element). A locked one (UI/Hub/Seeds.lua) is only taken off the HUD whole, as what isn't
+-- ours to destroy: deleted, it couldn't be had back (Ikar 2026-11-20: "built in folder, when deleted, shoudl only be
+-- deselected, otherwise, they are unrecoverable"); the bar's menu, under « Dossiers », shows it again where it was.
+-- Nothing else of it changes but how it opens (its editor): what its menu says first is why, and that a drag takes a
+-- copy out. « Exporter… », any folder's: it and all it holds as a text to copy (UI/Hub/FolderShare.lua; Ikar
+-- 2026-12-10: "on folder, I want an export option, that give you a string").
 function Folders.Menu(id)
-    local function radios(key, values, label)
-        local list = {}
-        for _, v in ipairs(values) do
-            list[#list + 1] = {
-                text = label(v),
-                radio = true,
-                held = true,
-                checked = function()
-                    return Folders.Setting(id, key) == v
-                end,
-                func = function()
-                    local f = all()[id]
-                    if f then
-                        -- the default kept too by one in a folder, whose unset way is its host's; a spec's way of
-                        -- opening, its default, not kept either (defaultOf)
-                        f[key] = (v ~= defaultOf(id, key) or key == "dir" and Folders.Host(id)) and v or nil
-                    end
-                end,
-            }
-        end
-        return list
-    end
-    local function named(prefix)
-        return function(v)
-            return L[prefix .. v]
-        end
-    end
-    -- A locked one (UI/Hub/Seeds.lua) is only taken off the HUD whole, as what isn't ours to destroy: deleted, it
-    -- couldn't be had back (Ikar 2026-11-20: "built in folder, when deleted, shoudl only be deselected, otherwise, they
-    -- are unrecoverable"); the bar's menu, under « Dossiers », shows it again where it was. Nothing else of it changes
-    -- (Ikar 2026-11-23: "No edit, no reset"): what its menu says first is why, and that a drag takes a copy out. But how
-    -- it opens, the player's (Ikar 2026-11-25: "users shoudl be able to set opening behaviour, even on locked
-    -- folders"): « Ouverture » there too, its spec's way ticked till another is chosen.
+    local edit = { text = L.FOLDER_EDIT, func = function()
+        ns.FolderEditor.Open(id)
+    end }
+    local export = { text = L.FOLDER_EXPORT, tooltip = L.FOLDER_EXPORT_TIP, func = function()
+        ns.FolderShare.Give(id)
+    end }
     if ns.Seeds.IsLockedFolder(id) then
         return {
             { title = L.TYPE_LOCKED_FOLDER },
             { text = L.FOLDER_LOCKED_DRAG, disabled = true, tooltip = L.FOLDER_LOCKED_TIP },
-            { text = L.FOLDER_OPEN, held = true, items = radios("open", OPENINGS, named("FOLDER_OPEN_")) },
+            edit,
+            export,
         }
     end
-    -- each held during a fight, as all that changes how the folder or its list stands (UI/Hub/Menus.lua); its name,
-    -- its icon, what of them shows and its removal are every element's (Menus.Element)
-    local entries = {}
-    -- How its list stands, in a submenu of its own, « Liste » (the review of 2026-11-20: some sixteen entries in the
-    -- folder's menu): its look, apart from its button's above (Ikar 2026-11-20: "you also have 2 affichage in folder
-    -- option, and the second has none for name only"), its flow, as many to a line, the way it opens, how.
-    local list = {
-        { text = L.FOLDER_SHOW, held = true, items = Folders.ShowEntries(id, radios("style", { "icons", "text", "names" },
-            named("FOLDER_STYLE_"))) },
-        { text = L.FOLDER_FLOW, held = true, items = radios("flow", { "horizontal", "vertical" }, named("FOLDER_FLOW_")) },
-    }
-    entries[#entries + 1] = { text = L.FOLDER_LIST, held = true, items = list }
-    -- icons or their text, as many to a line, a column when the list runs down and so named (the review of
-    -- 2026-11-20): a slider (Ikar 2026-11-20: "Ça doit être un slider avec la limite max à 25"), the list laid out again
-    -- as it moves
-    local column = Folders.Setting(id, "flow") == "vertical"
-    list[#list + 1] = { text = column and L.FOLDER_PER_COLUMN or L.FOLDER_PER_LINE, held = true, items = { { held = true, slider = {
-        min = ns.DB.PER_LINE[1], max = ns.DB.PER_LINE[2],
-        get = function()
-            return Folders.Setting(id, "perLine")
-        end,
-        set = function(n)
-            local f = all()[id]
-            if f then
-                f.perLine = n ~= DEFAULTS.perLine and n or nil
-            end
-        end,
-    } } } }
-    list[#list + 1] = { text = L.FOLDER_DIR, held = true,
-        items = radios("dir", { "upleft", "upright", "downleft", "downright" }, named("FOLDER_DIR_")) }
-    list[#list + 1] = { text = L.FOLDER_OPEN, held = true,
-        items = radios("open", OPENINGS, named("FOLDER_OPEN_")) }
-    entries[#entries + 1] = { text = L.FOLDER_DEFAULT, held = true, checked = function()
-        return all()[id] ~= nil and all()[id].default == true
-    end, func = function()
-        Folders.SetDefault(id, not (all()[id] and all()[id].default))
-    end }
-    entries[#entries + 1] = { text = L.FOLDER_OVERFLOW_HERE, held = true, tooltip = L.FOLDER_OVERFLOW_TIP, checked = function()
-        return all()[id] ~= nil and all()[id].overflow == true
-    end, func = function()
-        Folders.SetOverflow(id, not (all()[id] and all()[id].overflow))
-    end }
-    entries[#entries + 1] = { divider = true }
-    entries[#entries + 1] = { text = L.SEPARATOR_ADD, held = true, func = function()
-        ns.Separators.Create(id)
-    end }
-    entries[#entries + 1] = { text = L.MACRO_CREATE, held = true, func = function()
-        ns.Macros.New(id)
-    end }
-    entries[#entries + 1] = { text = L.NOTE_CREATE, held = true, func = function()
-        ns.Macros.New(id, nil, true)
-    end }
-    entries[#entries + 1] = ns.Macros.PasteEntry(id)
-    return entries
+    return { edit, export }
 end
 
 -- The folder as an element of the hub: its icon and its name.
@@ -1019,6 +987,11 @@ local function panel(id)
     p.Empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.Empty:SetTextColor(0.5, 0.5, 0.5)
     p.Empty:SetPoint("CENTER")
+    -- what an action bar's slot holds let go on it, between its members: an action of it, made there
+    -- (UI/Hub/Actions.lua's Drop)
+    p:SetScript("OnReceiveDrag", ns.Guarded(function()
+        ns.Actions.Drop()
+    end))
     p.KaLiShownOrHidden = function()
         ns.SafeCall(shownOrHidden, id)
     end
@@ -1249,9 +1222,10 @@ function Folders.Refill(id, name)
     end
 end
 
--- Where a list `pw` wide and `ph` high opens from button `owner`, where InfoBar put it, `dir` its way (Folders.Setting's
--- "dir"): away from the button, its side flush with the button's, kept on the screen. One in folder `host`'s list:
--- beside that list when it runs down, flush with the button's foot (opening up) or head; beyond it when it runs across,
+-- Where a list `pw` wide and `ph` high opens from button `owner`, where InfoBar put it, `dir` its way (a folder's list,
+-- "upright"): away from the button, its side flush with the button's, kept on the screen. One in folder `host`'s list:
+-- beside that list when it runs down (on its other side where the screen ends), flush with the button's foot (opening
+-- up) or head; beyond it when it runs across,
 -- flush with the button's side. Its bottom left corner, in UIParent's units; a macro's editor opens so too
 -- (UI/Hub/MacroEditor.lua).
 function Folders.Place(owner, host, dir, pw, ph)
@@ -1263,6 +1237,10 @@ function Folders.Place(owner, host, dir, pw, ph)
         local r = hp and hp.rect
         if r and Folders.Setting(host, "flow") == "vertical" then
             x0 = left and r.x0 - GAP - pw or r.x0 + r.w + GAP
+            -- no room that way at the screen's edge: on the list's other side, not over it
+            if not left and x0 + pw > UIParent:GetWidth() then
+                x0 = r.x0 - GAP - pw
+            end
             y0 = up and owner.uy - bh / 2 or owner.uy + bh / 2 - ph
         elseif r then
             x0 = left and owner.ux + bw / 2 - pw or owner.ux - bw / 2
@@ -1276,16 +1254,14 @@ function Folders.Place(owner, host, dir, pw, ph)
 end
 
 -- A point `a` along a line from where lines start and `t` across them from where they start, on the screen, in a
--- layout's frame `c` (the list's own, p.layout.frame: across, fromRight, fromFoot, x0, y0, pw, ph, edge); along it
--- alone (alongIn). No function made at each layout (the profile of 2026-11-27: two a folder, 146 KB the folders opened
--- and shut).
+-- layout's frame `c` (the list's own, p.layout.frame: across, x0, y0, ph, edge), lines starting at its top left; along
+-- it alone (alongIn). No function made at each layout (the profile of 2026-11-27: two a folder, 146 KB the folders
+-- opened and shut).
 local function pointIn(c, a, t)
     if c.across then
-        return c.fromRight and (c.x0 + c.pw - c.edge - a) or (c.x0 + c.edge + a),
-            c.fromFoot and (c.y0 + c.edge + t) or (c.y0 + c.ph - c.edge - t)
+        return c.x0 + c.edge + a, c.y0 + c.ph - c.edge - t
     end
-    return c.fromRight and (c.x0 + c.pw - c.edge - t) or (c.x0 + c.edge + t),
-        c.fromFoot and (c.y0 + c.edge + a) or (c.y0 + c.ph - c.edge - a)
+    return c.x0 + c.edge + t, c.y0 + c.ph - c.edge - a
 end
 local function alongIn(c, a)
     local ax, ay = pointIn(c, a, 0)
@@ -1310,7 +1286,7 @@ function Folders.Layout(id, members, owner)
     members = kept
     local S = Hub.IconSize()
     local icons = Folders.Setting(id, "style") == "icons"
-    local flow, per, dir = Folders.Setting(id, "flow"), Folders.Setting(id, "perLine"), Folders.Setting(id, "dir")
+    local flow, per = Folders.Setting(id, "flow"), Folders.Setting(id, "perLine")
     local cell, edge = S + 2 * PAD, inset()
     local fb = Buttons.Get(id)
     -- one standing in another folder's list (its host): open only while that one is, above it
@@ -1377,23 +1353,21 @@ function Folders.Layout(id, members, owner)
     end
     local pw, ph = w + 2 * edge, h + 2 * edge
 
-    -- away from the button the way it opens (Folders.Place)
-    local up, left = dir:sub(1, 2) == "up", dir:find("left$") ~= nil
-    local x0, y0 = Folders.Place(owner, host, dir, pw, ph)
+    -- up from the button and to the right of it (Folders.Place)
+    local x0, y0 = Folders.Place(owner, host, "upright", pw, ph)
     p:ClearAllPoints()
     p:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x0, y0)
     p:SetSize(pw, ph)
     p.rect = p.rect or {}
     p.rect.x0, p.rect.y0, p.rect.w, p.rect.h = x0, y0, pw, ph
 
-    -- Icons: the first next to the button, each line from its side, the lines outwards from it. Texts: read as a page,
-    -- from the top left whichever way the list opens, as Blizzard's menus that open upwards still read downwards (Ikar
-    -- 2026-11-20, the attributes' folder opening up from the bar: "somethings off", each title under its group; then
-    -- the emotes', opening to the left: "emote ordered weirdly", its columns from the right). A point `a` along a line
-    -- from where lines start and `t` across them from where they start, on the screen.
+    -- Read as a page, from the top left, icons and texts alike, as Blizzard's menus that open upwards still read
+    -- downwards (Ikar 2026-11-20, the attributes' folder opening up from the bar: "somethings off", each title under
+    -- its group; 2026-12-09: "alway in the direction of reading"). A point `a` along a line from where lines start and
+    -- `t` across them from where they start, on the screen.
     -- (pointIn's frame, the list's own)
     local frame = p.layout.frame
-    frame.across, frame.fromRight, frame.fromFoot = across, left and icons, up and icons
+    frame.across = across
     frame.x0, frame.y0, frame.pw, frame.ph, frame.edge = x0, y0, pw, ph, edge
     -- where each member goes, on its record: cx, cy, x (the left of one with its text); a separator's rule across its
     -- line, as long as the line is thick less its edges, `sw` x `sh`
@@ -1495,8 +1469,15 @@ function Folders.Layout(id, members, owner)
     if where and p.hideAt ~= where then
         RegisterAutoHide(p, LEAVE_DELAY)
         AddToAutoHide(p, fb)
+    elseif not where and p.hideAt then
+        -- no longer (held open by its editor, set to open otherwise): out of the game's auto-hide
+        UnregisterAutoHide(p)
     end
     p.hideAt = where or nil
+    -- its editor placed beside it, laid out open (UI/Hub/FolderEditor.lua)
+    if open and ns.FolderEditor.Current() == id then
+        ns.FolderEditor.Laid(id)
+    end
     if not open then
         for _, m in ipairs(shown) do
             if m.e.native or m.e.foreign then
@@ -1631,9 +1612,9 @@ function Folders.Text()
     local lines = {}
     for _, id in ipairs(Folders.List()) do
         local f = all()[id]
-        lines[#lines + 1] = string.format("%s: %d items, %s %s %d, %s, %s, %s%s%s%s", id, #Hub.InFolder(id),
+        lines[#lines + 1] = string.format("%s: %d items, %s %s %d, %s, %s%s%s%s%s", id, #Hub.InFolder(id),
             Folders.Setting(id, "style"), Folders.Setting(id, "flow"), Folders.Setting(id, "perLine"),
-            Folders.Setting(id, "dir"), Folders.Setting(id, "open"), Folders.Setting(id, "icon"),
+            Folders.Setting(id, "open"), Folders.Setting(id, "icon"), f.hideValues and ", no values" or "",
             f.iconOnly and ", icon only" or "", f.opened and ", open" or "",
             (f.default and ", default" or "") .. (f.overflow and ", what doesn't fit" or ""))
     end

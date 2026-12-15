@@ -35,6 +35,8 @@ While a character plays on its own settings, they stand in the settings' place a
 
 A set as a text (Core/Sets.lua) carries `{ addon, db, settings }`: `db` is the format of its settings. A text without it was written in format 1.
 
+A folder as a text (UI/Hub/FolderShare.lua, under `KaLiHUDFolder:1:`) carries `{ addon, db, folder, settings }`: `settings` holds the tables of a set with the folder's rows alone (`folders`, `macros`, `actions`, `separators`, `copies`, `items`), `folder` the id it starts from. It's read through `DB.Repaired` as a set's text is, then made anew under new ids.
+
 ## The rules
 
 1. **Opening never changes the saved table.** `DB.Open` works on a copy: the steps from the file's version to this one, then the repairs. The copy is kept only if all of them succeed. A file from a newer format, one that fails a step or a repair, or one whose version isn't a whole number from 1 up, is refused. The HUD then stays off and says why, and the file is written back exactly as it was read.

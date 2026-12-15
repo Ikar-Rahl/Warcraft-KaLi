@@ -37,8 +37,8 @@ local LIST = {
         return text or ns.G("NONE", "None"), parts
     end },
     { key = "RANGED_DAMAGE", name = function() return G("INVTYPE_RANGED", "Ranged") end, value = function()
-        -- as the sheet: its multiplier only (its GetRangedDamage leaves the bonuses out)
-        local speed, low, high, _, _, pct = ns.Plain(UnitRangedDamage("player"))
+        -- as the sheet: its multiplier only (its GetRangedDamage leaves the bonuses out); a wand's, what raises it
+        local speed, low, high, _, _, pct = Shared.Tried.Shots()
         if speed == nil then
             return nil
         elseif speed <= 0 then

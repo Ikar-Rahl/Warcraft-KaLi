@@ -276,11 +276,15 @@ function Tried.InSchool(school)
 end
 
 -- Each school's spell power with its share: the damage done by a share on that school (79), the spell power its
--- points (the game's own, its sources the line's own, Tried.Change)
+-- points (the game's own, its sources the line's own, Tried.Change); a wand's or a bow's own share none of the spells'
+-- (Tried.AttacksOf), the paladin's two-handed weapon's all the Holy's, its text's
 for _, r in ipairs({ { "ARCANE", 6 }, { "FIRE", 2 }, { "FROST", 4 }, { "NATURE", 3 }, { "SHADOW", 5 }, { "HOLY", 1 } }) do
     local s = STAT_BY_KEY["SPELLPOWER_" .. r[1]]
+    local inSchool = Tried.InSchool(r[2])
     s.dual = { share = Tried.Holder("SHARE_" .. r[1], { gear = {}, flat = { [79] = true }, percent = true, noBase = true,
-        multiplies = true, misc = Tried.InSchool(r[2]) }), gamePoints = s.total, pointsKey = s.key, plain = true }
+        multiplies = true,
+        misc = function(misc, _, spell) return inSchool(misc) and Tried.AttacksOf(spell) ~= "r" end }),
+        gamePoints = s.total, pointsKey = s.key, plain = true }
     Tried.Dual(s)
     s.tip = function() return L.STAT_DUAL_SPELLS_TIP end
 end
@@ -545,7 +549,7 @@ function Tried.DpsSum(slots)
             low, high, speed, _, _, _, unsure = Tried.Hand(slot)
         else
             if slot == 18 then
-                speed, low, high = ns.Plain(UnitRangedDamage("player"))
+                speed, low, high = Tried.Shots()
             else
                 local l1, h1, l2, h2 = ns.Plain(UnitDamage("player"))
                 local s1, s2 = ns.Plain(UnitAttackSpeed("player"))

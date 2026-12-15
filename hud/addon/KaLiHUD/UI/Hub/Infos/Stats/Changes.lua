@@ -164,6 +164,8 @@ end
 ns.On("UPDATE_SHAPESHIFT_FORM", Tried.FormChanged)
 -- (the character's own, the game told to send its alone: Infos.OnPlayer)
 Infos.OnPlayer("UNIT_LEVEL", Tried.Rethreshold)
+-- (a pet called or gone: Lone Wolf's, « p », OtherSources.lua)
+Infos.OnPlayer("UNIT_PET", Tried.Changed)
 -- (an aura's event: the auras it says were updated, its updateInfo's (UnitConstantsDocumentation's
 -- UnitAuraUpdateInfo), compared alone, Tried.Check: a buff's time renewed reads that buff alone, as the game's own
 -- aura frames read them (Blizzard_ManagedAuraContainer's ProcessUnitAuraUpdate); all of them where it says one came or

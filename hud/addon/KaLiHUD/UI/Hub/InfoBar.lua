@@ -1156,10 +1156,17 @@ function InfoBar.Start()
     bar:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
     bar:SetHeight(Hub.BarHeight())
     bar:EnableMouse(true)
+    -- what an action bar's slot holds let go on it, dragged or held by the pointer: an action of it, made there
+    -- (UI/Hub/Actions.lua's Drop)
     bar:SetScript("OnMouseUp", ns.Guarded(function(self, mouse)
         if mouse == "RightButton" then
             MenuUtil.CreateContextMenu(self, ns.HubMenus.Bar)
+        elseif mouse == "LeftButton" and GetCursorInfo() then
+            ns.Actions.Drop()
         end
+    end))
+    bar:SetScript("OnReceiveDrag", ns.Guarded(function()
+        ns.Actions.Drop()
     end))
     InfoBar.frame = bar
     makeLock()

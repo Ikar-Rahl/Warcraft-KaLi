@@ -3,7 +3,7 @@
 -- stats"). The attributes' folder opens so. A press elsewhere leaves it open, where it shuts one opening on a click; a
 -- click on its button shuts it; another folder opening shuts it still (one at a time, Ikar 2026-11-16); the pointer
 -- gone, it stays (not in the game's auto-hide); in a fight, « Fermer les dossiers en combat » shuts it once the pointer
--- has been on it and left, as one opening on a click; a login keeps it open. A folder's menu offers it.
+-- has been on it and left, as one opening on a click; a login keeps it open. A folder's editor offers it.
 local F = FakeWoW
 local L = ns.L
 login()
@@ -109,40 +109,59 @@ expect(armed and gone and infosGone and aside and kept and back and not sp:IsSho
     .. tostring(kept) .. tostring(back))
 
 -- a locked folder's way of opening is the player's all the same (Ikar 2026-11-25: "users shoudl be able to set opening
--- behaviour, even on locked folders"): its menu offers the four, its spec's ticked; « Au clic » chosen, it holds
--- through the code making the folder again (a login's Seeds.Sync), and a press elsewhere shuts it; its spec's way
--- chosen again, nothing of the player's is kept
-local locked = Folders.Menu(stats)
-local onClick, staying = find(locked, L.FOLDER_OPEN_click), find(locked, L.FOLDER_OPEN_persist)
-local ticked = staying and staying.checked() and onClick and not onClick.checked()
-if onClick then
-    onClick.func()
+-- behaviour, even on locked folders"): its editor (its menu's « Modifier… ») offers the four, its spec's ticked, the
+-- rest of it greyed; « Au clic » chosen, it holds through the code making the folder again (a login's Seeds.Sync), and
+-- a press elsewhere shuts it; its spec's way chosen again, nothing of the player's is kept
+local function editor(id)
+    local edit = find(Folders.Menu(id), L.FOLDER_EDIT)
+    if edit then
+        edit.func()
+    end
+    F.RunTimers()
+    local fe = ns.FolderEditor.Frame()
+    return fe, fe and F.DropdownMenu(fe.Opening).items or {}
 end
+local fe, ways = editor(stats)
+local onClick, staying = find(ways, L.FOLDER_OPEN_click), find(ways, L.FOLDER_OPEN_persist)
+local ticked = staying and staying.isSelected() and onClick and not onClick.isSelected()
+local greyed = fe and fe.Opening:IsEnabled() and not fe.Name:IsEnabled() and not fe.Styles.text:IsEnabled()
+    and not fe.Add:IsEnabled()
+if onClick then
+    onClick.choose()
+end
+fe:Hide()
 ns.Seeds.Sync()
 F.RunTimers()
 click(stats)
 press()
 local chosen = Folders.Setting(stats, "open") == "click" and not sp:IsShown()
+fe, ways = editor(stats)
+staying = find(ways, L.FOLDER_OPEN_persist)
 if staying then
-    staying.func()
+    staying.choose()
 end
-expect(ticked and chosen and Folders.Get(stats).open == nil and Folders.Setting(stats, "open") == "persist",
-    "a locked folder's menu doesn't offer how it opens, its spec's ticked, or the player's choice isn't kept through "
-    .. "a login, or its spec's chosen again is kept as the player's")
+fe:Hide()
+F.RunTimers()
+expect(ticked and greyed and chosen and Folders.Get(stats).open == nil and Folders.Setting(stats, "open") == "persist",
+    "a locked folder's editor doesn't offer how it opens alone, its spec's ticked, or the player's choice isn't kept "
+    .. "through a login, or its spec's chosen again is kept as the player's")
 
--- a folder's menu offers it, after « Au clic »
+-- a folder's editor offers it, after « Au clic »
 local mine = Folders.Create("Essai", false)
 ns.Hub.Changed()
 F.RunTimers()
-local persist, radios = find(Folders.Menu(mine), L.FOLDER_OPEN_persist)
+fe, ways = editor(mine)
+local persist = find(ways, L.FOLDER_OPEN_persist)
 if persist then
-    persist.func()
+    persist.choose()
 end
-expect(persist and radios[1].text == L.FOLDER_OPEN_click and radios[2] == persist
-    and Folders.Setting(mine, "open") == "persist", "a folder's menu doesn't offer to stay open after « "
+fe:Hide()
+F.RunTimers()
+expect(persist and ways[1].text == L.FOLDER_OPEN_click and ways[2] == persist
+    and Folders.Setting(mine, "open") == "persist", "a folder's editor doesn't offer to stay open after « "
     .. L.FOLDER_OPEN_click .. " »")
 click(mine)
 press()
-expect(Folders.IsOpen(mine), "a press elsewhere shuts a folder made to stay open from its menu")
+expect(Folders.IsOpen(mine), "a press elsewhere shuts a folder made to stay open from its editor")
 click(mine)
 expect(errors() == 0, "the folders that stay open err: " .. select(2, errors()))

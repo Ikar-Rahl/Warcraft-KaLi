@@ -396,14 +396,14 @@ do
         end
     end
     RATIOS.RANGED_DAMAGE = function(lines)
-        local speed, low, high = ns.Plain(UnitRangedDamage("player"))
+        local speed, low, high = Tried.Shots()
         weapon(lines, speed, low, high, 18)
         skill(lines, 18)
         Tried.SkillLines(lines, 18)
     end
     -- a wand's: the same, and what its damage is, magic, of its school (Ikar 2026-11-28, "Let's go B")
     RATIOS.WAND_DAMAGE = function(lines)
-        local speed, low, high = ns.Plain(UnitRangedDamage("player"))
+        local speed, low, high = Tried.Shots()
         weapon(lines, speed, low, high, 18)
         skill(lines, 18)
         local _, school = Tried.WandSchool(18)

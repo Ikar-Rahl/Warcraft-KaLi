@@ -1123,6 +1123,37 @@ local function click(name, button)
     F.RunScript(Buttons.Get(name), "OnClick", button)
     F.RunTimers()
 end
+-- A folder's editor (UI/Hub/FolderEditor.lua): FE.Open opens it as the player does, from its menu's « Modifier… »,
+-- and gives its frame; FE.Add its « Ajouter… » menu, as a click opens it; FE.Press a button clicked, FE.Tick a box
+-- ticked or unticked, as the game does: nothing while greyed. (One table: the main chunk holds 200 locals at most.)
+local FE = {}
+function FE.Open(id)
+    click(id, "RightButton")
+    local item = F.MenuItem(L.FOLDER_EDIT)
+    expect(item ~= nil, "a folder's menu has no « " .. L.FOLDER_EDIT .. " »")
+    if item then
+        run(item.choose)
+    end
+    F.RunTimers()
+    return ns.FolderEditor.Frame()
+end
+function FE.Add(editor)
+    F.RunScript(editor.Add, "OnClick", "LeftButton")
+    return F.lastMenu
+end
+function FE.Press(b)
+    if b:IsEnabled() then
+        F.RunScript(b, "OnClick", "LeftButton")
+    end
+    F.RunTimers()
+end
+function FE.Tick(box)
+    if box:IsEnabled() then
+        box:SetChecked(not box:GetChecked())
+        F.RunScript(box, "OnClick", "LeftButton")
+    end
+    F.RunTimers()
+end
 click("KaLiHUD_Bags", "LeftButton")
 expect(F.toggled.bags == 1, "clicking the bags doesn't open them")
 -- One right-click (Ikar 2026-11-17: "Let's focus on having a consistent right click", the Ctrl+right-click gone): on
@@ -1473,7 +1504,7 @@ do
     local spokenAt = #F.spokenClicks
     F.lastMenu = nil
     click("Spoken", "RightButton")
-    expect(F.MenuItem(L.HUB_POSITION) ~= nil and #F.spokenClicks == spokenAt,
+    expect(F.MenuItem(L.ITEM_RENAME) ~= nil and #F.spokenClicks == spokenAt,
         "unlocked, right-clicking another addon's launcher doesn't open its hub menu, or reaches its own right-click")
 end
 expect(not Drag.Begin("KaLiHUD_Location"), "the zone is dragged")
@@ -1808,15 +1839,17 @@ do
     expect(inFolder("KaLi Recipe", addons) and Hub.Entry("KaLiRecipeMinimapButton") == nil
         and F.recipeButton:GetParent() ~= Minimap and not F.recipeButton:GetParent():IsShown(),
         "an addon's map button shows besides its LDB object of the same name")
-    -- A click opens its list above it, flush with its right side: the launcher in it, the map button's icon at the icon
-    -- size, on nothing, over the list though its strata is fixed, taking the clicks on its icon only.
+    -- A click opens its list above it, flush with its left side, kept on the screen (Ikar 2026-12-09: "alway in the
+    -- direction of reading, top right"): the launcher in it, the map button's icon at the icon size, on nothing, over
+    -- the list though its strata is fixed, taking the clicks on its icon only.
     F.sounds = {}
     click(addons, "LeftButton")
     local fb = Buttons.Get(addons)
     expect(Folders.IsOpen(addons) and list and list:IsShown() and Buttons.Get("Spoken"):IsShown()
         and Buttons.Get("Spoken"):GetParent() == list, "clicking the folder doesn't open its list with the launcher in it")
-    expect(list and list.rect.y0 > fb.uy and near(list.rect.x0 + list.rect.w, fb.ux + fb:GetWidth() / 2),
-        "the list doesn't open up and to the left of its folder")
+    expect(list and list.rect.y0 > fb.uy
+        and near(list.rect.x0, math.min(fb.ux - fb:GetWidth() / 2, UIParent:GetWidth() - list.rect.w)),
+        "the list doesn't open up and to the right of its folder")
     local function pressed()
         return fb.pressed == true and fb.kaliWell ~= nil and fb.kaliWell.floor:IsShown()
     end
@@ -1839,7 +1872,8 @@ do
     raw:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 0, 0)
     expect(raw:GetPoint() == "CENTER", "another addon moving its button takes it out of the list")
     -- Icons and text, one under the other, read downwards though the list opens up (Ikar 2026-11-20: "somethings off",
-    -- the attributes' titles under their groups); a grid of icons, one a line, a column with the first next to the folder.
+    -- the attributes' titles under their groups); a grid of icons, one a line, a column read downwards too (Ikar
+    -- 2026-12-09: "alway in the direction of reading, top right").
     local f = Folders.Get(addons)
     f.style, f.flow = "text", "vertical"
     InfoBar.Refresh()
@@ -1856,16 +1890,15 @@ do
     f.style = "text"
     InfoBar.Refresh()
     expect(Buttons.Get("Spoken").Icon:IsShown(), "back to icons and text, a list's items have no icon")
-    -- opening to the left, its columns still from the left (Ikar 2026-11-20: "emote ordered weirdly")
-    f.dir, f.perLine = "upleft", 1
+    -- one a column, its columns from the left (Ikar 2026-11-20: "emote ordered weirdly")
+    f.perLine = 1
     InfoBar.Refresh()
     expect(list.cells[2] and list.cells[2].x > list.cells[1].x and near(list.cells[2].y, list.cells[1].y),
-        "a list of texts opening to the left doesn't read from the left")
-    f.dir = nil
+        "a list of texts one a column doesn't read from the left")
     f.style, f.flow, f.perLine = nil, nil, 1
     InfoBar.Refresh()
-    expect(list.cells[2] and near(list.cells[2].x, list.cells[1].x) and list.cells[2].y > list.cells[1].y,
-        "a grid of one a line isn't a column")
+    expect(list.cells[2] and near(list.cells[2].x, list.cells[1].x) and list.cells[2].y < list.cells[1].y,
+        "a grid of one a line isn't a column read downwards")
     f.perLine = nil
     click(addons, "LeftButton")
     expect(not Folders.IsOpen(addons) and not list:IsShown(), "clicking the folder again doesn't close it")
@@ -2845,18 +2878,19 @@ do
         and Hub.Entry(onBar).side == "right"
         and Buttons.Get(onBar) and Buttons.Get(onBar):IsShown() and Buttons.Get(onBar) ~= eb,
         "a pasted macro isn't a new one at the bar's right end")
-    click(folder, "RightButton")
-    paste = F.MenuItem(string.format(L.MACRO_PASTE, "Salut"))
+    -- in a folder: its editor's « Ajouter… »
+    local fe = FE.Open(folder)
+    paste = F.MenuItem(string.format(L.MACRO_PASTE, "Salut"), FE.Add(fe))
     if paste then
         run(paste.choose)
     end
     F.RunTimers()
     local inFolder = Hub.InFolder(folder)
     expect(#inFolder == 3 and Macros.Get(inFolder[3].name).text == "/dance", "a macro pasted in a folder isn't its last")
-    -- A new one from a folder's menu: in it, its editor open.
-    click(folder, "RightButton")
-    run(F.MenuItem(L.MACRO_CREATE).choose)
+    -- A new one from a folder's editor: in it, its editor open.
+    run(F.MenuItem(L.MACRO_CREATE, FE.Add(fe)).choose)
     F.RunTimers()
+    fe:Hide()
     inFolder = Hub.InFolder(folder)
     local fresh = inFolder[4] and inFolder[4].name
     expect(fresh and Macros.Get(fresh).name == L.MACRO_NEW and Editor.Current() == fresh
@@ -2879,6 +2913,297 @@ do
     Macros.Delete(voice)
     Folders.Delete(folder)
     F.RunTimers()
+end
+
+-- What an action bar's slot holds let go on the hub (Ikar 2026-12-09: "reduce the clutter in the action bars, and move
+-- all the spell, trinket usage, spell like disenchant there"; "it should have its own type, not a macro, as we it woudl
+-- be nice to have reload time with it. Then, when draging back, it shoudl be able to fill an action bar"): an action
+-- where it was let go, its icon alone, casting, using or running it on a left click by the secure button's own actions;
+-- the game's name, icon and tooltip; its cooldown on its icon. In a fight nothing is made, the pointer keeps it.
+-- Dragged while the padlock is open, on the pointer as the game's own: onto an action bar's slot it leaves the hub; let
+-- go nowhere it stays; let go on the hub it moves.
+do
+    local Actions = ns.Actions
+    local texture = C_Spell.GetSpellTexture
+    C_Spell.GetSpellTexture = function(id)
+        return id == 13262 and 136244 or nil
+    end
+    F.spellNames[13262], F.spellNames[999] = "Désenchanter", "Autre sort"
+    -- the one made (a deleted one's id is given again), and how many there are
+    local function dropped(cursor, frame)
+        local had = {}
+        for _, id in ipairs(Actions.List()) do
+            had[id] = true
+        end
+        F.cursor = cursor
+        F.RunScript(frame, "OnReceiveDrag")
+        F.RunTimers()
+        local list, made = Actions.List(), nil
+        for _, id in ipairs(list) do
+            made = made or not had[id] and id or nil
+        end
+        return made, #list
+    end
+    local function tipOf(b)
+        GameTooltip:Hide()
+        F.RunScript(b, "OnEnter")
+        local tip = table.concat(F.tooltip.lines, "\n")
+        F.RunScript(b, "OnLeave")
+        return tip
+    end
+    local _, before = dropped(nil, InfoBar.frame)
+    -- Disenchant from the spellbook (its place in the book, the book, its id), let go on the bar
+    F.cursorX, F.cursorY = 700, 10
+    local target = Drag.Target(700, 10)
+    local side = target and target.side
+    local spell, count = dropped({ "spell", 12, "spell", 13262 }, InfoBar.frame)
+    local a, b = Actions.Get(spell), Buttons.Get(spell)
+    local shownName, shownIcon, shownValue = Hub.Shows(spell)
+    expect(count == before + 1 and a and a.spell == 13262 and a.name == "Désenchanter" and F.cursor == nil
+        and Hub.Entry(spell) and Hub.Entry(spell).side == side and Actions.Object(spell).icon == 136244
+        and not ns.Macros.Get(spell) and not shownName and shownIcon and not shownValue,
+        "a spell let go on the bar isn't an action of it, named and dressed as it, its icon alone, where it was let go")
+    F.ranMacros = {}
+    click(spell, "LeftButton")
+    expect(b and b:GetAttribute("*type1") == "spell" and b:GetAttribute("spell") == 13262 and F.ranMacros[1]
+        and F.ranMacros[1].spell == 13262, "an action doesn't cast its spell by its id")
+    local tip = tipOf(b)
+    expect(tip:find("spell:13262", 1, true) and tip:find(string.format(L.TYPE_LINE, L.TYPE_SPELL), 1, true)
+        and tip:find(L.HINT_HUB_MENU, 1, true),
+        "a spell's action hasn't the spell's own tooltip, its type a spell, and its menu: " .. tip)
+    -- its cooldown, the game's duration of it; none, cleared; without the game's durations, its start and length
+    F.spellCooldowns[13262] = { start = 100, duration = 30 }
+    F.Fire("SPELL_UPDATE_COOLDOWN")
+    local swipe = b.Cooldown and b.Cooldown.swipe
+    expect(swipe and swipe.duration and swipe.duration.length == 30, "an action's spell's cooldown isn't shown")
+    F.spellCooldowns[13262] = nil
+    F.Fire("SPELL_UPDATE_COOLDOWN")
+    expect(b.Cooldown and b.Cooldown.swipe == nil, "an action's spell's cooldown over stays shown")
+    -- its countdown's numbers as the game's « countdownForCooldowns » says, turned off and on again since it was made
+    local numbered = b.Cooldown and b.Cooldown.noNumbers == false
+    SetCVar("countdownForCooldowns", "0")
+    local off = b.Cooldown and b.Cooldown.noNumbers == true
+    SetCVar("countdownForCooldowns", "1")
+    expect(numbered and off and b.Cooldown.noNumbers == false,
+        "an action's countdown doesn't follow the game's « countdownForCooldowns » once its button is made")
+    local durations = C_Spell.GetSpellCooldownDuration
+    C_Spell.GetSpellCooldownDuration = nil
+    F.spellCooldowns[13262] = { start = 100, duration = 30 }
+    F.Fire("SPELL_UPDATE_COOLDOWN")
+    swipe = b.Cooldown and b.Cooldown.swipe
+    C_Spell.GetSpellCooldownDuration = durations
+    F.spellCooldowns[13262] = nil
+    F.Fire("SPELL_UPDATE_COOLDOWN")
+    expect(swipe and swipe.start == 100 and swipe.duration == 30,
+        "an action's spell's cooldown isn't shown from its start and length")
+    -- the Hearthstone from the bags, let go on that action's button: named as the game names it, else by its link,
+    -- its quality's icon out of it; used by its id; its cooldown; an object
+    local link = "|cffffffff|Hitem:6948::::::::80:::::|h[Pierre de foyer "
+        .. "|A:Professions-ChatIcon-Quality-Tier3:17:15::1|a]|h|r"
+    F.itemCounts[6948] = 3
+    local item = dropped({ "item", 6948, link }, b)
+    local ib = Buttons.Get(item)
+    F.ranMacros = {}
+    click(item, "LeftButton")
+    tip = tipOf(ib)
+    F.itemCooldowns[6948] = { start = 50, duration = 900 }
+    F.Fire("BAG_UPDATE_COOLDOWN")
+    swipe = ib.Cooldown and ib.Cooldown.swipe
+    F.itemCooldowns[6948] = nil
+    F.Fire("BAG_UPDATE_COOLDOWN")
+    expect(Actions.Get(item) and Actions.Get(item).item == 6948 and Actions.Get(item).name == "Pierre de foyer"
+        and ib:GetAttribute("*type1") == "item" and F.ranMacros[1] and F.ranMacros[1].item == "item:6948"
+        and tip:find("item:6948", 1, true) and swipe and swipe.start == 50 and swipe.duration == 900
+        and ib.Cooldown.swipe == nil and tip:find(string.format(L.TYPE_LINE, L.TYPE_OBJECT), 1, true),
+        "an item's action isn't named as it, or doesn't use it by its id, or show its cooldown, or isn't an object")
+    -- how many the player has, its value (Ikar 2026-12-09: "value of object shoudl be numebr of available"), by its
+    -- icon: read again as the bags change; during a fight, once it's over; hidden at will
+    local counts = { F.Shows(ib) }
+    F.itemCounts[6948] = 2
+    F.Fire("BAG_UPDATE_DELAYED")
+    F.RunTimers()
+    counts[2] = F.Shows(ib)
+    F.EnterCombat()
+    F.itemCounts[6948] = 1
+    F.Fire("BAG_UPDATE_DELAYED")
+    F.RunTimers()
+    counts[3] = F.Shows(ib)
+    F.LeaveCombat()
+    F.RunTimers()
+    counts[4] = F.Shows(ib)
+    Hub.SetShows(item, "value", false)
+    F.RunTimers()
+    counts[5] = F.Shows(ib)
+    local hidden = Actions.Get(item).hideValue == true and not select(3, Hub.Shows(item))
+    Hub.SetShows(item, "value", true)
+    F.RunTimers()
+    expect(table.concat(counts, ",") == "3,2,2,1," and hidden and Actions.Get(item).hideValue == nil
+        and F.Shows(ib) == "1", "an item's action's count isn't its value, read again as the bags change, after a "
+        .. "fight, hidden at will: " .. table.concat(counts, ","))
+    -- (a folder's record, which has no value, takes no choice of it)
+    local weapons = ns.Folders.ByRole("weapons")
+    Hub.SetShows(weapons, "value", false)
+    expect(ns.Folders.Get(weapons).hideValue == nil, "a folder's record takes a choice of its value, which it hasn't")
+    -- a toy the player has, an item to the pointer: used as a toy, an object with no count
+    F.toys[64488], F.itemNames[64488] = true, "La fille de l'aubergiste"
+    local toy = dropped({ "item", 64488, "|cff0070dd|Hitem:64488|h[La fille de l'aubergiste]|h|r" }, InfoBar.frame)
+    F.ranMacros = {}
+    click(toy, "LeftButton")
+    tip = tipOf(Buttons.Get(toy))
+    expect(Actions.Get(toy) and Actions.Get(toy).toy == 64488 and not Actions.Get(toy).item
+        and Actions.Get(toy).name == "La fille de l'aubergiste" and F.ranMacros[1] and F.ranMacros[1].toy == 64488
+        and tip:find("toy:64488", 1, true) and tip:find(string.format(L.TYPE_LINE, L.TYPE_OBJECT), 1, true)
+        and not select(3, Hub.Shows(toy)), "a toy's action isn't one, or doesn't use it as a toy, or isn't an object")
+    -- one of the game's macros from its window: run by name, its cooldown what it casts; a macro
+    F.macroCasts.Monture = { spell = 13262 }
+    local game = dropped({ "macro", 1 }, InfoBar.frame)
+    local gb = Buttons.Get(game)
+    F.spellCooldowns[13262] = { start = 100, duration = 30 }
+    F.Fire("SPELL_UPDATE_COOLDOWN")
+    swipe = gb.Cooldown and gb.Cooldown.swipe
+    F.spellCooldowns[13262] = nil
+    F.Fire("SPELL_UPDATE_COOLDOWN")
+    F.macroCasts.Monture = nil
+    tip = tipOf(gb)
+    expect(Actions.Get(game) and Actions.Get(game).macro == "Monture" and Actions.Get(game).name == "Monture"
+        and gb:GetAttribute("*type1") == "macro" and gb:GetAttribute("macro") == "Monture" and swipe
+        and tip:find(string.format(L.TYPE_LINE, L.TYPE_MACRO), 1, true),
+        "a game's macro let go on the bar doesn't run it by name, or show what it casts' cooldown, or isn't a macro")
+    -- anything else stays held; in a fight, nothing is made and the spell stays held
+    local _, n = dropped({ "mount", 5 }, InfoBar.frame)
+    expect(n == before + 4 and F.cursor ~= nil, "a mount let go on the bar made something, or left the pointer")
+    F.EnterCombat()
+    _, n = dropped({ "spell", 12, "spell", 13262 }, InfoBar.frame)
+    F.LeaveCombat()
+    expect(n == before + 4 and F.cursor ~= nil, "a spell let go in a fight made an action, or left the pointer")
+    F.cursor = nil
+    -- the padlock shut, its right-click the hub's menu: what of it shows, never its name nor its icon changed (Ikar
+    -- 2026-12-09: "no change icon or rename on them"), whatever asks; its deletion, asked nothing, undone
+    Hub.Rename(spell, "Autre")
+    Hub.SetIcon(spell, KaLiHUDDev.ns.ICONS[2][1])
+    Hub.PickIcon(spell)
+    F.RunTimers()
+    local own = Actions.Get(spell).name == "Désenchanter" and Actions.Get(spell).icon == nil
+        and not ns.db.items[spell].label and not ns.db.items[spell].icon and Actions.Object(spell).icon == 136244
+        and ns.IconPicker.Current() ~= spell
+    ns.IconPicker.Close()
+    click(spell, "RightButton")
+    expect(own and F.MenuItem(L.LOOK) and not F.MenuItem(L.ITEM_RENAME) and not F.MenuItem(L.ITEM_ICON),
+        "an action's name or icon can be changed")
+    local remove = F.MenuItem(L.ACTION_DELETE)
+    if remove then
+        run(remove.choose)
+        F.RunTimers()
+    end
+    local gone = not Actions.Get(spell) and not Hub.Entry(spell) and b:GetAttribute("*type1") == nil
+    run(ns.History.Undo)
+    F.RunTimers()
+    expect(remove and gone and Actions.Get(spell) and Hub.Entry(spell) and b:GetAttribute("*type1") == "spell",
+        "an action isn't deleted from its right-click's menu, or doesn't come back from the undo")
+
+    -- Dragged, the padlock open: on the pointer as the game's own, its button running nothing meanwhile
+    Hub.SetLocked(false)
+    F.RunTimers()
+    F.cursorX, F.cursorY = 700, 300
+    local off = Drag.Target(700, 300) == nil
+    expect(off, "the test's place off the hub's is one of them")
+    F.RunScript(b, "OnDragStart")
+    local held = { GetCursorInfo() }
+    expect(held[1] == "spell" and held[4] == 13262 and b:GetAttribute("*type1") == nil,
+        "an action dragged isn't on the pointer as the game's own, or its button still casts")
+    -- let go on an action bar's empty slot (its OnReceiveDrag, then the drag's end): there, gone from the hub
+    PlaceAction(5)
+    F.RunScript(b, "OnDragStop")
+    F.RunTimers()
+    local slot = F.actionSlots[5]
+    expect(slot and slot[1] == "spell" and slot[4] == 13262 and F.cursor == nil and not Actions.Get(spell)
+        and not Hub.Entry(spell), "an action let go on an action bar's slot isn't there, or stays on the hub")
+    run(ns.History.Undo)
+    F.RunTimers()
+    F.actionSlots[5] = nil
+    expect(Actions.Get(spell) and Hub.Entry(spell) and b:GetAttribute("*type1") == "spell",
+        "an action moved onto an action bar doesn't come back from the undo")
+    -- taken off the pointer elsewhere (the character's sheet) while another slot changed (a macro's icon, a stance):
+    -- on no action bar, it stays (the review of 2026-12-10)
+    F.actionSlots[7] = { "spell", 0, "spell", 999 }
+    F.RunScript(b, "OnDragStart")
+    F.Fire("ACTIONBAR_SLOT_CHANGED", 7)
+    F.cursor = nil
+    F.RunScript(b, "OnDragStop")
+    F.RunTimers()
+    F.actionSlots[7] = nil
+    expect(Actions.Get(spell) and Hub.Entry(spell) and b:GetAttribute("*type1") == "spell",
+        "an action taken off the pointer elsewhere, as another action bar's slot changed, is gone from the hub")
+    -- nor as a slot that held it already changed (the trinket put on, a stance: the review of 2026-12-11)
+    F.actionSlots[8] = { "spell", 0, "spell", 13262 }
+    F.RunScript(b, "OnDragStart")
+    F.Fire("ACTIONBAR_SLOT_CHANGED", 8)
+    F.cursor = nil
+    F.RunScript(b, "OnDragStop")
+    F.RunTimers()
+    F.actionSlots[8] = nil
+    expect(Actions.Get(spell) and Hub.Entry(spell) and b:GetAttribute("*type1") == "spell",
+        "an action taken off the pointer elsewhere, as a slot that held it already changed, is gone from the hub")
+    -- onto a slot holding another spell: swapped, that one on the pointer, made an action as it's let go on the bar
+    F.actionSlots[6] = { "spell", 0, "spell", 999 }
+    F.RunScript(ib, "OnDragStart")
+    F.RunScript(ib, "OnDragStop")
+    PlaceAction(6)
+    F.RunTimers()
+    local swapped = F.cursor and F.cursor[4] == 999 and not Actions.Get(item) and F.actionSlots[6]
+        and F.actionSlots[6][2] == 6948
+    F.cursorX, F.cursorY = 700, 10
+    local other = dropped(F.cursor, InfoBar.frame)
+    expect(swapped and Actions.Get(other) and Actions.Get(other).spell == 999 and F.cursor == nil,
+        "an action let go on a full slot isn't swapped with what stood there, which the bar then takes")
+    F.actionSlots[6] = nil
+    -- let go nowhere: back where it stood, the pointer let go, its button casting again; its next click a click, the
+    -- one that ended the drag not on it (its button stayed where it stood)
+    F.cursorX, F.cursorY = 700, 300
+    local was = ns.DeepCopy(ns.db.items[spell])
+    F.RunScript(b, "OnDragStart")
+    F.RunScript(b, "OnDragStop")
+    F.RunTimers()
+    F.lastMenu = nil
+    click(spell, "RightButton")
+    local menu = F.MenuItem(L.ACTION_DELETE) ~= nil
+    F.lastMenu = nil
+    F.ranMacros = {}
+    click(spell, "LeftButton")
+    local now = ns.db.items[spell]
+    expect(Actions.Get(spell) and F.cursor == nil and b:GetAttribute("*type1") == "spell" and F.ranMacros[1] and menu
+        and now and now.side == was.side and now.order == was.order and now.pos == was.pos,
+        "an action let go nowhere doesn't stay where it stood, or keeps the pointer, or its next click is lost")
+    -- let go on the bar (its OnReceiveDrag before the drag's end): moved there, nothing made, the pointer let go
+    _, before = dropped(nil, InfoBar.frame)
+    F.cursorX, F.cursorY = 400, 10
+    target = Drag.Target(400, 10)
+    local toSide = target and target.side
+    F.RunScript(b, "OnDragStart")
+    F.RunScript(InfoBar.frame, "OnReceiveDrag")
+    F.RunScript(b, "OnDragStop")
+    F.RunTimers()
+    _, n = dropped(nil, InfoBar.frame)
+    now = ns.db.items[spell]
+    expect(toSide and n == before and F.cursor == nil and Actions.Get(spell) and now and now.side == toSide
+        and toSide ~= was.side, "an action let go on the bar isn't moved there alone")
+    -- a fight starting while it's dragged: back, the pointer let go
+    F.RunScript(b, "OnDragStart")
+    F.EnterCombat()
+    Drag.Cancel()
+    F.LeaveCombat()
+    F.RunTimers()
+    expect(F.cursor == nil and Actions.Get(spell) and b:GetAttribute("*type1") == "spell",
+        "an action dragged as a fight starts keeps the pointer, or doesn't come back")
+    Hub.SetLocked(true)
+    F.RunTimers()
+    for _, id in ipairs({ spell, item, toy, game, other }) do
+        Actions.Delete(id)
+    end
+    F.RunTimers()
+    F.spellNames[13262], F.spellNames[999], F.toys[64488], F.itemNames[64488] = nil, nil, nil, nil
+    F.itemCounts[6948] = nil
+    C_Spell.GetSpellTexture = texture
 end
 
 -- ---------- The bar's other items, their folders, separators and notes ----------
@@ -5722,14 +6047,14 @@ do
             "a drop down a list isn't marked by a rule between the two")
         -- in columns, the one the pointer is in, by its far edge too, though the next column's member be nearer by its
         -- middle (Ikar 2026-11-20: "it switch to the right column too early, when the cursor is still on the left")
-        -- (opening right, the next column on the right, as the Attributes'; the column's first named long, so the
-        -- second's middle lies far from the column's far edge)
+        -- (the next column on the right; the column's first named long, so the second's middle lies far from the
+        -- column's far edge)
         local folder, long = Folders.Get(emotes), ns.Macros.Get(inE[1].name)
-        local perWas, dirWas, nameWas = folder.perLine, folder.dir, long.name
+        local perWas, nameWas = folder.perLine, long.name
         long.name = "Une émote au nom vraiment très long"
         ns.Macros.Refresh(inE[1].name)
         Hub.Changed()
-        folder.perLine, folder.dir = 2, "upright"
+        folder.perLine = 2
         InfoBar.Refresh()
         local inLeft = Folders.DropTarget(d1.ux, d1.uy, "KaLiHUD_Junk")
         drop = inLeft and Folders.DropTarget(inLeft.x + inLeft.w / 2 + 2, d2.uy, "KaLiHUD_Junk")
@@ -5739,7 +6064,7 @@ do
         long.name = nameWas
         ns.Macros.Refresh(inE[1].name)
         Hub.Changed()
-        folder.perLine, folder.dir = perWas, dirWas
+        folder.perLine = perWas
         InfoBar.Refresh()
         Folders.Get(emotes).flow = "horizontal"
         InfoBar.Refresh()
@@ -5932,8 +6257,10 @@ do
     ns.db.options.folderCombatClose = true
     InfoBar.Refresh()
     expect(stays, "the option off, a folder opening on a click shuts once left in a fight")
-    click(emotes, "RightButton")
-    run(F.MenuItem(L.SEPARATOR_ADD).choose)
+    local fe = FE.Open(emotes)
+    run(F.MenuItem(L.SEPARATOR_ADD, FE.Add(fe)).choose)
+    F.RunTimers()
+    fe:Hide()
     F.RunTimers()
     local after = Hub.InFolder(emotes)
     local added = after[#after]
@@ -5966,8 +6293,8 @@ do
     run(function()
         local first = inEmotes[2].name
         local mb = Buttons.Get(first)
-        local dir = Folders.Setting(emotes, "dir")
-        local up, left = dir:sub(1, 2) == "up", dir:find("left$") ~= nil
+        -- (every list opening up and to the right)
+        local up = true
         Folders.SetOpen(emotes, true)
         InfoBar.Refresh()
         Editor.Open(first)
@@ -5975,7 +6302,9 @@ do
         local w = ed:GetWidth()
         local point, _, _, x, y = ed:GetPoint()
         local r = ep.rect or {}
-        local beside = ep:IsShown() and r.x0 and (left and near(x + w, r.x0 - 3) or not left and near(x, r.x0 + r.w + 3))
+        -- (on the list's left where the screen ends past its right)
+        local room = r.x0 and r.x0 + r.w + 3 + w <= UIParent:GetWidth()
+        local beside = ep:IsShown() and r.x0 and (room and near(x, r.x0 + r.w + 3) or not room and near(x + w, r.x0 - 3))
         local level = up and point == "BOTTOMLEFT" and near(y, mb.uy - mb:GetHeight() / 2)
             or not up and point == "TOPLEFT" and near(y, mb.uy + mb:GetHeight() / 2)
         expect(beside and level, "the editor of a macro in an open list isn't beside the list, level with its button: "
@@ -5985,7 +6314,7 @@ do
         Editor.Open(first)
         point, _, _, x, y = ed:GetPoint()
         local fw, fh = eb:GetWidth(), eb:GetHeight()
-        local where = (left and near(x + w, eb.ux + fw / 2) or not left and near(x, eb.ux - fw / 2))
+        local where = near(x, math.min(eb.ux - fw / 2, UIParent:GetWidth() - w))
             and (up and point == "BOTTOMLEFT" and near(y, eb.uy + fh / 2 + 3)
                 or not up and point == "TOPLEFT" and near(y, eb.uy - fh / 2 - 3))
         expect(not ep:IsShown() and where, "the editor of a macro in a shut list isn't where that list would open: "
@@ -6149,7 +6478,7 @@ do
     local id = Folders.Create("Essai")
     Hub.Insert(id, "left", 1)
     local f = Folders.Get(id)
-    f.style, f.flow, f.dir = "text", "vertical", "upright"
+    f.style, f.flow = "text", "vertical"
     local members = { "KaLiHUD_Attr_STRENGTH", "KaLiHUD_Attr_EXPERTISE", "KaLiHUD_Attr_HEALTH" }
     local before = {}
     for i, name in ipairs(members) do
@@ -6162,31 +6491,21 @@ do
     Folders.SetOpen(id, true)
     InfoBar.Refresh()
 
-    -- as many to a line: a slider, 1 to 25, in the folder's menu; set as it moves, the list laid out again; handed
-    -- back to the menu's pool with nothing of ours left on it
-    click(id, "RightButton")
+    -- as many to a line: a slider, 1 to 25, in the folder's editor; set as it moves, the list laid out again
+    local fe = FE.Open(id)
+    local slider = fe.PerLine
     -- (a list running down: a line is a column, and so named, the review of 2026-11-20)
-    local per = F.MenuItem(L.FOLDER_PER_COLUMN)
-    expect(per and F.MenuItem(L.FOLDER_PER_LINE) == nil and F.MenuItem(L.FOLDER_PER_COLUMN, F.MenuItem(L.FOLDER_LIST) or { items = {} }),
-        "a folder's list running down counts « par ligne », or its count isn't under « Liste »")
-    local entry = per and per.items[1]
-    local frame = entry and entry.kind == "template" and F.MenuFrame(entry)
-    local slider = frame and frame.kaliSlider
-    expect(slider and slider.minValue == 1 and slider.maxValue == 25 and slider:GetValue() == Folders.Setting(id, "perLine")
-        and frame:GetWidth() > 100 and slider:IsShown() and slider:IsSliderEnabled(),
-        "a folder's count to a line isn't a slider from 1 to 25 in its menu")
-    if slider then
-        slider:SetValue(25)
-        F.RunTimers()
-        expect(Folders.Get(id).perLine == 25 and ns.DB.PER_LINE[2] == 25, "the slider's 25 isn't the folder's count")
-        slider:SetValue(1)
-        F.RunTimers()
-        expect(Folders.Get(id).perLine == 1, "the slider's 1 isn't the folder's count")
-        F.MenuRelease(entry, frame)
-        slider:SetValue(7)
-        expect(Folders.Get(id).perLine == 1 and not slider:IsShown(), "a slider handed back to the menu still sets the folder")
-        f.perLine = nil
-    end
+    expect(fe.PerLabel:GetText() == L.FOLDER_PER_COLUMN and slider.minValue == 1 and slider.maxValue == 25
+        and slider:GetValue() == Folders.Setting(id, "perLine") and slider:IsSliderEnabled(),
+        "a folder's count to a line isn't a slider from 1 to 25 in its editor, or a list running down counts « par ligne »")
+    slider:SetValue(25)
+    F.RunTimers()
+    expect(Folders.Get(id).perLine == 25 and ns.DB.PER_LINE[2] == 25, "the slider's 25 isn't the folder's count")
+    slider:SetValue(1)
+    F.RunTimers()
+    expect(Folders.Get(id).perLine == 1, "the slider's 1 isn't the folder's count")
+    fe:Hide()
+    f.perLine = nil
     -- a saved count up to 25 kept, past it put right
     expect(ns.DB.PER_LINE[1] == 1 and ns.DB.PER_LINE[2] == 25, "a folder's count isn't kept from 1 to 25")
 
@@ -6243,17 +6562,11 @@ do
     Separators.SetStartsLine(sep, false)
     InfoBar.Refresh()
 
-    -- the folder's values aligned on its list's right, those that say nothing in grey, each a box of its « Affichage »
-    click(id, "RightButton")
-    local align, dim = F.MenuItem(L.FOLDER_ALIGN), F.MenuItem(L.FOLDER_DIM)
-    local shows
-    for _, e in ipairs((F.MenuItem(L.FOLDER_LIST) or { items = {} }).items) do
-        shows = shows or (e.text == L.FOLDER_SHOW and F.MenuItem(L.FOLDER_ALIGN, e) and e)
-    end
-    expect(align and dim and align.kind == "checkbox" and dim.kind == "checkbox" and shows,
-        "« Affichage » has no box for the values")
-    choose(align)
-    choose(dim)
+    -- the folder's values aligned on its list's right, those that say nothing in grey, each a box of its editor
+    fe = FE.Open(id)
+    FE.Tick(fe.Align)
+    FE.Tick(fe.Dim)
+    fe:Hide()
     InfoBar.Refresh()
     local function rightOf(b)
         return b.ux + b:GetWidth() / 2
@@ -6283,7 +6596,9 @@ do
         and Buttons.Split({ type = "launcher", label = "x", text = "y" }) == nil,
         "a data source's name and value aren't its label and the rest")
     -- aligned off: the text as it comes, its value with it
-    choose(align)
+    fe = FE.Open(id)
+    FE.Tick(fe.Align)
+    fe:Hide()
     InfoBar.Refresh()
     expect(not strength.Value:IsShown() and strength.Text:GetText():find("110", 1, true), "values set apart, the box off")
 
@@ -6451,7 +6766,8 @@ do
     expect(choose(bar(redoText("move", bags))) and same(state(), s1), "a move done again isn't as it was done")
     choose(bar(undoText("move", bags)))
 
-    -- Making: a folder from the bar's menu, a separator and a macro from its own; each undone, the last first.
+    -- Making: a folder from the bar's menu, then a separator and a macro from its editor, one action with all done
+    -- there (History.Begin); each undone, the last first.
     choose(bar(L.FOLDER_CREATE))
     F.popupText = "Essai d'annulation"
     if F.popup then
@@ -6461,24 +6777,25 @@ do
     local test = Folders.List()[#Folders.List()]
     local named = test and Folders.Get(test).name == "Essai d'annulation"
     expect(named and History.Count() == 1, "a folder made from the bar's menu isn't one action to undo")
-    click(test, "RightButton")
-    choose(F.MenuItem(L.SEPARATOR_ADD))
-    click(test, "RightButton")
-    choose(F.MenuItem(L.MACRO_CREATE))
+    local fe = FE.Open(test)
+    choose(F.MenuItem(L.SEPARATOR_ADD, FE.Add(fe)))
+    choose(F.MenuItem(L.MACRO_CREATE, FE.Add(fe)))
     local macro = Hub.InFolder(test)[2] and Hub.InFolder(test)[2].name
+    local meanwhile = History.Count()
+    fe:Hide()
+    F.RunTimers()
     local s2 = state()
-    expect(macro and Macros.Get(macro) and ns.MacroEditor.Current() == macro and History.Count() == 3,
-        "a separator and a macro made in a folder aren't an action each")
-    choose(bar(undoText("create", L.MACRO_NEW)))
-    expect(not Macros.Get(macro) and ns.MacroEditor.Current() == nil and Buttons.Get(macro):GetAttribute("*type1") == nil,
-        "an undone macro stays, its editor open, or its button runs")
-    choose(bar(undoText("create", L.SEPARATOR)))
+    expect(macro and Macros.Get(macro) and ns.MacroEditor.Current() == macro and meanwhile == 1 and History.Count() == 2,
+        "a separator and a macro made in a folder's editor aren't one action with all done there")
+    choose(bar(undoText("edit", "Essai d'annulation")))
+    expect(not Macros.Get(macro) and #Hub.InFolder(test) == 0 and ns.MacroEditor.Current() == nil
+        and Buttons.Get(macro):GetAttribute("*type1") == nil,
+        "an undone editor leaves its macro or its separator, the macro's editor open, or its button runs")
     choose(bar(undoText("create", "Essai d'annulation")))
     expect(same(state(), s0) and Folders.Get(test) == nil and not Buttons.Get(test):IsShown(),
-        "undoing the three doesn't leave the bar as before them")
-    for _, label in ipairs({ "Essai d'annulation", L.SEPARATOR, L.MACRO_NEW }) do
-        choose(bar(redoText("create", label)))
-    end
+        "undoing the two doesn't leave the bar as before them")
+    choose(bar(redoText("create", "Essai d'annulation")))
+    choose(bar(redoText("edit", "Essai d'annulation")))
     expect(same(state(), s2) and Folders.Get(test) and Buttons.Get(test):IsShown(),
         "done again, the folder, its separator and its macro aren't back as made")
 
@@ -6557,7 +6874,7 @@ do
     local why = F.MenuItem(L.FOLDER_LOCKED_DRAG, menu)
     local renaming, iconing = F.MenuItem(L.ITEM_RENAME, menu), F.MenuItem(L.ITEM_ICON, menu)
     expect(why and not why:IsEnabled() and F.MenuItem(L.ITEM_REMOVE, menu) and renaming and not renaming:IsEnabled()
-        and iconing and not iconing:IsEnabled() and not F.MenuItem(L.FOLDER_LIST, menu)
+        and iconing and not iconing:IsEnabled() and F.MenuItem(L.FOLDER_EDIT, menu) and not F.MenuItem(L.FOLDER_OPEN, menu)
         and not F.MenuItem(L.MACRO_CREATE, menu) and not F.MenuItem(L.SEPARATOR_ADD, menu),
         "a locked folder's menu changes it, or doesn't say why it can't")
     expect(ns.HubMenus.TypeOf(stats) == L.TYPE_LOCKED_FOLDER and ns.HubMenus.TypeOf(Folders.Default()) == L.TYPE_FOLDER,
@@ -8895,18 +9212,18 @@ do
             expect(crowded() == 0 and unfittedCount() > before,
                 "a place grown past what the bar has left runs over its neighbours: " .. crowded())
             readout.text = "12"
-            -- the folder that takes it is any the player says: a box in each folder's menu, as for where new addons land
-            F.RunScript(Buttons.Get(mine), "OnClick", "RightButton")
-            local box = F.MenuItem(L.FOLDER_OVERFLOW_HERE)
-            expect(box and box.kind == "checkbox" and not box.isSelected(), "a folder's menu has no box for what doesn't fit")
-            if box then
-                run(box.choose)
-                F.RunTimers()
-                expect(Folders.Overflow() == mine and Folders.Get(home).overflow == nil and InfoBar.Unfitted()[NATIVE.CALENDAR] == mine,
-                    "a folder's box ticked doesn't make it the one that takes what doesn't fit")
-                Folders.SetOverflow(home, true)
-                F.RunTimers()
-            end
+            -- the folder that takes it is any the player says: a box in each folder's editor, as for where new addons
+            -- land
+            local fe = FE.Open(mine)
+            expect(fe.Overflow:IsEnabled() and not fe.Overflow:GetChecked(), "a folder's editor has no box for what doesn't fit")
+            FE.Tick(fe.Overflow)
+            fe:Hide()
+            F.RunTimers()
+            expect(Folders.Overflow() == mine and Folders.Get(home).overflow == nil
+                and InfoBar.Unfitted()[NATIVE.CALENDAR] == mine,
+                "a folder's box ticked doesn't make it the one that takes what doesn't fit")
+            Folders.SetOverflow(home, true)
+            F.RunTimers()
             -- room again: each back on the bar, the folder's button gone with nothing to hold, but while arranging
             uncrowd()
             expect(unfittedCount() == 0 and crowded() == 0 and InfoBar.Placed(home) == nil and not Buttons.Get(home):IsShown()
@@ -8931,18 +9248,17 @@ do
                 "a folder of the player's told to take what doesn't fit, holding nothing, leaves the bar")
             expect(InfoBar.Placed(home) == nil and not Buttons.Get(home):IsShown(),
                 "« Suite », another folder told to take what doesn't fit, shows on the bar holding nothing")
-            -- « Suite » has no reset (Ikar 2026-11-23: "no reset"): its menu's box makes it the folder that takes what
+            -- « Suite » has no reset (Ikar 2026-11-23: "no reset"): its editor's box makes it the folder that takes what
             -- doesn't fit again.
             Hub.SetLocked(false)
             F.RunTimers()
             F.RunScript(Buttons.Get(home), "OnClick", "RightButton")
-            local box = F.MenuItem(L.FOLDER_OVERFLOW_HERE)
-            expect(box ~= nil and F.MenuItem(ns.G("RESET", "Réinitialiser")) == nil,
-                "« Suite » has a reset, or not the box that makes it take what doesn't fit")
-            if box then
-                run(box.choose)
-                F.RunTimers()
-            end
+            expect(F.MenuItem(ns.G("RESET", "Réinitialiser")) == nil, "« Suite » has a reset")
+            fe = FE.Open(home)
+            expect(fe.Overflow:IsEnabled(), "« Suite »'s editor has no box that makes it take what doesn't fit")
+            FE.Tick(fe.Overflow)
+            fe:Hide()
+            F.RunTimers()
             expect(Folders.Overflow() == home and Folders.Get(spare).overflow == nil,
                 "« Suite »'s box doesn't make it the folder that takes what doesn't fit again")
             Hub.SetLocked(true)
@@ -8971,6 +9287,12 @@ do
         if home then
             Hub.Insert(home, "right", 1)
         end
+        -- (its list with room to open to the right, so the layout moves it: the folder at the side's inner end)
+        local at
+        for i, e in ipairs(Hub.Side("right")) do
+            at = e.name == mine and i or at
+        end
+        Hub.Insert(mine, "right", #Hub.Side("right") + 1)
         F.RunTimers()
         local mb, panel, fb = Buttons.Get(macro), Folders.Panel(mine), Buttons.Get(mine)
         Hub.SetLocked(false)
@@ -9004,6 +9326,7 @@ do
         F.LeaveCombat()
         F.RunTimers()
         expect(Hub.IsLocked() and mb:GetAttribute("*type2") == "macro", "the padlock shut for a fight opens again after it")
+        Hub.Insert(mine, "right", at)
         Macros.Delete(macro)
         F.RunTimers()
     end

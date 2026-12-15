@@ -452,19 +452,20 @@ for _, case in ipairs({ { 941, "MOVESPEED" }, { 21670, "ARMORPEN" }, { 19344, "H
 end
 
 -- the physical damage's own changes on the hands (Tried.Physical; Ikar 2026-11-26: "would degat infliger change weapon
--- DPS ?"): a share of each hit, item 19337's +100 % on every school, and points on each, item 5206's +1 physical
+-- DPS ?"): a share of each hit, item 211815's +5 % of all damage, and points on each, item 5206's +1 physical (till
+-- 2026-12-15 item 19337, the Black Book, whose +100 % are its user's pet's)
 local low, high = UnitDamage("player")
-drunk(19337)
+drunk(211815)
 seen()
-local doubled = text("MAINHAND_DAMAGE")
+local harder = text("MAINHAND_DAMAGE")
 gone()
 drunk(5206)
 local sharper = text("MAINHAND_DAMAGE")
 gone()
-expect(doubled == object("MAINHAND_DAMAGE").label .. " " .. BLUE .. math.floor(low * 2) .. "-" .. math.ceil(high * 2)
-    .. "|r" and sharper == object("MAINHAND_DAMAGE").label .. " " .. BLUE .. math.floor(low + 1) .. " - "
+expect(harder == object("MAINHAND_DAMAGE").label .. " " .. BLUE .. math.floor(low * 1.05) .. " - "
+    .. math.ceil(high * 1.05) .. "|r" and sharper == object("MAINHAND_DAMAGE").label .. " " .. BLUE .. math.floor(low + 1) .. " - "
     .. math.ceil(high + 1) .. "|r", "the main hand doesn't follow the physical damage's share or points tried: "
-    .. doubled .. " / " .. sharper)
+    .. harder .. " / " .. sharper)
 
 -- a character with mana: the chest's intellect, spirit and mana every 5 s on its mana and its regeneration
 local powerType, powerMax, manaRegen = UnitPowerType, UnitPowerMax, GetManaRegen

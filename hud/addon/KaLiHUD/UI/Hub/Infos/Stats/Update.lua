@@ -283,12 +283,12 @@ end, nil, 1)
 -- gone (UNIT_AURA: a chance, a haste or a regeneration changes with no other event), talents, gear, the quiver's
 -- arrows (BAG_UPDATE), the level; with the power's kind, the form, the skills, the fight's end; a weapon's oil or
 -- stone put on or worn off (WEAPON_ENCHANT_CHANGED, WEAPON_SLOT_CHANGED: the buff frame's own, Blizzard_BuffFrame's
--- BuffFrame.lua; till 2026-11-27 its sources' lines followed it at the next event).
+-- BuffFrame.lua; till 2026-11-27 its sources' lines followed it at the next event); a pet called or gone (UNIT_PET).
 Infos.Updates(update, {
     "PLAYER_ENTERING_WORLD", "UNIT_STATS", "UNIT_AURA", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
     "UNIT_ATTACK_POWER", "UNIT_RANGED_ATTACK_POWER", "UNIT_DAMAGE", "UNIT_RANGEDDAMAGE", "UNIT_ATTACK_SPEED",
     "UNIT_ATTACK", "UNIT_SPELL_HASTE", "UNIT_RESISTANCES", "UNIT_LEVEL", "COMBAT_RATING_UPDATE", "SPELL_POWER_CHANGED",
     "PLAYER_DAMAGE_DONE_MODS", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
     "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_SHAPESHIFT_FORM", "SKILL_LINES_CHANGED",
-    "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED",
+    "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED", "UNIT_PET",
 })

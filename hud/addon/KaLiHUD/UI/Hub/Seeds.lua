@@ -88,8 +88,7 @@ local VALUES = { stats = "dim", statistics = "dim", reputations = "align", weapo
     reagents = "align" }
 Seeds.STATS_PER_LINE = 16
 for i, spec in ipairs(FOLDERS) do
-    spec.index, spec.style, spec.flow, spec.iconOnly, spec.perLine, spec.dir = i, "text", "vertical", true, PER_LINE,
-        "upright"
+    spec.index, spec.style, spec.flow, spec.iconOnly, spec.perLine = i, "text", "vertical", true, PER_LINE
     spec.locked = true
     spec.align, spec.dim = VALUES[spec.role] and true or nil, VALUES[spec.role] == "dim" or nil
     if spec.role == "stats" then
@@ -111,7 +110,7 @@ local SPECS = {
         flow = "vertical", perLine = EMOTES_PER_LINE, side = "right", at = 2, locked = true },
     addons = { role = "addons", name = function() return L.FOLDER_ADDONS end, side = "right", at = 1, keeps = true },
     overflow = { role = "overflow", name = function() return L.FOLDER_OVERFLOW end, icon = "uitools-icon-chevron-right",
-        style = "text", flow = "vertical", perLine = PER_LINE, dir = "upleft", iconOnly = true, side = "right", at = 1,
+        style = "text", flow = "vertical", perLine = PER_LINE, iconOnly = true, side = "right", at = 1,
         keeps = true, overflow = true },
 }
 for _, spec in ipairs(FOLDERS) do
@@ -138,7 +137,6 @@ function Seeds.Register(spec, contents)
         error("Seeds.Register: " .. tostring(spec.role) .. " is one of KaLi HUD's own")
     end
     spec.style, spec.flow, spec.perLine = spec.style or "text", spec.flow or "vertical", spec.perLine or PER_LINE
-    spec.dir = spec.dir or "upright"
     if spec.iconOnly == nil then
         spec.iconOnly = true
     end
@@ -220,7 +218,7 @@ end
 
 -- The settings a spec gives a folder; how it opens not among them, the player's (its spec's way the folder's
 -- default: UI/Hub/Folders.lua's defaultOf).
-local SETTINGS = { "icon", "style", "flow", "perLine", "dir", "iconOnly", "nameOnly", "align", "dim" }
+local SETTINGS = { "icon", "style", "flow", "perLine", "iconOnly", "nameOnly", "align", "dim" }
 
 -- Folder f as `spec` makes it: its name, icon and settings, what the spec doesn't say the folders' default.
 local function settle(f, spec)
@@ -228,8 +226,7 @@ local function settle(f, spec)
         f[key] = nil
     end
     f.name = spec.name()
-    f.icon, f.style, f.flow, f.perLine, f.dir, f.iconOnly = spec.icon, spec.style, spec.flow, spec.perLine, spec.dir,
-        spec.iconOnly
+    f.icon, f.style, f.flow, f.perLine, f.iconOnly = spec.icon, spec.style, spec.flow, spec.perLine, spec.iconOnly
     f.align, f.dim = spec.align, spec.dim
 end
 

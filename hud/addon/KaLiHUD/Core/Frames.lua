@@ -377,12 +377,14 @@ function Frames.RoundShape()
 end
 
 -- Whether another addon has the map, whichever (Ikar 2026-12-09, after the bars found by their buttons: "could we have
--- a similar treatments for them ?"): one that shapes it (its own GetMinimapShape: SexyMap, FlareUI's square map), or
--- one that took it out of Blizzard's cluster (a farming HUD, while it's on). The plate leaves the map to it then, and
--- the HUD doesn't dress it. Nothing allocated: asked every frame in Edit Mode.
+-- a similar treatments for them ?"): one that gives it a shape of its own (what its GetMinimapShape answers: FlareUI's
+-- square map), or one that took it out of Blizzard's cluster (SexyMap, a farming HUD while it's on). One that answers
+-- round, or nothing, has left it as it is: FlareUI 7.3.10 defines GetMinimapShape even with its own map off (Ikar
+-- 2026-12-15: "we have just lost the map from kali hud"). The plate leaves the map to it then, and the HUD doesn't
+-- dress it. Nothing allocated: asked every frame in Edit Mode.
 function Frames.MapAway()
-    local shape, map = _G.GetMinimapShape, _G.Minimap
-    if shape ~= nil and shape ~= Frames.RoundShape then
+    local shape, map = ns.Call(_G.GetMinimapShape), _G.Minimap
+    if shape ~= nil and shape ~= "ROUND" then
         return true
     end
     if type(map) ~= "table" then

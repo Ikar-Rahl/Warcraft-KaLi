@@ -51,13 +51,13 @@ end
 -- applied it (the review of 2026-11-19). (The chat's trigger words are no setting either: each character's own, kept
 -- apart, `chatWords`, which no set holds.)
 local STATE = { chatFolded = true, meterFolded = true, slotsLocked = true }
--- The tables the bar's undo doesn't follow (UI/Hub/History.lua's own are the six others), which a set that fails
+-- The tables the bar's undo doesn't follow (UI/Hub/History.lua's own are the seven others), which a set that fails
 -- half way puts back itself.
 local UNFOLLOWED = { "buttonsLeft", "statusPlaces", "seeds" }
 local BAR = { infoBar = true, infoSize = true, infoSpacing = true, copper = true, bagsFree = true }
 local TABLES = {
     status = { "statusPlaces" },
-    bar = { "items", "folders", "macros", "separators", "copies", "buttonsLeft", "seeds" },
+    bar = { "items", "folders", "macros", "separators", "copies", "actions", "buttonsLeft", "seeds" },
 }
 -- What is no setting either, in a row: whether a folder's list is open; which of a toggle macro's buttons is on, which
 -- its commands made so (the review of 2026-12-07: a set's put back the icon of what was no longer on). Neither kept in

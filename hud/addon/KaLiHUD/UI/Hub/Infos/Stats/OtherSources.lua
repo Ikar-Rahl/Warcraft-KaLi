@@ -48,19 +48,25 @@ end
 local WEAPONS = { { 0, 16 }, { 1, 17 }, { 2, 18 } }
 
 -- Whether a spell that isn't an aura the game applies counts now (Data/Effects.lua's EFFECT_NEEDS): an item of its kind
--- in a weapon's slot or the off hand (a weapon's specialisation, a shield's talent), its form or none of those it
--- leaves out (a druid's bear, a warrior's stance), a form by its number less one in the masks (GetShapeshiftFormID).
+-- in a weapon's slot or the off hand (a weapon's specialisation, a shield's talent; the off hand's alone for one of its
+-- inventory types: Furious Precision), its form or none of those it leaves out (a druid's bear, a warrior's stance), a
+-- form by its number less one in the masks (GetShapeshiftFormID); no pet (Lone Wolf). One that has « a » never does: it
+-- is on the character when the game has it among its auras, read as one (a talent one casts, Mortal Strike, Death Wish,
+-- Shadowform; an item's bonus in some zones alone; Ikar 2026-12-15, "any other mistake like that ?").
 local function needsMet(spell)
     local needs = ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell]
     for need in (needs or ""):gmatch("[^;]+") do
         local kind, a, b, c, d = need:match("^(%a):(%d+):(%d+):?(%d*):?(%d*)$")
         a, b, c, d = tonumber(a), tonumber(b), tonumber(c) or 0, tonumber(d) or 0
-        if kind == "i" then
+        if kind == "a" or kind == "p" and UnitExists("pet") then
+            return false
+        elseif kind == "i" then
             local found = false
             for _, w in ipairs(WEAPONS) do
                 local link = wornLink(w[2])
                 local class, subclass = itemKind(link or "")
-                if link and class == a and (b == 0 or (type(subclass) == "number" and hasBit(b, subclass))) then
+                if link and class == a and (c == 0 or w[2] == 17)
+                    and (b == 0 or (type(subclass) == "number" and hasBit(b, subclass))) then
                     found = true
                 end
             end
@@ -78,6 +84,38 @@ local function needsMet(spell)
         end
     end
     return true
+end
+
+-- The attacks a spell counts for by the weapon it needs: "r" a ranged weapon's shots (bows 2, guns 3, thrown 16,
+-- crossbows 18, wands 19), worn all the time and no spell cast with it; "m" a melee weapon's blows, "ms" where any of
+-- them will do (the paladin's Conviction, « all spells and attacks »); false for any. The mage's and the priest's Wand
+-- Specialization, the hunter's Ranged Weapon Specialization: on every school in the data, their texts « with Wands »,
+-- « with ranged weapons » (Ikar 2026-12-15: "I see +13% damage to all school spells, why ?"); a scope's chance to hit,
+-- the same on the melee's. The game says each weapon's own (GetHitModifier, GetRangedHitModifier). Known once for each.
+local RANGED_KINDS, ANY_MELEE = { 2, 3, 16, 18, 19 }, 173555
+local attacksOf = {}
+function Tried.AttacksOf(spell)
+    local v = attacksOf[spell]
+    if v == nil then
+        v = false
+        local all = tonumber(((ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell]) or ""):match("^i:2:(%d+)")) or 0
+        local melee = all
+        for _, kind in ipairs(RANGED_KINDS) do
+            melee = hasBit(all, kind) and melee - 2 ^ kind or melee
+        end
+        if all > 0 and melee == 0 then
+            v = "r"
+        elseif all > 0 and melee == all then
+            v = all == ANY_MELEE and "ms" or "m"
+        end
+        attacksOf[spell] = v
+    end
+    return v
+end
+-- Whether a spell counts for a kind of attack ("m", "r", "s").
+function Tried.CountsFor(spell, channel)
+    local v = Tried.AttacksOf(spell)
+    return not v or v:find(channel, 1, true) ~= nil
 end
 
 -- A talent's value for one of its spell's effects at its rank (Data/Effects.lua's TALENT_POINTS, the trait's own curve:
@@ -343,8 +381,27 @@ function Tried.TalentName(t)
     return iconed(spellIcon(talent.spell), talent.name) .. " ("
         .. string.format(G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), talent.rank, talent.ranks) .. ")"
 end
+-- (the shaman's Spirit Weapons, 16268: its threat lowered « while Rockbiter Weapon is not active », raised as much
+-- while it is, which the data says in no field: Rockbiter's spells those Elemental Weapons raises, SPELL_SHARES)
+local SPIRIT_WEAPONS = 16268
+function Tried.Rockbiter()
+    for _, w in ipairs(WEAPONS) do
+        local enchants = C_Item and ns.Call(C_Item.GetWeaponEnchantInfo, w[1])
+        for _, e in pairs(type(enchants) == "table" and enchants or Tried.NONE) do
+            local gives = type(e) == "table" and e.hasEnchant and e.enchantID and ns.ENCHANTS
+                and ns.ENCHANTS[e.enchantID]
+            for spell in (gives or ""):gmatch("s:(%d+)") do
+                if ns.SPELL_SHARES and ns.SPELL_SHARES[tonumber(spell)] then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
 function Tried.TalentValue(_, _, index, _, fixed, t)
-    return talentValue(t.talent, index, fixed)
+    local v = talentValue(t.talent, index, fixed)
+    return v and t.talent.spell == SPIRIT_WEAPONS and Tried.Rockbiter() and -v or v
 end
 function Tried.PassiveName(_, spell)
     return iconed(spellIcon(spell), spellName(spell)) .. " " .. G("PASSIVE_PARENS", "(Passive)")
@@ -395,7 +452,11 @@ local function addSpell(t, spell, name, valueOf, into, why)
             -- a rating: the value's own among those its mask names, worth what an item's is
             local rating = spec.rating and spec.rating(t.channel)
             way, scale = rating and hasBit(misc, rating - 1) and "flat" or nil, t.perPoint
-        elseif way and spec.misc and not spec.misc(misc, kind) then
+        elseif way and spec.misc and not spec.misc(misc, kind, spell) then
+            way = nil
+        end
+        -- (a ranged weapon's or a melee one's own, on the other's attacks or the spells': none of them)
+        if way and spec.channel and not Tried.CountsFor(spell, t.channel) then
             way = nil
         end
         -- a speed's kind of how the character moves now alone (speedRole: running, mounted, swimming)

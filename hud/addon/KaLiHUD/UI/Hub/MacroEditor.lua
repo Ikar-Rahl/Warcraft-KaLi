@@ -779,10 +779,9 @@ local function place(macroId)
         return
     end
     local dir
-    if at ~= macroId then
-        dir = Folders.Setting(at, "dir")
-    elseif host then
-        dir = Folders.Setting(host, "dir")
+    if at ~= macroId or host then
+        -- as every folder's list opens
+        dir = "upright"
     else
         dir = (owner.uy < UIParent:GetHeight() / 2 and "up" or "down")
             .. (owner.ux > UIParent:GetWidth() / 2 and "left" or "right")

@@ -72,3 +72,51 @@ expect(value("HEALDONE") == "+" .. P(0.32),
 F.auras.HELPFUL[1], F.talents = nil, {}
 F.Fire("PLAYER_TALENT_UPDATE")
 refresh()
+
+-- Each school's damage by a share: a wand's talent (the mage's Wand Specialization, +13 % « with Wands ») isn't the
+-- spells', a wand worn (Ikar 2026-12-15: "I see +13% damage to all school spells, why ?"), nor the hunter's for the
+-- ranged weapons, a bow worn; Power Infusion's +20 % is, alone; the paladin's two-handed +2 % is the Holy's, its text's,
+-- with the weapon, and no other school's.
+local SCHOOLS = { "ARCANE", "FIRE", "FROST", "NATURE", "SHADOW", "HOLY" }
+local function wear(slot, subclass, talent, rank, ranks, name)
+    F.itemIDs[slot], F.items[3100 + slot] = 3100 + slot, { class = 2, subclass = subclass }
+    F.talents, F.spellNames[talent] = { { spell = talent, rank = rank, ranks = ranks } }, name
+    F.Fire("PLAYER_EQUIPMENT_CHANGED", slot, false)
+    F.Fire("PLAYER_TALENT_UPDATE")
+    refresh()
+end
+local function bare(slot)
+    F.itemIDs[slot], F.items[3100 + slot], F.talents = nil, nil, {}
+    F.Fire("PLAYER_EQUIPMENT_CHANGED", slot, true)
+    F.Fire("PLAYER_TALENT_UPDATE")
+    refresh()
+end
+local without = {}
+for _, school in ipairs(SCHOOLS) do
+    without[school] = value("SPELLPOWER_" .. school)
+end
+for _, w in ipairs({ { 19, 6057, 1, 2, "Spécialisation Baguette" },
+    { 2, 19507, 1, 5, "Spécialisation Armes à distance" } }) do
+    wear(18, w[1], w[2], w[3], w[4], w[5])
+    for _, school in ipairs(SCHOOLS) do
+        local card = hover("SPELLPOWER_" .. school)
+        expect(value("SPELLPOWER_" .. school) == without[school] and not card:find(w[5], 1, true),
+            w[5] .. " counts for the " .. school .. " spells: " .. value("SPELLPOWER_" .. school) .. " / " .. card)
+    end
+end
+wear(18, 19, 6057, 1, 2, "Spécialisation Baguette")
+F.auras.HELPFUL[1] = { name = "Infusion de puissance", spellId = 10060 }
+refresh()
+t = hover("SPELLPOWER_FROST")
+expect(value("SPELLPOWER_FROST"):find("+" .. P(0.2), 1, true) and t:find("Infusion de puissance", 1, true),
+    "Power Infusion's +20 % isn't the frost spells' alone, a wand's talent beside it: " .. value("SPELLPOWER_FROST")
+    .. " / " .. t)
+F.auras.HELPFUL[1] = nil
+bare(18)
+local main, mainItem = F.itemIDs[16], F.items[3116]
+wear(16, 8, 20111, 1, 3, "Spécialisation Arme 2M")
+expect(value("SPELLPOWER_HOLY"):find("+" .. P(0.02), 1, true) and value("SPELLPOWER_FIRE") == without.FIRE,
+    "the paladin's two-handed weapon's +2 % isn't the Holy's alone: " .. value("SPELLPOWER_HOLY") .. " / "
+    .. value("SPELLPOWER_FIRE"))
+bare(16)
+F.itemIDs[16], F.items[3116] = main, mainItem

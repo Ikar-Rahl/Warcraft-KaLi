@@ -65,8 +65,12 @@ ALLOWED_GLOBALS = {
     "KaLiHUDHolder", "KaLiHUDEditModeDialog", "KaLiHUD_BagBarToggle", "KaLiHUDIconPicker",
     "KaLiHUD_Binding", "BINDING_HEADER_KALIHUD", "BINDING_NAME_KALIHUD_UNDO", "BINDING_NAME_KALIHUD_REDO",
 }
-# GameTooltip's own, which Blizzard's Lua calls but neither defines nor documents (NumLines: TooltipUtil.lua's).
-checks.configure(ADDONS=ROOT / "hud/addon", NEEDS_FILE=NEEDS_FILE, ALLOWED_GLOBALS=ALLOWED_GLOBALS, ENGINE_METHODS={"AddDoubleLine", "IsOwned", "NumLines"})
+# GameTooltip's own, which Blizzard's Lua calls but neither defines nor documents (NumLines: TooltipUtil.lua's;
+# SetSpellByID and SetItemByID: the totem bar's and the spell flyout's; SetToyByItemID: the toy box's; an action's
+# here).
+checks.configure(ADDONS=ROOT / "hud/addon", NEEDS_FILE=NEEDS_FILE, ALLOWED_GLOBALS=ALLOWED_GLOBALS,
+                 ENGINE_METHODS={"AddDoubleLine", "IsOwned", "NumLines", "SetItemByID", "SetSpellByID",
+                                 "SetToyByItemID"})
 lupa, rel = checks.lupa, checks.rel
 ADDONS = checks.ADDONS
 # The dialog whose texts the labels' check measures, and what opens it and the options page after a login alone.

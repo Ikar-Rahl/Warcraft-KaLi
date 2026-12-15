@@ -812,12 +812,6 @@
    "part": "smoke"
   }
  },
- "folder lists: the columns of texts opening to the left from the right": {
-  "hud": {
-   "at": "a list of texts opening to the left doesn't read from the left",
-   "part": "smoke"
-  }
- },
  "folders: a bundled one deleted before not listed to make again": {
   "hud": {
    "at": "« Add-ons » renamed isn't offered to make again, or isn't made",
@@ -2144,18 +2138,6 @@
    "part": "smoke"
   }
  },
- "per line: a slider handed back to the menu still sets its folder": {
-  "hud": {
-   "at": "a slider handed back to the menu still sets the folder",
-   "part": "smoke"
-  }
- },
- "per line: no slider in the folder's menu": {
-  "hud": {
-   "at": "a folder's count to a line isn't a slider from 1 to 25 in its menu",
-   "part": "smoke"
-  }
- },
  "per line: the folders' count up to 12 again": {
   "hud": {
    "at": "a folder's count to a line isn't a slider from 1 to 25 in its menu",
@@ -2454,9 +2436,9 @@
    "part": "smoke"
   }
  },
- "review D03: a folder's menu has no box for what doesn't fit": {
+ "review D03: a folder's editor's box for what doesn't fit does nothing": {
   "hud": {
-   "at": "a folder's menu has no box for what doesn't fit",
+   "at": "a folder's box ticked doesn't make it the one that takes what doesn't fit",
    "part": "smoke"
   }
  },
@@ -2731,12 +2713,6 @@
    "part": "smoke"
   }
  },
- "review: a list running down counts « par ligne »": {
-  "hud": {
-   "at": "a folder's list running down counts « par ligne », or its count isn't under « Liste »",
-   "part": "smoke"
-  }
- },
  "review: a marker's right-click not on the ground": {
   "hud": {
    "at": "expect(commands[1] == \"/readycheck\" and commands[2] == \"/countdown 10\" and commands[3] == \"/tm 8\"",
@@ -2829,12 +2805,6 @@
  "review: the expertise's sources not read": {
   "hud": {
    "at": "the expertise's rating or the parry of its level isn't said:",
-   "part": "smoke"
-  }
- },
- "review: the folder's list settings among its other entries": {
-  "hud": {
-   "at": "a folder's list running down counts « par ligne », or its count isn't under « Liste »",
    "part": "smoke"
   }
  },

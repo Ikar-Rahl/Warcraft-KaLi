@@ -1,6 +1,6 @@
 -- Another addon's map (Ikar 2026-12-09, after the bars found by their buttons: "let's go for 1"), whichever, by no
 -- name (Core/Frames.lua, Frames.MapAway): one that takes it out of Blizzard's cluster for a while (a farming HUD), or
--- one that shapes it (its own GetMinimapShape: SexyMap, FlareUI's square map). The HUD doesn't dress it then, nor
+-- one that shapes it (what its GetMinimapShape answers: FlareUI's square map). The HUD doesn't dress it then, nor
 -- touches its shape or its mask, and the plate is drawn without the dome (Ikar: "if there is no minimap, there should
 -- be no dome no ?"), the freeze keeping the map's place; one made meanwhile is made again as the map comes back.
 local F = FakeWoW
@@ -139,4 +139,35 @@ GetMinimapShape = nil
 relog()
 expect(Plate.Frozen() == frozenAt and taken("MinimapCluster") and dressed(),
     "the map addon switched off, the map isn't the plate's again at the login")
+
+-- An addon that defines GetMinimapShape and leaves the map round, Blizzard's (FlareUI 7.3.10 with its own map off;
+-- Ikar 2026-12-15: "we have just lost the map from kali hud"): the map the plate's, its function left in place; a
+-- freeze made without the map, taking that addon for the map's, made again with it at the login.
+local function theirRound()
+    return "ROUND"
+end
+local without = Plate.Frozen()
+without.mapAway = true
+for i = #without.frames, 1, -1 do
+    if without.frames[i].key == "MinimapCluster" then
+        table.remove(without.frames, i)
+    end
+end
+ns.db.options.minimap = false
+Plate.Request()
+F.RunTimers()
+expect(not ns.Minimap.Owned() and GetMinimapShape == nil, "setup: the map given back, no shape of the HUD's left")
+GetMinimapShape = theirRound
+ns.db.options.minimap = true
+relog()
+expect(Plate.Frozen().mapAway == false and record("MinimapCluster") and taken("MinimapCluster") and dressed(),
+    "an addon that says the map is round has the map taken from the plate")
+expect(GetMinimapShape == theirRound, "an addon's own GetMinimapShape, answering round, replaced by the HUD's")
+ns.db.options.minimap = false
+Plate.Request()
+F.RunTimers()
+expect(not ns.Minimap.Owned() and GetMinimapShape == theirRound,
+    "the map given back, another addon's GetMinimapShape gone with it")
+ns.db.options.minimap = true
+GetMinimapShape = nil
 expect(errors() == 0, "errors: " .. select(2, errors()))

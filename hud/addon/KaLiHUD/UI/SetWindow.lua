@@ -364,6 +364,16 @@ local function take()
     if taker.shared then
         return
     end
+    -- another text than a set's (a folder's, UI/Hub/FolderShare.lua): its own taker says what's wrong with it
+    if taker.taking then
+        local wrong = taker.taking(taker.Box:GetText())
+        if wrong then
+            taker.Wrong:SetText(wrong)
+        else
+            taker:Hide()
+        end
+        return
+    end
     local settings, why = Sets.Read(taker.Box:GetText())
     if not settings then
         taker.Wrong:SetText(L["SET_IMPORT_" .. why])
@@ -467,12 +477,14 @@ local function buildTaker()
     end
 end
 
--- The window in one of its two ways: its title and its words, the text in its box, its buttons.
-local function openTaker(title, hint, shared)
+-- The window in one of its two ways: its title and its words, the text in its box, its buttons; to take another
+-- text than a set's, what takes it (Window.AskText).
+local function openTaker(title, hint, shared, taking)
     if not taker then
         buildTaker()
     end
     taker:Hide()
+    taker.taking = taking
     taker.Title:SetText(title)
     taker.Hint:SetText(hint)
     taker.Wrong:SetText("")
@@ -512,6 +524,21 @@ end
 -- The settings as they are, shared without being kept as a set first.
 function Window.ShareCurrent()
     return Window.Share(L.SET_CURRENT, Sets.Capture())
+end
+
+-- Another text than a set's in the same window (a folder's, UI/Hub/FolderShare.lua): `text` to copy, under `title`.
+function Window.ShowText(title, text)
+    openTaker(title, L.SET_SHARE_HINT, text)
+end
+
+-- Another text to paste: `taking(text)` takes it, and gives back what's wrong with it, the window staying; nothing once
+-- taken, the window shut. Not in a fight.
+function Window.AskText(title, hint, taking)
+    if ns.CombatRefused() then
+        return false
+    end
+    openTaker(title, hint, nil, taking)
+    return true
 end
 
 -- ---------- The one picked ----------

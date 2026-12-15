@@ -60,7 +60,10 @@ UI\Hub\Folders.lua
 UI\Hub\IconPicker.lua
 UI\Hub\Macros.lua
 UI\Hub\MacroEditor.lua
+UI\Hub\FolderEditor.lua
+UI\Hub\FolderShare.lua
 UI\Hub\Separators.lua
+UI\Hub\Actions.lua
 UI\Hub\Seeds.lua
 UI\Hub\Collect.lua
 UI\Hub\Natives.lua

@@ -311,7 +311,9 @@ Folders.Get(mine).style = nil
 Hub.SetShows(GOLD, "icon", true)
 Hub.SetShows(GOLD, "name", false)
 
--- What others draw (Blizzard's calendar), what a locked folder holds: all greyed, saying why. A separator: none.
+-- What others draw (Blizzard's calendar), what a locked folder holds: all greyed, saying why; in a folder, nothing of how
+-- it shows, which its folder says (Ikar 2026-12-09: "The affichage ... of an element inside a folder make no sense"). A
+-- separator: none.
 local calendar = ns.Natives.NAME.CALENDAR
 Hub.Insert(calendar, "left", 1)
 F.RunTimers()
@@ -326,8 +328,8 @@ for _, e in ipairs(Hub.InFolder(Folders.ByRole("stats"))) do
     end
 end
 n, i, rename = entries(held and held.name)
-expect(held and n and not n:IsEnabled() and says(n, L.FOLDER_LOCKED_TIP) and rename and not rename:IsEnabled(),
-    "what a locked folder holds can change how it shows, or its menu doesn't say why not")
+expect(held and not n and not i and rename and not rename:IsEnabled() and says(rename, L.FOLDER_LOCKED_TIP),
+    "what a locked folder holds can be renamed, or its menu says how it shows, or doesn't say why not")
 local sep = ns.Separators.Make({})
 Hub.InsertIntoFolder(sep, mine)
 F.RunTimers()

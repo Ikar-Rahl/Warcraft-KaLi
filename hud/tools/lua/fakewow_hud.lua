@@ -323,6 +323,12 @@ end
 function GameTooltip:SetSpellByID(spell)
     F.tooltip.lines[#F.tooltip.lines + 1] = "spell:" .. tostring(spell)
 end
+function GameTooltip:SetItemByID(item)
+    F.tooltip.lines[#F.tooltip.lines + 1] = "item:" .. tostring(item)
+end
+function GameTooltip:SetToyByItemID(item)
+    F.tooltip.lines[#F.tooltip.lines + 1] = "toy:" .. tostring(item)
+end
 function GameTooltip:NumLines()
     return #F.tooltip.lines
 end
@@ -1206,9 +1212,107 @@ local function modified(frame, name, button)
     end
 end
 
+-- What the pointer holds, as GetCursorInfo gives it: { "spell", its place in the spellbook, the book, its id },
+-- { "item", its id, its link }, { "macro", its index }; nil for nothing. ClearCursor lets it go; the game's windows'
+-- own pickups put there what they're given (a toy an item, as the toy box's), an unknown macro nothing.
+F.cursor = nil
+function GetCursorInfo()
+    if F.cursor then
+        return unpack(F.cursor)
+    end
+end
+function ClearCursor()
+    F.cursor = nil
+end
+local function itemLink(id)
+    return "|cffffffff|Hitem:" .. id .. "::::::::80:::::|h[" .. tostring(F.itemNames[id] or id) .. "]|h|r"
+end
+C_Spell = C_Spell or {}
+C_Spell.PickupSpell = function(spell)
+    F.cursor = { "spell", 0, "spell", spell }
+end
+C_Item.PickupItem = function(item)
+    F.cursor = { "item", item, itemLink(item) }
+end
+C_ToyBox = C_ToyBox or {}
+C_ToyBox.PickupToyBoxItem = function(item)
+    F.cursor = { "item", item, itemLink(item) }
+end
+function PickupMacro(macro)
+    local index = type(macro) == "number" and macro or GetMacroIndexByName(macro)
+    F.cursor = index ~= 0 and GetMacroInfo(index) and { "macro", index } or nil
+end
+-- The toys the player has, by item id.
+F.toys = {}
+function PlayerHasToy(item)
+    return F.toys[item] == true
+end
+-- An action bar's slots, as PlaceAction fills them: what the pointer holds goes in, what stood there comes onto it
+-- (the game's swap), and ACTIONBAR_SLOT_CHANGED says which.
+F.actionSlots = {}
+function PlaceAction(slot)
+    local held, there = F.cursor, F.actionSlots[slot]
+    F.actionSlots[slot], F.cursor = held, there
+    F.Fire("ACTIONBAR_SLOT_CHANGED", slot)
+end
+-- What a slot holds, as the game says it: its kind and its id (a spell's, an item's, a macro's index); a macro's name.
+function GetActionInfo(slot)
+    local t = F.actionSlots[slot]
+    if not t then
+        return nil
+    elseif t[1] == "spell" then
+        return "spell", t[4], "spell"
+    end
+    return t[1], t[2]
+end
+C_ActionBar = C_ActionBar or {}
+C_ActionBar.GetActionText = function(slot)
+    local t = F.actionSlots[slot]
+    if t and t[1] == "macro" then
+        return (GetMacroInfo(t[2]))
+    end
+end
+-- Cooldowns, by spell and by item: { start, duration }. A spell's duration object, as the game gives one for any spell
+-- it knows of (F.spellNames), its length 0 with none.
+F.spellCooldowns, F.itemCooldowns = {}, {}
+C_Spell.GetSpellCooldownDuration = function(spell)
+    if F.spellNames[spell] then
+        local cd = F.spellCooldowns[spell]
+        return { spell = spell, length = cd and cd.duration or 0 }
+    end
+end
+C_Spell.GetSpellCooldown = function(spell)
+    local cd = F.spellCooldowns[spell]
+    return { startTime = cd and cd.start or 0, duration = cd and cd.duration or 0, isEnabled = true,
+        isActive = cd ~= nil, modRate = 1 }
+end
+C_Item.GetItemCooldown = function(item)
+    local cd = F.itemCooldowns[item]
+    return cd and cd.start or 0, cd and cd.duration or 0, true
+end
+-- What a game's macro casts or uses now, by its name: F.macroCasts[name] = { spell } or { item }.
+F.macroCasts = {}
+function GetMacroSpell(index)
+    local name = GetMacroInfo(index)
+    return name and F.macroCasts[name] and F.macroCasts[name].spell
+end
+function GetMacroItem(index)
+    local name = GetMacroInfo(index)
+    local item = name and F.macroCasts[name] and F.macroCasts[name].item
+    if item then
+        return F.itemNames[item], itemLink(item)
+    end
+end
+C_CVar.GetCVarBool = function(name)
+    return F.cvars[name] == "1"
+end
+-- the countdown on cooldowns, the game's default
+F.cvars.countdownForCooldowns = "1"
+
 -- A secure action button's click, as SecureActionButton_OnClick has it for an addon's: its "useOnKeyDown" attribute,
 -- else the ActionButtonUseKeyDown CVar, says whether the press or the release acts (a test's click is the release); a
--- macro run is recorded in F.ranMacros, { macro = name } or { text = commands }.
+-- macro run is recorded in F.ranMacros, { macro = name } or { text = commands }, a spell cast, an item or a toy used
+-- too, { spell = its attribute }, { item = its attribute }, { toy = its attribute }.
 F.ranMacros = {}
 local function secureAction(self, button, down)
     local onDown = self.attributes.useOnKeyDown
@@ -1226,6 +1330,12 @@ local function secureAction(self, button, down)
         local text = not macro and modified(self, "macrotext", button)
         if macro or text then
             F.ranMacros[#F.ranMacros + 1] = { macro = macro, text = text }
+        end
+    end
+    for _, kind in ipairs({ "spell", "item", "toy" }) do
+        local what = modified(self, "type", button) == kind and modified(self, kind, button)
+        if what then
+            F.ranMacros[#F.ranMacros + 1] = { [kind] = what }
         end
     end
 end
@@ -1545,6 +1655,22 @@ function CreateFrame(kind, name, parent, template)
     -- InputBoxInstructionsTemplate's grey line while empty (InputBoxTemplates.xml)
     if template == "InputBoxInstructionsTemplate" then
         frame.Instructions = frame:CreateFontString()
+    end
+    -- a cooldown's swipe as set (`swipe`): { start, duration } or { duration = a duration object }, nil once cleared;
+    -- its countdown's numbers hidden or not (`noNumbers`)
+    if kind == "Cooldown" then
+        function frame:SetCooldown(start, duration)
+            self.swipe = { start = start, duration = duration }
+        end
+        function frame:SetCooldownFromDurationObject(duration, clearIfZero)
+            self.swipe = not (clearIfZero ~= false and duration.length == 0) and { duration = duration } or nil
+        end
+        function frame:Clear()
+            self.swipe = nil
+        end
+        function frame:SetHideCountdownNumbers(hide)
+            self.noNumbers = hide
+        end
     end
     if template == "InputScrollFrameTemplate" then
         frame.EditBox = CreateFrame("EditBox", nil, frame)
@@ -2082,9 +2208,9 @@ do
         end,
     }
 end
--- The target: none, or an enemy of F.target's level.
+-- The target: none, or an enemy of F.target's level; a pet out (F.pet).
 function UnitExists(unit)
-    return unit == "player" or (unit == "target" and F.target ~= nil)
+    return unit == "player" or (unit == "target" and F.target ~= nil) or (unit == "pet" and F.pet == true)
 end
 function UnitCanAttack(_, unit)
     return unit == "target" and F.target ~= nil and not F.targetFriendly

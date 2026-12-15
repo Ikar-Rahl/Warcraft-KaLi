@@ -37,10 +37,12 @@ local WHOLE = { 0, 0, 1, 1 }
 
 local buttons, handles = {}, {}
 -- Our elements whose button is secure, by kind: a folder's opens its list in combat (UI/Hub/Folders.lua), a macro's runs
--- it (UI/Hub/Macros.lua). Made so from the start, known by their id: a frame can't become secure later.
+-- it (UI/Hub/Macros.lua), an action's casts or uses it (UI/Hub/Actions.lua). Made so from the start, known by their id:
+-- a frame can't become secure later.
 local SECURE = {
     folder = table.concat({ "SecureHandlerClickTemplate", "SecureHandlerEnterLeaveTemplate" }, ", "),
     macro = "SecureActionButtonTemplate",
+    action = "SecureActionButtonTemplate",
 }
 
 -- Shows the part `box` of a texture `w` x `h` (within l, r, t, b of its file) on `tex`, its longer side `size`; returns
@@ -252,8 +254,21 @@ local function onDragStart(self)
     end
 end
 
-local function onDragStop()
+-- The click that ends a drag comes with its release, on the same frame, the button under the pointer; an action's
+-- stays where it stood meanwhile (UI/Hub/Drag.lua's setUp), let go elsewhere with no click: the next one isn't that.
+local function onDragStop(self)
     ns.HubDrag.Finish()
+    if self._dragged then
+        C_Timer.After(0, function()
+            self._dragged = false
+        end)
+    end
+end
+
+-- What an action bar's slot holds let go on it: an action of it, made there, in it for a folder (UI/Hub/Actions.lua's
+-- Drop).
+local function onReceiveDrag(self)
+    ns.Actions.Drop(self.name)
 end
 
 -- Our buttons' scripts, each under the handlers' guard (ns.Guarded), made once for all of them: these guarded what
@@ -261,16 +276,18 @@ end
 -- (the review of 2026-11-18).
 local SCRIPTS = {}
 for script, fn in pairs({ OnEnter = onEnter, OnLeave = onLeave, OnClick = onClick, OnMouseWheel = onWheel,
-    OnDragStart = onDragStart, OnDragStop = onDragStop }) do
+    OnDragStart = onDragStart, OnDragStop = onDragStop, OnReceiveDrag = onReceiveDrag }) do
     SCRIPTS[script] = ns.Guarded(fn)
 end
 
--- Which secure kind an element's button is: "folder", "macro", or nil for a plain one.
+-- Which secure kind an element's button is: "folder", "macro", "action", or nil for a plain one.
 function Buttons.Kind(name)
     if ns.Folders.IsId(name) then
         return "folder"
     elseif ns.Macros.IsId(name) then
         return "macro"
+    elseif ns.Actions.IsId(name) then
+        return "action"
     end
 end
 
@@ -310,6 +327,8 @@ function Buttons.Make(name)
         ns.Folders.Wire(b, name)
     elseif kind == "macro" then
         ns.Macros.Wire(b, name)
+    elseif kind == "action" then
+        ns.Actions.Wire(b, name)
     end
     return b
 end
@@ -349,6 +368,8 @@ local function setIcon(icon, obj, size, chosen)
     end
     return icon._w
 end
+-- (a folder's editor draws its contents' icons so too, UI/Hub/FolderEditor.lua)
+Buttons.SetIcon = setIcon
 
 -- Its icon alone drawn again from its object, in a fight too: a toggle macro switched (UI/Hub/Macros.lua's Switched).
 -- A secure button's texture may change then, though not its size nor its place (Buttons.Fill, at the fight's end).
@@ -464,7 +485,8 @@ Buttons.VALUE_GAP = VALUE_GAP
 -- Draws b from its object. round (round the map, a folder's grid): a place of its own, its icon on nothing (Ikar
 -- 2026-11-14: Blizzard's dark round button behind it shrank the icon), or its text's first letters. Else, on the bar
 -- or in a list `h` high: its icon then its text, a launcher's name by its icon withLabel (a list with text); `list`,
--- what that list does with values (UI/Hub/Folders.lua's Values): `align`, its name and its value apart, the value on
+-- what that list does with values (UI/Hub/Folders.lua's Values): `hideValues`, its name alone, none of its value;
+-- `align`, its name and its value apart, the value on
 -- its right (b._nameW and b._valueW what each takes, b as wide as its list's column says, b._alignW); `dim`, all of it
 -- grey when its value says nothing; `names`, its text alone, without its icon. Returns the width it takes.
 function Buttons.Fill(b, obj, h, round, withLabel, list)
@@ -526,6 +548,10 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
         end
     end
     b.Icon:SetShown(hasIcon)
+    -- an action's cooldown, over its icon (UI/Hub/Actions.lua)
+    if b.Cooldown then
+        b.Cooldown:SetShown(hasIcon)
+    end
     b._nameW, b._valueW = nil, nil
     if b.Value then
         b.Value:Hide()
@@ -550,6 +576,8 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
     local text
     if onBar then
         text = Hub.BarText(b.name, obj, showName, showValue)
+    elseif list and list.hideValues and withLabel then
+        text = Hub.BarText(b.name, obj, true, false)
     else
         text = textOf(b.name, obj, hasIcon, withLabel)
     end
@@ -558,7 +586,7 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
         name, value = Buttons.Split(obj)
         name = name and Hub.Label(b.name, obj)
     end
-    local apart = list and list.align and name ~= nil
+    local apart = list and list.align and not list.hideValues and name ~= nil
     local empty = list and list.dim and value ~= nil and Buttons.IsEmpty(value)
     if apart then
         text = name

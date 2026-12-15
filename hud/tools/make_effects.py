@@ -76,7 +76,12 @@ The sources that aren't auras on the player (Ikar 2026-11-17, "all sources"), fr
   talents' left out: the game says which the character knows (C_SpellBook.IsSpellKnown).
 - EFFECT_NEEDS: what one of those spells needs to count, not being an aura the game applies (SpellEquippedItems,
   SpellShapeshift): "i:<item class>:<subclass mask>" a weapon or armour of a kind worn (a weapon specialisation, a
-  shield), "f:<forms mask>:<forms mask past 32>:<forms left out>:<past 32>" a form (or none of some).
+  shield), ":<inventory types>" after it for the off hand's alone (Furious Precision), "f:<forms mask>:<forms mask
+  past 32>:<forms left out>:<past 32>" a form (or none of some), "p:0:0" no pet (Lone Wolf), "a:0:0" never of itself,
+  only where the game has it on the character as an aura (Ikar 2026-12-15, after the wand's +13 %: "any other mistake
+  like that ?"): a talent one casts (Mortal Strike's -50 % of healing is its victim's, Bestial Wrath's +50 % the
+  pet's, Death Wish's +20 % its 30 seconds'), an effect on another than its wearer, an item's bonus in some zones alone
+  (« In a Forest or Grassland area... », SpellCastingRequirements). What only its words say is held by READ, below.
 - BASE_MANA: a class's base mana by level, what its mana stands on before the intellect (PlayerExpectedStat's, the
   game's own; Ikar 2026-11-21, of the bases: "what is the logic from 24 to 40 ? same for everything"). The game's
   data has no such table of the attributes or the health: the server sends their sum.
@@ -152,12 +157,41 @@ RATINGS = sum(1 << (cr - 1) for cr in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 18, 19, 2
 # The tables this needs from wago.tools, beyond those the family's tools already keep.
 FETCHED = ("SpellItemEnchantment", "ItemSetSpell", "SpellMisc", "SpellEquippedItems", "SpellShapeshift",
            "TraitDefinition", "TraitDefinitionEffectPoints", "CurvePoint", "SpellLevels", "PlayerExpectedStat",
-           "SpellClassOptions")
+           "SpellClassOptions", "SpellCastingRequirements")
 # The classes by the game's number (ChrClasses), as UnitClass names them.
 CLASS_FILES = {1: "WARRIOR", 2: "PALADIN", 3: "HUNTER", 4: "ROGUE", 5: "PRIEST", 7: "SHAMAN", 8: "MAGE", 9: "WARLOCK",
                11: "DRUID"}
 # SpellMisc's Attributes_0: a passive spell (SPELL_ATTR0_PASSIVE).
 PASSIVE = 0x40
+# SpellEffect's ImplicitTarget_0 of an effect on who has the spell (0 none said); those on another alone: the pet, an
+# enemy, the enemies of an area, a creature near (an area's second target 15, its enemies).
+OWN_TARGETS = {0, 1}
+OTHERS, AREA, ENEMIES = {5, 6, 16, 28, 38}, 22, 15
+# SpellEquippedItems' EquippedItemInvTypes of the off hand's weapons (INVTYPE_WEAPONOFFHAND, 22).
+OFF_HAND = 1 << 22
+# What a spell's words alone ask, the data having no field for it: no pet (Lone Wolf); the stance or the form whose
+# passive it is (Defensive, Berserker and Battle Stance's, the bear's threat), by the form's number less one.
+WORDED = {415370: "p:0:0", 7376: f"f:{1 << 17}:0:0:0", 7381: f"f:{1 << 18}:0:0:0", 21156: f"f:{1 << 16}:0:0:0",
+          21178: f"f:{1 << 4 | 1 << 7}:0:0:0"}
+# The auras of the values no figure of the game's stands against, their sources' sum their only figure: the damage by a
+# share, the healing done and taken, the damage taken, the threat, the stealth and its detection. A condition missed
+# there shows nowhere (the others leave « Autres » on their card): each such permanent bonus whose words hold a
+# condition (CONDITION) and which needs nothing is read by someone, and stands in READ with what was read; else the
+# build stops on it.
+SUMMED = {79, 136, 118, 115, 87, 14, 10, 154, 17}
+CONDITION = re.compile(r"\b(while|when|whenever|if|only|with|during|after|areas?|against|until)\b", re.I)
+READ = {
+    11083: "the Fire spells' threat alone, its misc's school",
+    13958: "the stealth's own level",
+    16268: "the other way with Rockbiter in hand: OtherSources.lua's Tried.TalentValue",
+    **dict.fromkeys((16902, 16903, 16904, 16905, 16906), "ranks of the original talent, none learnt in Forever"),
+    30894: "the detection's own level",
+    400014: "a Season of Discovery rune, none in Forever",
+    411115: "all the time, more as a bear by another spell",
+    428490: "Judgement's alone, its misc no school: counted nowhere",
+    1225477: "the battlegrounds aside",
+    1311083: "all the time, more against demons and undead by its second effect, not kept",
+}
 # SpellMisc's Attributes_0: an aura the client shows no one, addons included (SPELL_ATTR0_DO_NOT_DISPLAY).
 HIDDEN = 0x80
 # The auras of the experience gained, from creatures and from quests; a power gained every few seconds by itself.
@@ -489,13 +523,49 @@ def passives(kept_spells, talents):
     return sorted((passive & learnt & set(kept_spells)) - talents)
 
 
-def needs(spells):
-    """What each of these spells needs to count when it isn't an aura the game applies: an item worn, a form."""
+def targets():
+    """Each spell's auras' targets, by effect index: SpellEffect's two ImplicitTargets."""
+    out = defaultdict(dict)
+    for r in rows("SpellEffect"):
+        if r["DifficultyID"] == "0" and r["EffectAura"] != "0":
+            out[int(r["SpellID"])][r["EffectIndex"]] = (int(r["ImplicitTarget_0"] or 0), int(r["ImplicitTarget_1"] or 0))
+    return out
+
+
+def on_others(spell, aimed):
+    """Whether none of a spell's auras can be on who uses it: a net's, a grenade's, a pet's treat."""
+    all_of = aimed.get(spell, {}).values()
+    return bool(all_of) and all(t in OTHERS or t == AREA and u == ENEMIES for t, u in all_of)
+
+
+def auras_alone(spells, talents, kept_spells, aimed):
+    """Those of these spells that count only as an aura the game has on the character: a talent one casts, an effect on
+    another, a bonus of some zones."""
+    cast = {int(r["SpellID"]) for r in rows("SpellMisc") if r["DifficultyID"] in ("", "0")
+            and not int(r["Attributes_0"] or 0) & (PASSIVE | HIDDEN)}
+    zones = {int(r["SpellID"]) for r in rows("SpellCastingRequirements") if int(r["RequiredAreasID"] or 0)}
+
+    def elsewhere(spell):
+        return any(aimed[spell].get(part.split(":")[2], (0, 0))[0] not in OWN_TARGETS
+                   for part in kept_spells[spell].split(";")[1:])
+    return {s for s in spells & set(kept_spells) if s in talents & cast or s in zones or elsewhere(s)}
+
+
+def needs(spells, alone):
+    """What each of these spells needs to count when it isn't an aura the game applies: an item worn, a form, no pet, or
+    nothing it can have of itself (`alone`)."""
     out = defaultdict(list)
+    for s in alone:
+        out[s].append("a:0:0")
+    spells = spells - alone
+    for s in spells & set(WORDED):
+        out[s].append(WORDED[s])
     for r in rows("SpellEquippedItems"):
         spell, cls = int(r["SpellID"]), int(r["EquippedItemClass"] or -1)
         if spell in spells and cls >= 0:
-            out[spell].append(f"i:{cls}:{int(r['EquippedItemSubclass'] or 0)}")
+            kinds = int(r["EquippedItemInvTypes"] or 0)
+            assert kinds in (0, OFF_HAND), f"spell {spell} needs inventory types {kinds} in {BUILD}"
+            out[spell].append(f"i:{cls}:{int(r['EquippedItemSubclass'] or 0)}" + (f":{kinds}" if kinds else ""))
     for r in rows("SpellShapeshift"):
         spell = int(r["SpellID"])
         masks = [int(r[k] or 0) for k in ("ShapeshiftMask_0", "ShapeshiftMask_1", "ShapeshiftExclude_0",
@@ -503,6 +573,15 @@ def needs(spells):
         if spell in spells and any(masks):
             out[spell].append("f:" + ":".join(str(m) for m in masks))
     return {s: ";".join(sorted(set(v))) for s, v in sorted(out.items())}
+
+
+def unread(spells, kept_spells, wants):
+    """The permanent bonuses to a value no figure of the game's stands against (SUMMED) whose words hold a condition
+    nothing above takes and no one has read (READ): each with its words."""
+    said = {int(r["ID"]): r["Description_lang"] for r in rows("Spell")}
+    return {s: " ".join(said.get(s, "").split()) for s in sorted(spells & set(kept_spells))
+            if s not in wants and s not in READ and CONDITION.search(said.get(s, ""))
+            and any(int(part.split(":")[0]) in SUMMED for part in kept_spells[s].split(";")[1:])}
 
 
 def base_mana():
@@ -647,13 +726,16 @@ def build():
     sets = item_sets(found)
     worn = item_spells(found)
     timed = periodic()
-    used = item_spells(set(found) | set(timed), "0")
+    aimed = targets()
+    used = item_spells({s for s in set(found) | set(timed) if not on_others(s, aimed)}, "0")
     learnt = passives(found, talents)
     sources = set(points) | set(learnt) | {int(s.split(":")[1]) for v in sets.values() for s in v.split(";")}
     sources |= {int(p[2:]) for v in gives.values() for p in v.split(";") if p.startswith("s:")}
     sources |= talents & set(found)
     sources |= {int(spell) for v in worn.values() for spell in v.split(";")}
-    wants = needs(sources)
+    wants = needs(sources, auras_alone(sources, talents, found, aimed))
+    asked = unread(sources, found, wants)
+    assert not asked, "conditions to read, then READ, WORDED: " + "; ".join(f"{s}: {t}" for s, t in asked.items())
     lines = [
         f"-- Generated by hud/tools/make_effects.py from Forever's game data ({BUILD}): what each spell's auras change",
         "-- among the character sheet's attributes, for their tooltips' sources (UI/Hub/Infos/Stats/). Each spell:",
@@ -711,8 +793,9 @@ def build():
         lines.append("    " + " ".join(f"{s}," for s in learnt[i:i + 12]))
     lines += ["}", ""]
     lines += [
-        "-- What such a spell needs to count: \"i:<item class>:<subclass mask>\" an item of a kind worn, \"f:<forms>:<forms",
-        "-- past 32>:<forms left out>:<past 32>\" a form, masks by the form's number less one.",
+        "-- What such a spell needs to count: \"i:<item class>:<subclass mask>\" an item of a kind worn (\":<inventory",
+        "-- types>\" the off hand's alone), \"f:<forms>:<forms past 32>:<forms left out>:<past 32>\" a form, masks by the",
+        "-- form's number less one, \"p:0:0\" no pet, \"a:0:0\" never of itself: as an aura on the character alone.",
         "ns.EFFECT_NEEDS = {",
     ]
     lines += [f'    [{spell}] = "{text}",' for spell, text in wants.items()]

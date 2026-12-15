@@ -61,14 +61,15 @@ end
 
 -- Where a drop at (ux, uy), in UIParent's units, lands: { side, index or angle or pos or folder, x, y, kind }, the
 -- marker at x, y (kind "slot": a round place, "line": on the bar); nil off the places. The answer is reused: read it
--- at once.
-function Drag.Target(ux, uy)
-    local folder = ns.Folders.DropTarget(ux, uy, dragging)
+-- at once. What's let go: the one dragged, else `name` (one just made, PlaceAt).
+function Drag.Target(ux, uy, name)
+    local moved = dragging or name
+    local folder = ns.Folders.DropTarget(ux, uy, moved)
     if folder then
         return folder
     end
     -- a separator goes into folders only
-    if ns.Separators.IsId(dragging) then
+    if ns.Separators.IsId(moved) then
         return nil
     end
     local c = context()
@@ -265,8 +266,10 @@ Drag.CursorUI = cursorUI
 -- One made from the bar's menu (a folder, a macro, a note) where that menu was opened, at (ux, uy), as a drop there
 -- would put it (Ikar 2026-11-20: "when adding a note, a macro or a folder, it shoudl appear where the user put it.,
 -- not on the right"); at the bar's right end where nothing can go (the zone's block, no place given). Not drawn.
-function Drag.PlaceAt(name, ux, uy)
-    local t = ux and not dragging and Drag.Target(ux, uy)
+-- Into a folder only `dropped` (an action let go there, UI/Hub/Actions.lua's Drop): the bar's menu, opened by a
+-- folder's icon, put what it made in that folder (the review of 2026-12-10).
+function Drag.PlaceAt(name, ux, uy, dropped)
+    local t = ux and not dragging and Drag.Target(ux, uy, dropped and name or nil)
     if t and t.side == "free" then
         Hub.Save(name, { side = "free", pos = t.pos })
     elseif t and t.side == "folder" then
@@ -307,13 +310,20 @@ local function tick()
 end
 
 -- What a drag sets up as it starts, with its first frame: the open folders stay open meanwhile, a folder dragged shut;
--- a macro dragged runs nothing, the click ending the drag being no click.
+-- a macro or an action dragged runs nothing, the click ending the drag being no click. An action goes on the pointer
+-- as the game's own (UI/Hub/Actions.lua's Lift), so an action bar's slot takes it: its button stays where it stood,
+-- the pointer showing it, as the game shows what it holds (the button under the pointer would take the drop itself).
 local function setUp(name)
     ns.Folders.HoldOpen()
     if ns.Folders.IsFolder(name) then
         ns.Folders.HidePanel(name)
     elseif ns.Macros.IsMacro(name) then
         ns.Macros.Disarm(name, true)
+    elseif ns.Actions.IsAction(name) then
+        ns.Actions.Disarm(name, true)
+        if ns.Actions.Lift(name) then
+            dragFrame = nil
+        end
     end
     GameTooltip:Hide()
     Buttons.Highlights(false)
@@ -347,16 +357,17 @@ function Drag.Begin(name, frame)
     return dragging == name
 end
 
--- A macro dragged runs again, once the click that ended its drag has passed.
+-- A macro or an action dragged runs again, once the click that ended its drag has passed.
 local function rearm(name)
-    if ns.Macros.IsMacro(name) then
+    local kind = ns.Macros.IsMacro(name) and ns.Macros or ns.Actions.IsAction(name) and ns.Actions or nil
+    if kind then
         C_Timer.After(0, function()
-            ns.SafeCall(ns.Macros.Disarm, name, false)
+            ns.SafeCall(kind.Disarm, name, false)
         end)
     end
 end
 
--- Put back where it stood: a fight starting, the bar holding still then.
+-- Put back where it stood: a fight starting, the bar holding still then; an action lifted off the pointer.
 function Drag.Cancel()
     if not dragging then
         return
@@ -370,13 +381,15 @@ function Drag.Cancel()
         zones:Hide()
     end
     Buttons.Highlights(true)
+    ns.SafeCall(ns.Actions.Settle, true)
     rearm(name)
     Hub.Redraw()
 end
 
 -- Drops what's dragged where the pointer is; off the places it goes back, as it does when where it lands can't be read.
 -- Out of a locked folder (UI/Hub/Seeds.lua), what lands is a copy, the dragged one going back (Ikar 2026-11-23: "if
--- they drag and drop, it create a copy"); a drop back into one lands nowhere (Folders.CanHold).
+-- they drag and drop, it create a copy"); a drop back into one lands nowhere (Folders.CanHold). An action let go off
+-- the places may have landed in an action bar's slot (UI/Hub/Actions.lua's Settle).
 function Drag.Finish()
     if not dragging then
         return
@@ -393,6 +406,7 @@ function Drag.Finish()
     ns.EveryFrame(watcher, nil)
     zones:Hide()
     Buttons.Highlights(true)
+    ns.SafeCall(ns.Actions.Settle, side ~= nil)
     rearm(name)
     if not side then
         Hub.Redraw()

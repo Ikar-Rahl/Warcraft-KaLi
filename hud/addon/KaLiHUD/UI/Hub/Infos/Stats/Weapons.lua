@@ -7,7 +7,7 @@ local Stats, G, number, hasteBy, damage = Shared.Stats, Shared.G, Shared.number,
 local read, Tried, itemName, POWER_PER_DAMAGE = Shared.read, Shared.Tried, Shared.itemName, Shared.POWER_PER_DAMAGE
 local SKILL_OF_WEAPON, weaponSkill, UNKNOWN = Shared.SKILL_OF_WEAPON, Shared.weaponSkill, Shared.UNKNOWN
 local say, WOULD_HEX, STAT_BY_KEY, tallyWith = Shared.say, Shared.WOULD_HEX, Shared.STAT_BY_KEY, Shared.tallyWith
-local plainText, ARROW = Shared.plainText, Shared.ARROW
+local plainText, ARROW, hasBit = Shared.plainText, Shared.ARROW, Shared.hasBit
 
 -- ---------- The weapons' lines, what they would be ----------
 -- (Ikar 2026-11-26: "Everything should follow, every, single, line. Not a single exception. Under no cisrcumstances";
@@ -90,8 +90,8 @@ function Tried.HandParts(slot)
         end
         low, high, speed, pos, neg, pct, asked = a, b, c, d or 0, e or 0, f, g == true
     elseif slot == 18 then
-        speed, low, high = ns.Plain(UnitRangedDamage("player"))
-        pct, pos, neg = select(6, ns.Plain(UnitRangedDamage("player"))), 0, 0
+        speed, low, high, pos, neg, pct = Tried.Shots()
+        pos, neg = 0, 0
     else
         local mainLow, mainHigh, offLow, offHigh, p, n, q = ns.Plain(UnitDamage("player"))
         local mainSpeed, offSpeed = ns.Plain(UnitAttackSpeed("player"))
@@ -145,12 +145,13 @@ end
 function Tried.Paws(slot)
     return slot ~= 18 and select(2, UnitClass("player")) == "DRUID" and (ns.Call(GetShapeshiftForm) or 0) ~= 0
 end
--- A wand in the ranged slot, the one tried there (`link`) or the one worn.
+-- A wand in the ranged slot, the one tried there (`link`) or the one worn (by its number: the line asks it at each
+-- update, a link a text made each time).
 function Tried.Wand(slot, link)
     if slot ~= 18 then
         return false
     end
-    local ok, _, _, _, _, _, _, subclass = pcall(C_Item.GetItemInfoInstant, link or GetInventoryItemLink("player", 18) or "")
+    local ok, _, _, _, _, _, _, subclass = pcall(C_Item.GetItemInfoInstant, link or GetInventoryItemID("player", 18) or "")
     return ok and subclass ~= nil and subclass == (Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Wand or 19)
 end
 -- A wand's school, the one worn in `slot` or the item `link`: the word of the game's its tooltip's damage line holds
@@ -308,7 +309,9 @@ function Tried.WeaponRows(slot, keep)
     end
     Tried.RestRow(rows, now.rest, tried.rest, trying, guess)
     if now.share or tried.share then
-        rows[#rows + 1] = { left = G("DAMAGE", "Damage"), right = Tried.Then(now.share, tried.share, trying) }
+        local left, shareTip = Tried.ShareName(slot, h.pct)
+        local right = Tried.Then(now.share, tried.share, trying)
+        rows[#rows + 1] = { left = left, right = right, tip = shareTip }
     end
     return Tried.Wide(rows)
 end
@@ -338,6 +341,7 @@ end
 -- a guess; nil with no hand, "unknown" beside where a weapon tried says no damage yet, as the line's, Tried.DpsSum)
 function Tried.DpsParts(slots)
     local hands, power, rest, share, ap, apart, any, unsure, asked = {}, 0, 0, 0, nil, false, false, false, false
+    local pct
     for _, slot in ipairs(slots) do
         local h, why = Tried.HandParts(slot)
         if why == "unknown" then
@@ -346,7 +350,7 @@ function Tried.DpsParts(slots)
             local name, tip = Tried.HandName(slot)
             hands[slot] = { name = name, tip = tip, unsure = h.unsure,
                 text = Format.Decimal((h.weaponLow + h.weaponHigh) / 2 / h.speed, 1) }
-            power, ap, apart, any = power + h.power / h.speed, h.ap, apart or h.own, true
+            power, ap, apart, any, pct = power + h.power / h.speed, h.ap, apart or h.own, true, h.pct
             rest = rest + h.rest / h.speed
             share = share + h.shared * (h.pct - 1) / h.speed
             unsure, asked = unsure or h.unsure, asked or h.asked
@@ -355,7 +359,7 @@ function Tried.DpsParts(slots)
     if not any then
         return nil
     end
-    return { hands = hands, ap = ap, unsure = unsure, asked = asked,
+    return { hands = hands, ap = ap, pct = pct, unsure = unsure, asked = asked,
         power = apart and ap ~= 0 and Tried.SignedFigure(power, 1) or nil,
         rest = (rest >= 0.05 or rest <= -0.05) and Tried.SignedFigure(rest, 1) or nil,
         share = (share >= 0.05 or share <= -0.05) and Tried.SignedFigure(share, 1) or nil }
@@ -393,7 +397,9 @@ function Tried.DpsRows(slots, keep)
     end
     Tried.RestRow(rows, d.rest, tried(d.rest, guess.rest), trying, guess)
     if d.share or guess.share then
-        rows[#rows + 1] = { left = G("DAMAGE", "Damage"), right = Tried.Then(d.share, tried(d.share, guess.share), trying) }
+        local left, shareTip = Tried.ShareName(slots[1], d.pct)
+        local right = Tried.Then(d.share, tried(d.share, guess.share), trying)
+        rows[#rows + 1] = { left = left, right = right, tip = shareTip }
     end
     return Tried.Wide(rows)
 end
@@ -420,9 +426,112 @@ end
 Tried.PHYSICAL = { key = "PHYSICAL", sources = { gear = { "ITEM_MOD_PHYSICAL_DAMAGE_DONE_SHORT" }, flat = { [13] = true },
     noBase = true,
     misc = Tried.IsPhysical } }
-Tried.PHYSICAL_SHARE = { key = "PHYSICAL_SHARE", sources = { gear = {}, flat = { [79] = true }, percent = true,
-    noBase = true, multiplies = true, misc = Tried.IsPhysical } }
-function Tried.Physical(what)
+-- (its share the melee's, as the game's figure of it, UnitDamage's; the shots' apart, a ranged weapon's talents in it
+-- and a melee one's not: Tried.CountsFor)
+function Tried.ShareBy(key, channel)
+    return { key = key, sources = { gear = {}, flat = { [79] = true }, percent = true, noBase = true, multiplies = true,
+        misc = function(misc, _, spell) return Tried.IsPhysical(misc) and Tried.CountsFor(spell, channel) end } }
+end
+Tried.PHYSICAL_SHARE, Tried.SHOTS_SHARE = Tried.ShareBy("PHYSICAL_SHARE", "m"), Tried.ShareBy("SHOTS_SHARE", "r")
+
+-- A wand's shots (Ikar 2026-12-15, of a mage's Wand Specialization: "why I don't see it in my wand damage ?"). The
+-- game's figure of the ranged slot is the sheet's, made for bows: whether it holds what raises the magic schools and
+-- not the physical damage (that talent, +13 %; Power Infusion) it says nowhere. It is held against the wand's own
+-- damage, and what it lacks of them added: to its hits, to its multiplier, each by itself.
+Tried.wandMagic, Tried.wandWhole, Tried.wandOwn, Tried.wandHeld = {}, {}, {}, {}
+-- The shares on a school's wand, the physical damage's too (`whole`: « all damage ») or the magic's alone.
+function Tried.WandShare(school, whole)
+    local of = whole and Tried.wandWhole or Tried.wandMagic
+    if not of[school] then
+        of[school] = { key = (whole and "WAND_WHOLE_" or "WAND_MAGIC_") .. school, sources = { gear = {},
+            flat = { [79] = true }, percent = true, noBase = true, multiplies = true, misc = function(misc, _, spell)
+                return hasBit(misc, school - 1) and (whole or not Tried.IsPhysical(misc))
+                    and Tried.CountsFor(spell, "r")
+            end } }
+    end
+    return of[school]
+end
+-- What a holder's shares multiply by, with what is tried or as it is (nil); and how many say no figure.
+function Tried.Times(holder, what)
+    local share, _, unknown = Tried.Tally(holder, what)
+    return 1 + share / 100, unknown
+end
+-- The worn wand's own average hit: its damage a second by its speed (its tooltip's whole numbers, a tenth off on a
+-- first wand, where it has none); nil till its tooltip is there.
+function Tried.WandOwn(link)
+    local v = Tried.wandOwn[link]
+    if not v then
+        local own, stats = Tried.WeaponOf(18), Tried.Stats(link)
+        local second = type(stats) == "table" and tonumber(stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or 0
+        v = own and (second > 0 and second * own.speed or (own.low + own.high) / 2) or nil
+        Tried.wandOwn[link] = v
+    end
+    return v
+end
+-- What a figure of the game's lacks of the magic's shares: them all where it is nearer to what it would be without.
+function Tried.Lacking(v, without, magic)
+    return math.abs(v - without * magic) > math.abs(v - without) and magic or 1
+end
+-- The ranged slot's figures, UnitRangedDamage's, a wand's with all that raises it (in a fight, where the sources are
+-- hidden, by what it lacked before).
+function Tried.Shots()
+    local speed, low, high, pos, neg, pct = ns.Plain(UnitRangedDamage("player"))
+    if type(low) ~= "number" or type(high) ~= "number" or type(pct) ~= "number" or not Tried.Wand(18) then
+        return speed, low, high, pos, neg, pct
+    end
+    local link, held = GetInventoryItemLink("player", 18), Tried.wandHeld
+    if not ns.InCombat() then
+        held.link, held.hits, held.pct = link, 1, 1
+        local school = Tried.WandSchool(18)
+        local magic = school and Tried.Times(Tried.WandShare(school), nil) or 1
+        local own = magic ~= 1 and Tried.WandOwn(link)
+        if own and own > 0 then
+            local without = Tried.Times(Tried.SHOTS_SHARE, nil)
+            held.hits = Tried.Lacking((low + high) / 2 / own, without, magic)
+            held.pct = Tried.Lacking(pct, without, magic)
+        end
+    end
+    if held.link ~= link then
+        return speed, low, high, pos, neg, pct
+    end
+    return speed, low * held.hits, high * held.hits, pos, neg, pct * held.pct
+end
+-- What is tried's change of a wand's shots, the wand `tried` in its place or the one worn (nil); whether one has no
+-- figure. With no wand worn, the game's multiplier is the physical damage's.
+function Tried.WandChange(tried)
+    local worn = Tried.Wand(18) and Tried.WandSchool(18)
+    local school = tried and Tried.WandSchool(nil, tried) or worn
+    if not school then
+        return 1, false
+    end
+    local now, nowUnknown = Tried.Times(worn and Tried.WandShare(worn, true) or Tried.SHOTS_SHARE, nil)
+    local would, wouldUnknown = Tried.Times(Tried.WandShare(school, true), Tried.would)
+    return would / now, wouldUnknown > nowUnknown
+end
+-- Whether the worn wand's multiplier holds a share no source here makes: maybe its school's alone.
+function Tried.WandUnsaid(pct)
+    local school = Tried.WandSchool(18)
+    local rest = pct / (school and Tried.Times(Tried.WandShare(school, true), nil) or 1)
+    return rest >= 1.0005 or rest <= 0.9995
+end
+-- The damage's share's row: the one source that makes a wand's, by its name, with its tooltip; « Dégâts » else.
+function Tried.ShareName(slot, pct)
+    local school = slot == 18 and pct and Tried.Wand(18) and Tried.WandSchool(18)
+    local only, n
+    for _, e in ipairs(school and (tallyWith(Tried.WandShare(school, true), nil)) or Tried.NONE) do
+        if type(e.points) == "number" then
+            only, n = e, (n or 0) + 1
+        end
+    end
+    if n == 1 and math.abs(1 + only.points / 100 - pct) < 0.0005 then
+        return only.name, only.tip
+    end
+    return G("DAMAGE", "Damage"), nil
+end
+
+-- What is tried's change of the physical damage, the blows' or the shots': its share, its points, one with no figure.
+function Tried.Physical(what, shots)
+    local sharesOf = shots and Tried.SHOTS_SHARE or Tried.PHYSICAL_SHARE
     local function tally(s, with)
         local share, points, unknown = 1, 0, 0
         for _, e in ipairs((tallyWith(s, with))) do
@@ -434,8 +543,8 @@ function Tried.Physical(what)
         end
         return share, points, unknown
     end
-    local nowShare, _, nowUnknown = tally(Tried.PHYSICAL_SHARE, nil)
-    local wouldShare, _, wouldUnknown = tally(Tried.PHYSICAL_SHARE, what)
+    local nowShare, _, nowUnknown = tally(sharesOf, nil)
+    local wouldShare, _, wouldUnknown = tally(sharesOf, what)
     local _, nowPoints, nowMissing = tally(Tried.PHYSICAL, nil)
     local _, wouldPoints, wouldMissing = tally(Tried.PHYSICAL, what)
     return wouldShare / nowShare, wouldPoints - nowPoints, wouldUnknown > nowUnknown or wouldMissing > nowMissing
@@ -449,8 +558,8 @@ function Tried.Hand(slot)
     local low, high, speed, pos, neg, pct
     if slot == 18 then
         -- (as the line: its multiplier only, GetRangedDamage leaving the bonuses out)
-        speed, low, high = ns.Plain(UnitRangedDamage("player"))
-        pct, pos, neg = select(6, ns.Plain(UnitRangedDamage("player"))), 0, 0
+        speed, low, high, pos, neg, pct = Tried.Shots()
+        pos, neg = 0, 0
     else
         local mainLow, mainHigh, offLow, offHigh, p, n, q = ns.Plain(UnitDamage("player"))
         local mainSpeed, offSpeed = ns.Plain(UnitAttackSpeed("player"))
@@ -497,8 +606,10 @@ function Tried.Hand(slot)
     -- (its speed by what is tried's change of that kind's haste, a quiver's, an elixir's: the game's sum of its shares)
     local quick = 1
     if Tried.would then
-        if not magic then
-            factor, points, asked = Tried.Physical(Tried.would)
+        if magic then
+            factor, asked = Tried.WandChange(triedWand and tried or nil)
+        else
+            factor, points, asked = Tried.Physical(Tried.would, slot == 18)
         end
         local melee, ranged = hasteBy()
         local now = slot == 18 and ranged or melee
@@ -555,9 +666,9 @@ function Tried.Hand(slot)
     elseif has and GetInventoryItemLink("player", slot) then
         estimate = true
     end
-    -- (a wand of another school than the one worn, a share on the damage now: that share maybe the worn one's school's
-    -- alone, Shadowform's on shadow; asked)
-    if wornWand and triedWand and (pct >= 1.0005 or pct <= 0.9995) and Tried.WandSchool(18) ~= Tried.WandSchool(nil, tried) then
+    -- (a wand of another school than the one worn, a share on the damage now that no source here makes: maybe the worn
+    -- one's school's alone; asked)
+    if wornWand and triedWand and Tried.WandUnsaid(pct) and Tried.WandSchool(18) ~= Tried.WandSchool(nil, tried) then
         estimate = true
     end
     -- (no worn weapon there to compare its speed with, the hand empty: the game's own haste of that kind now; the

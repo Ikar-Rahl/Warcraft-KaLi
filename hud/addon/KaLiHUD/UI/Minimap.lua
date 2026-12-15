@@ -321,7 +321,10 @@ function MinimapUI.Apply()
     end
     if not active then
         active = true
-        _G.GetMinimapShape = roundShape
+        -- (another addon's, answering round as ours does, stays its own: Frames.MapAway)
+        if _G.GetMinimapShape == nil then
+            _G.GetMinimapShape = roundShape
+        end
         ns.Natives.Activate()
         takeCoords()
     end

@@ -1,7 +1,7 @@
 -- The slot hub's model: every element the HUD places, where each is saved to stand, and the edits that move them.
 -- Elements are KaLi HUD's own items (UI/Hub/Items.lua), other addons' LibDataBroker objects, Blizzard's minimap
 -- widgets (UI/Hub/Natives.lua), other addons' map buttons (UI/Hub/Collect.lua), the folders (UI/Hub/Folders.lua), the
--- macros (UI/Hub/Macros.lua) and the separators in folders (UI/Hub/Separators.lua).
+-- macros (UI/Hub/Macros.lua), the actions (UI/Hub/Actions.lua) and the separators in folders (UI/Hub/Separators.lua).
 -- Their list is kept until something changes (Hub.Changed); UI/Hub/InfoBar.lua draws them, UI/Hub/Drag.lua and
 -- UI/Hub/Menus.lua move them.
 local _, ns = ...
@@ -240,11 +240,12 @@ local function byText(a, b)
     return ns.TextLess(a.name, b.name)
 end
 
--- Every element, ours first, then the folders, the macros, the separators, Blizzard's widgets, other addons' map
--- buttons and LDB objects, each { name, obj, side, folder, order, angle, show, pos, ours, native, foreign, isFolder,
--- isMacro, isSeparator }, sorted by order. Other addons' launchers and map buttons land in the default folder, and
--- their data sources too: one landed on the bar's right end, where it shifted what stood there (the review of
--- 2026-11-17, second round; Ikar: "Agreed": nothing lands on the bar unasked), and does so still with no such folder.
+-- Every element, ours first, then the folders, the macros, the actions, the separators, Blizzard's widgets, other
+-- addons' map buttons and LDB objects, each { name, obj, side, folder, order, angle, show, pos, ours, native, foreign,
+-- isFolder, isMacro, isAction, isSeparator }, sorted by order. Other addons' launchers and map buttons land in the
+-- default folder, and their data sources too: one landed on the bar's right end, where it shifted what stood there (the
+-- review of 2026-11-17, second round; Ikar: "Agreed": nothing lands on the bar unasked), and does so still with no
+-- such folder.
 -- A separator stands in a folder only: one whose folder is gone shows nowhere.
 local function build()
     Hub.builds = Hub.builds + 1
@@ -263,7 +264,7 @@ local function build()
             pos = s and s.pos or 0.5,
             slot = s and s.slot,
             ours = kind == "ours", native = kind == "native", foreign = kind == "foreign", isFolder = kind == "folder",
-            isMacro = kind == "macro", isSeparator = kind == "separator",
+            isMacro = kind == "macro", isAction = kind == "action", isSeparator = kind == "separator",
             -- a copy is ours as its item is, drawn and used as it
             isCopy = kind == "copy" or nil,
         }
@@ -295,6 +296,9 @@ local function build()
     end
     for i, id in ipairs(ns.Macros.List()) do
         add(id, ns.Macros.Object(id), "macro", "right", 40 + i, 225, "always")
+    end
+    for i, id in ipairs(ns.Actions.List()) do
+        add(id, ns.Actions.Object(id), "action", "right", 50 + i, 225, "always")
     end
     for i, id in ipairs(ns.Separators.List()) do
         add(id, ns.Separators.Object(id), "separator", "hidden", 900 + i, 225, "always")
@@ -417,9 +421,14 @@ function Hub.Changed()
     entries, index = nil, nil
     ns.Folders.Forget()
     ns.Macros.Forget()
+    ns.Actions.Forget()
     ns.Separators.Forget()
     copies.Forget()
     Hub.Redraw()
+    -- a folder's editor shows what it holds (UI/Hub/FolderEditor.lua)
+    if ns.FolderEditor then
+        ns.FolderEditor.Changed()
+    end
 end
 
 -- A field of one of KaLi HUD's items (its text, its colour): only its button is drawn again, and its copies'.
@@ -678,21 +687,24 @@ end
 -- value"; a value nil still read as any, "so it is handeled uniformly"). Its name and its icon can be the player's
 -- own (« Renommer… », « Changer l'icône… »:
 -- "everything has a name, except external sources no ? so everything can be renamed, note has a name too").
--- Each kept where the element keeps the rest of itself: a folder's and a macro's in its own record (`name`, `icon`,
--- `iconOnly`, `nameOnly`; no value), any other's with its place (`db.items[name]`: `label`, `icon`, `showName`,
--- `showIcon`, `showValue`; none saved, as it comes). On the bar; round the map its icon, its name's first letters
--- where it has none; in a
+-- Each kept where the element keeps the rest of itself: a folder's, a macro's and an action's in its own record
+-- (`name`, `icon`, `iconOnly`, `nameOnly`; no value but an item's action's count, `hideValue`; an action's name and
+-- icon the game's), any other's with its place (`db.items[name]`: `label`, `icon`, `showName`, `showIcon`,
+-- `showValue`; none saved, as it comes). On the bar; round the map its icon, its name's first
+-- letters where it has none; in a
 -- folder's list, the folder's style ("Element in the folder have their style, set in the folder setting, separate
 -- from the settings of how to display the folder itself"). Not for the frames others draw, Blizzard's map widgets and
 -- other addons' map buttons, nor what a locked folder holds: their entries greyed, saying why ("fine for external
 -- sources"). It never shows nothing: an element with no value keeps its name or its icon.
 
--- A folder's or a macro's own record; nil for any other element.
+-- A folder's, a macro's or an action's own record; nil for any other element.
 local function recordOf(e)
     if e and e.isFolder then
         return ns.Folders.Get(e.name)
     elseif e and e.isMacro then
         return ns.Macros.Get(e.name)
+    elseif e and e.isAction then
+        return ns.Actions.Get(e.name)
     end
 end
 
@@ -754,6 +766,7 @@ function Hub.Shows(name, obj)
     local record = recordOf(e)
     if record then
         showName, showIcon = not record.iconOnly, not record.nameOnly
+        showValue = e.isAction and not record.hideValue
     else
         local saved = ns.db.items[name]
         showName, showIcon = saved and saved.showName, saved and saved.showIcon
@@ -818,15 +831,16 @@ local function tidy(name)
 end
 
 -- One of its choices, "name", "icon" or "value", shown or not; drawn again, the bar laid out anew (its width). A
--- folder's and a macro's in its record (no value), any other's with its place, none saved where it is as it comes.
--- Never one that would show nothing: what it shows alone stays (its menu's box greyed, saying so).
+-- folder's, a macro's and an action's in its record (no value but an action's), any other's with its place, none
+-- saved where it is as it comes. Never one that would show nothing: what it shows alone stays (its menu's box greyed,
+-- saying so).
 function Hub.SetShows(name, which, on)
     local e = Hub.Entry(name)
     if not e or e.isSeparator then
         return
     end
     local record = recordOf(e)
-    if which == "value" and record then
+    if which == "value" and record and not e.isAction then
         return
     end
     if not on then
@@ -836,13 +850,17 @@ function Hub.SetShows(name, which, on)
         end
     end
     if record then
-        if which == "name" then
+        if which == "value" then
+            record.hideValue = not on or nil
+        elseif which == "name" then
             record.iconOnly = not on or nil
         else
             record.nameOnly = not on or nil
         end
         if e.isFolder then
             ns.Folders.Redress(name)
+        elseif e.isAction then
+            ns.Actions.Redress(name)
         else
             ns.Macros.Redress(name)
         end
@@ -870,11 +888,12 @@ function Hub.SetShows(name, which, on)
     Hub.Changed()
 end
 
--- Its name as the player's (« Renommer… »): a folder's and a macro's their own, any other's in place of its own,
--- its own again where the name given is its own or none.
+-- Its name as the player's (« Renommer… »): a folder's and a macro's their own, any other's in place of its own, its
+-- own again where the name given is its own or none. Not an action's, the game's (Ikar 2026-12-09: "no change icon or
+-- rename on them").
 function Hub.Rename(name, text)
     local e = Hub.Entry(name)
-    if not e or e.isSeparator then
+    if not e or e.isSeparator or e.isAction then
         return
     end
     text = Hub.CleanName(text)
@@ -891,11 +910,11 @@ function Hub.Rename(name, text)
     Hub.Changed()
 end
 
--- Its icon, one of the library's (« Changer l'icône… »): a folder's and a macro's their own, any other's in place
--- of its own.
+-- Its icon, one of the library's (« Changer l'icône… »): a folder's and a macro's their own, any other's in place of
+-- its own. Not an action's, the game's.
 function Hub.SetIcon(name, atlas)
     local e = Hub.Entry(name)
-    if not e or e.isSeparator then
+    if not e or e.isSeparator or e.isAction then
         return
     end
     if e.isFolder then
@@ -910,9 +929,10 @@ function Hub.SetIcon(name, atlas)
 end
 
 -- The icon library next to its button, as a folder's (UI/Hub/IconPicker.lua); one action, undone from the bar's menu.
+-- None for an action.
 function Hub.PickIcon(name)
     local e = Hub.Entry(name)
-    if not e then
+    if not e or e.isAction then
         return
     elseif e.isFolder then
         ns.Folders.PickIcon(name)
@@ -1381,7 +1401,7 @@ function Hub.Start()
             Hub.Changed()
         end
     end)
-    for _, step in ipairs({ ns.Folders.Setup, ns.Macros.Start, ns.Seeds.Run }) do
+    for _, step in ipairs({ ns.Folders.Setup, ns.Macros.Start, ns.Actions.Start, ns.Seeds.Run }) do
         ns.SafeCall(step)
     end
 end
@@ -1396,7 +1416,7 @@ function Hub.Text()
             tostring(obj.type or (e.native and "minimap" or "item")),
             e.isCopy and (", copy of " .. tostring(e.of)) or e.ours and ", ours"
                 or (e.native and ", native" or e.foreign and ", map button" or e.isMacro and ", macro"
-                or e.isSeparator and ", separator" or ""),
+                or e.isAction and ", action" or e.isSeparator and ", separator" or ""),
             obj.menu and ", menu" or "", type(obj.OnClick) == "function" and ", click" or "")
         -- one whose drawing raised an error this session shows the question mark (UI/Hub/Buttons.lua's SafeFill)
         if ns.HubButtons.Failed(e.name) then
@@ -1410,6 +1430,7 @@ function Hub.Text()
         out[#out + 1] = string.format("%s: %s", tostring(name), where and ("in " .. tostring(where)) or "nowhere")
     end
     table.sort(out)
-    return text .. "\nfolders:\n" .. ns.Folders.Text() .. "\nmacros:\n" .. ns.Macros.Text() .. "\nseparators:\n"
+    return text .. "\nfolders:\n" .. ns.Folders.Text() .. "\nmacros:\n" .. ns.Macros.Text() .. "\nactions:\n"
+        .. ns.Actions.Text() .. "\nseparators:\n"
         .. ns.Separators.Text() .. "\nno room on the bar:\n" .. (#out > 0 and table.concat(out, "\n") or "(none)")
 end
