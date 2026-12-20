@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.5 (2026-12-20)
 
 - Three instances new to the game (build 71427) are filed with the dungeons and raids: Hyjal Summit, The Barrow Deeps and Archimonde's Fall. Their quests went under the world's zones.
 

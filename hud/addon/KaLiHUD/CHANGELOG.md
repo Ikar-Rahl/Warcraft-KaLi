@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.11 (2026-12-20)
 
 - **The attributes check themselves against the game as you play.** Each time one thing alone comes or goes on you outside a fight (a buff, an item, an enchantment, a talent, a form), KaLi HUD compares what your values did with what its cards say. Where the game did something else, the card shows what the game did, with an asterisk until it has been seen a second time. The bug report lists these differences, so that they get corrected for everyone.
 - The figure of a talent, an item's bonus, an enchantment, a set or a passive is also checked against the game's own description of it, as it reads now: a change made by Blizzard shows without waiting for an update of the addon. When the description gives several figures, none of them the one expected, the source keeps its name and an asterisk takes the place of its figure.

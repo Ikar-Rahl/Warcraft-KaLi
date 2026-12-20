@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.5 (2026-12-20)
 
 - Fixed: the reagents of 221 recipes, whose amounts Blizzard changed in December: the notebook still showed the old ones, and Auctionator's cost and profit were worked out from them.
 - A recipe's page now takes its reagents from the game itself, so a correction shows as soon as the game has it, without waiting for an update of the addon. The filter on what you can make follows too.
