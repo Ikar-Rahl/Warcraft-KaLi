@@ -13,7 +13,7 @@ local became, mergeRows = Shared.became, Shared.mergeRows
 
 -- The left of the card: where the value comes from, the kind of attack after the column's title for a value of one
 -- kind of attack's (« Sources (Mêlée) »). With `what`, the card kept open's (what is tried, Tried.what): what it
--- would change beside it, worked out anew at each drawing (an aura come or gone may change it, no value with it), kept
+-- would change beside it, as the lines have it (Tried.Full, let go as anything the character is made of changes), kept
 -- for its effects (`data.tried`, Tried.Effects). `again`: the card drawn again, no new look at it.
 local function cardSources(data, s, what, again)
     -- (a « A % + B » line's: its table of the share and the points, Tried.DualCard; what its sources and its points'
@@ -27,10 +27,10 @@ local function cardSources(data, s, what, again)
                 ns.SafeCall(ns.StatCheck.Note, holder, list, channel, nil, nil, again)
             end
         end
-        Tried.DualCard(data, s, what and Tried.With(what))
+        Tried.DualCard(data, s, what and Tried.Full())
         return
     end
-    local tried = what and Tried.With(what)
+    local tried = what and Tried.Full()
     data.tried = tried
     local would = tried and wouldBe(s, what, tried)
     local list, channel = sourcesOf(s, true, would ~= nil)
@@ -233,10 +233,9 @@ end
 -- seems to update everything, the output for example"): its figures read again with it in place (Tried.would), each the
 -- same by what it is a figure of, as the sources' rows (mergeRows): one that would change, what is greyed, the arrow
 -- and what would be in the blue; one that would come, in the blue; one that would go, down to 0; the game's question
--- mark where its change can't be said (an attribute's or a value's it stands on: Tried.DoubtOf; the health the
--- spirit would give, GIVES.SPIRIT). What is tried worked out anew, as its sources' (cardSources' `data.tried`).
+-- mark where its change can't be said (an attribute's or a value's it stands on: Tried.DoubtOf).
 function Tried.Effects(data, s)
-    local tried = data.tried or Tried.With(Tried.what)
+    local tried = data.tried or Tried.Full()
     local was, leaned = Tried.would, Tried.leaned
     Tried.would, Tried.leaned = tried, {}
     local ok, list = pcall(s.gives)
@@ -255,7 +254,7 @@ function Tried.Effects(data, s)
         local new = by[key]
         seen[key] = true
         local figure = t.figure
-        if doubt or (new and new.figure == UNKNOWN) then
+        if doubt then
             figure = Infos.Color(old, WAS_HEX) .. " " .. ARROW .. " " .. ask(doubt)
         elseif not new then
             figure = became(old, "0")
@@ -441,9 +440,6 @@ function Tried.Full()
     return Tried.full
 end
 Tried.FIGURES = {
-    BLOCK = function(v)
-        return percent(v)
-    end,
     MOVESPEED = function(v)
         return Format.Percent(v / 100)
     end,
@@ -564,14 +560,9 @@ function Tried.LineOf(s, tried)
         figure = write and write(w.value, w.delta) or s.sources.percent and percent(w.value)
             or number(floor(w.value + 0.5))
     else
-        -- (a value its sources alone make, the healing's shares: read again with what is tried in place)
-        Tried.would = tried
-        local ok, text = pcall(s.value)
-        Tried.would = nil
-        if not ok then
-            error(text, 0)
-        end
-        figure = text
+        -- (a value its sources alone make, the points each heal on the character gains: theirs with what is tried)
+        local _, points = Tried.Tally(s, tried)
+        figure = (points > 0 and "+" or "") .. number(points)
     end
     if not figure then
         return UNKNOWN

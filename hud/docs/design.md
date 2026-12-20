@@ -392,7 +392,8 @@ fouille »...), never by its id (the review of 2026-11-16 found eleven that were
     checked against the game's figure, « Autres » what's left, and the values the HUD sums alone have none (the
     schools' shares, the healing, the damage taken, the threat, the stealth: `SUMMED`); and a test had the mistake in
     it (the Black Book's +100 %, the pet's, on the hands). Hence `READ`: the build stops on a permanent bonus of those
-    values whose words hold a condition (« while », « only », « with »...) that nothing takes and no one has read;
+    values whose words hold a condition (« while », « only », « with »...) that nothing takes and no one has read. Since
+    2026-12-16, so for every kind of effect, column, flag and sentence: « The attributes reworked », below;
   - **the camp's benefits**, a row each, « Camp : » and the item's name with its icon, « Camp : Bougie d'encens »
     (Ikar 2026-11-22: "we see it in avantages de feux de camps", then, seeing one row named after the buff, "camp:
     name of the item"; « Lager », « Campamento », Mexico's « Hoguera », the buff's own words). Each is a hidden aura
@@ -439,7 +440,9 @@ fouille »...), never by its id (the review of 2026-11-16 found eleven that were
     own calls given back) and holds it to what it must leave once fixed: the tests then come from the game. The
     scenario's own cards, kept on /kh stats and read again inside another character's state, prove the state holds
     all a card reads (23 `cards:` breaks). Bringing that out, the smoke's bear form had left « Autres -49 » all along:
-    the fake's attack power never had the form's +69.
+    the fake's attack power never had the form's +69;
+  - since 2026-12-16, each single change in play is judged too, drawn on a card or not, and a kept state holds the
+    game's own answers: « The attributes reworked », below.
   **The best of three (Ikar 2026-11-19: "the haste value seems doubled, can you double check every characteristics,
   how it is computed, verify correctness for each").** The values were checked again against the sheet's code and are
   its own; the fault was under them. The hit chance, the critical strike and the haste show the best of the melee
@@ -540,8 +543,9 @@ fouille »...), never by its id (the review of 2026-11-16 found eleven that were
   16.5 %), a resistance's 75 % (the original game's most; this one's sheet counts on past it), a weapon's skill that
   can't be read, a source whose amount follows its caster's power or its item's level or a talent's rank the game
   doesn't give (« … : il est compté dans la valeur, sans son chiffre. »), the spirit's regeneration in what would
-  be, a source more without a figure or a share without base in what would be, and fishing in a zone of Forever's
-  own (« seul un essai le dira »). The defence's effects always as figures, either way of the level's most (Ikar's
+  be (known since 2026-12-16), a source more without a figure or a share without base in what would be, and fishing in
+  a zone of Forever's own (« seul un essai le dira »). The defence's effects always as figures, either way of the
+  level's most (Ikar's
   screenshot the same day, at 113 / 115: the sheet's sum stops at 0 below it, and its sentence said « 0.00% »): 0.04 %
   a point against an enemy of the character's level, its weapon skill five a level, the original game's rule, the
   sheet's own stated past the most alone; « -0,08 % » to dodge, parry and block, « +0,08 % » to be hit, at 113.
@@ -2667,8 +2671,9 @@ and its rules as the original game's server has them, with TrinityCore's code fo
 - **A percent buff on an attribute left a false base and « Autres ».** The original server multiplies the bonus alone
   by a share of the whole (TrinityCore's `UpdateStatBuffMod`), and the base
   then holds the share's part of it: Blessing of Kings on a strength of 100 with an item's +10 showed « Base 110 » and
-  « Autres -10 ». Which way this build splits it isn't known: the card takes the reading that leaves less unexplained,
-  « Base 100 » either way. A share of the base (80: Sayge's fortunes) raises the items' own stats too (the
+  « Autres -10 ». Which way this build splits it wasn't known: the card took the reading that left less unexplained,
+  « Base 100 » either way. (Known since 2026-12-16: the game's base is the created one, no share in it, on 20 attributes
+  out of 20 read under Kings.) A share of the base (80: Sayge's fortunes) raises the items' own stats too (the
   enchantments' and the buffs' added after): counted.
 - **A rating not had yet was one percent a point.** An item tried with 14 points of critical strike said +14 %, and
   this build's items carry hit and critical strike ratings (184 and 522 of them). It is what the game's own call makes
@@ -2699,6 +2704,7 @@ and its rules as the original game's server has them, with TrinityCore's code fo
   50, 100, 150 % of the intellect) is aura 598, which the data left out; so are the hunter's Careful Aim (1223984, of
   the intellect) and Cat Form's passive (3025, 100 % of the agility). 598 gives the melee and ranged attack power both
   (Careful Aim is a ranged one's, Cat Form a melee one's). Named on both, as points: the share of the attribute now.
+  (Wrong: 598 is the melee's alone, 580 the ranged's; each on its own since 2026-12-16.)
   Not of the strength or the agility, which the attributes' own part may hold (`GetAttackPowerForStat`: whether the
   game counts Cat Form's agility there isn't known; it stays in « Autres » if not). Where the game counts it isn't
   known either: the original server in the base (TrinityCore's `UpdateAttackPowerAndDamage`), an aura's points in the
@@ -2732,7 +2738,8 @@ and its rules as the original game's server has them, with TrinityCore's code fo
   10: the probe's shaman had 0 with 37 agility, its agility giving none (`GetRangedAttackPowerForStat`), and Mental
   Dexterity's 40 not in it either. `LEVEL_AP`'s ranged part is 0 for paladins, shamans, druids, mages, priests and
   warlocks (the shaman's seen; the others taken alike, the classes `RANGED_CLASS` leaves out), and a share of an
-  attribute (598) counts on the ranged attack power of `RANGED_CLASS` alone.
+  attribute (598) counts on the ranged attack power of `RANGED_CLASS` alone. (Gone since 2026-12-16, 598 being none of
+  the ranged's.)
 - **A base by what makes it (Ikar 2026-11-21: "why not separate race and class ? Why some chaman give intel 25,
   spirit 40 etc ? what is the logic from 24 to 40 ? same for everything").** What Forever's data holds of it,
   looked for among its tables (wago.tools, this build): `PlayerExpectedStat`, by class and level, the base mana,
@@ -2865,7 +2872,9 @@ and its rules as the original game's server has them, with TrinityCore's code fo
   kind (79, 87, 59, 102, 131, 168, 180), the shield's block value (272, 274: shown without a card of sources), the
   health's and other powers' regeneration (84, 161, 85 off mana, 110), threat, crowd control, transforms. 593, sets'
   « Expertise augmentée », lowers the chance to be dodged and parried: whether the game's expertise counts it isn't
-  known, so it isn't named; one look at the expertise card with such an item on would tell.
+  known, so it isn't named; one look at the expertise card with such an item on would tell. (Since 2026-12-16 what is
+  left out stands in `hud/tools/effects_read.py`, `IGNORED` and `ASIDE`, each with its reason; the sets of 71427 have
+  240, the expertise's own, in place of 593.)
 - **The expertise had no sources**: its aura (240: a rogue's Weapon Expertise, a flask), its rating (the tier 1 tank
   sets' four pieces, 12 points; `RATINGS` holds CR 24 now) and the items' (8). The parry of an enemy of the
   character's level, 5 % (`CR_EXPERTISE_TOOLTIP`'s « créatures de même niveau »), is among its thresholds.
@@ -2895,9 +2904,10 @@ the level as the server's (`fixedPoints`); the skills' lines of the weapons as t
 **Left open**:
 
 1. Which way this build splits a percent buff between an attribute's base and its bonus: to see in game, with Kings,
-   Spirit of Zandalar or a human's spirit (The Human Spirit, 10 %).
+   Spirit of Zandalar or a human's spirit (The Human Spirit, 10 %). (Answered 2026-12-16 by the records already kept:
+   the base is the created one.)
 2. The armour ignored by a share (280: Serrated Blades, Hack and Slash, two talents): whether
-   `GetArmorPenetration` holds it isn't known; not named.
+   `GetArmorPenetration` holds it isn't known; not named. (Named since 2026-12-16, with the question.)
 3. The mana regeneration's card names the spirit's part out of casting beside its main figure, while casting.
 4. A mount's speed on an aura the game hides can't be named: « Autres ».
 
@@ -3001,7 +3011,8 @@ the same day.
     that to the notes"). The sheet's grey note says 33 % more seated, and the sheet takes its standing figure for
     three quarters of what `GetHealthRegenFromSpirit` gives (`PaperDollFrameStats.lua`'s `spiritStandingPenalty`), so
     seated is the spirit's share a third more. Whether `GetHealthRegen` itself changes while seated isn't known: the
-    self-check keeps a card seated that can't account for it.
+    self-check keeps a card seated that can't account for it. (Known since 2026-12-16: it holds what the character did
+    when the game last worked it out, so the card takes the standing one out of it, `Tried.HealthStanding`.)
 - **The sheet's French full stops** ("some lines start with a '.'"): this build's French `STAT_SPELLPOWER_TOOLTIP` and
   `STAT_SPELLHEALING_TOOLTIP` write « d'un maximum de %d\n\n.Augmenté par… » and « \n\n|cffBCBCBC.Les temps… », the
   stop at the next paragraph's start. `cut` puts it back at the end of the line before it, past a colour code, an
@@ -3180,7 +3191,7 @@ stats, investigate if there is other healing related stats to count".
 - **The block value without a shield** (the second card: strength 33, the game's 1, « Autres 1 »): the point taken
   off the shield's and the strength's together (the screenshot of 2026-11-23: 7 and 3, the game's 9) is taken off with
   a shield alone. Two readings, one each way: a third, a shield and a strength just past a multiple of 20, would tell
-  a cut from a rounding.
+  a cut from a rounding. (A cut; and the classes that block nothing have 1 whatever the strength, since 2026-12-16.)
 - Both cards are cases in `hud/tools/lua/scenarios/cards.lua`, held to no gap; the block value's `freshParts`, its
   parts worked out again from the state kept, the fix being in them.
 - **Health and mana split** as the attributes' are: the class's at level 1, then what levels 2 to N have given. The
@@ -3191,7 +3202,8 @@ stats, investigate if there is other healing related stats to count".
   Forever's mana table is the original's for druids, warriors and rogues at every level, all but level 1 for hunters,
   paladins and warlocks, 55 of 60 levels for shamans, and below it for priests and mages. What the game's figure
   leaves of either is « Autres », below 0 the addon's mistake. The fake's level 23 warrior has 1013 health now, the
-  table's 243 and its stamina's 770 (a made-up 1520 until then).
+  table's 243 and its stamina's 770 (a made-up 1520 until then). (The mage's is 10 more than that table's from level 2,
+  measured; the priest's too, seen at 60 alone: `make_basestats.py`'s `MORE_HEALTH`, 2026-12-16.)
 - **Options and Report a bug** in the info bar's menu, between what can be made and undo and redo, which stay last.
   « Options » is the game's word (`OPTIONS`).
 - **Healing** (the damage meter's word, `DAMAGE_METER_CATEGORY_HEALING`) under the defence's four, in its column:
@@ -3259,7 +3271,8 @@ constantly". The family's tools, for the three addons; nothing of the addons the
     (scenario `bundled`).
   - « Suite » made again from the bar's menu, the folder that takes what doesn't fit (scenario `overflow`).
   - Blessing of Kings' share in the game's base: since the table splits the base, its rest went to « Forever », which
-    hid a base of 110 (the Kings check now holds the card's sources the same, the game's bonus 11 or 21).
+    hid a base of 110 (the Kings check now holds the card's sources the same, the game's bonus 11 or 21; 21 alone since
+    2026-12-16).
   - A camp's line without a figure took the next line's (a case beside the lute's).
   - A class the tables don't have, the only one still to meet the base names « Niveau 23 Humaine Moine » (scenario
     `noclass`).
@@ -3524,7 +3537,8 @@ rest", "damage reduction too"). Three kinds of figure read the game's at the val
   this sum's to the hundredth, where the original game's shamans' 17 + spirit / 5 a tick gives 14.5. One reading
   can't tell its slope (15.5 + spirit / 5 a tick gives 13.75 at 60 too): the sims' says it. The mana's share now
   follows the spirit tried (`Tried.ManaFromSpirit`: the game's figure by the sum's ratio, so that a share the game
-  raises it by is followed), on the line, the card's table and the spirit's card. The health's keeps its question:
+  raises it by is followed), on the line, the card's table and the spirit's card. (That sum is right past 50 of spirit
+  alone; under it a point gives twice as much, a quarter: `SPIRIT_MANA`, 2026-12-16.) The health's keeps its question:
   no sum of Forever's found (neither sim models it), and the original server's (a shaman's spirit x 0.28 - 3.6 a
   tick) isn't Ikar's readings (33 in 5 s standing at 64 spirit, where it gives 34).
 
@@ -3594,7 +3608,8 @@ mana user, and fails on any line none turned blue, a line to come included.
   game's figure at the spirit now plus the original server's slope for the class, a point's share of a tick of 2 s (a
   warrior's 1.26 ... a mage's 0.11), the question after it on the line, the card's head, its spirit row standing and
   the spirit's card (Ikar 2026-11-19: "no lying"; the mark said at the foot, `STAT_WHY_SPIRIT` rewritten); seated, the
-  whole spirit's share. A class the original server hasn't: the question alone.
+  whole spirit's share. A class the original server hasn't: the question alone. (Asked no longer since 2026-12-16: two
+  rates too, `SPIRIT_HEALTH`, the first told by the game's own figure.)
 - **Physical damage in the data**: `kept` keeps 13 and 79 on the physical school (the weapons' lines follow them); no
   spell power's or resistance's tally reads them (their school filters).
 - **A shield over a two-handed weapon** (Ikar: "when hovering a shield, does it also take into account the new main
@@ -3853,7 +3868,7 @@ with the health's regeneration as the game gives it. The fake's `GetHealthRegen`
 gives two (PlayerScriptDocumentation's healthRegen and combatHealthRegen, never nil), so the line had read nothing
 there and its cost had gone unseen: at each event it read every buff again, a table of the game's, a tip, a list and a
 name each (18 KB with twenty-five buffs), a caster's mana line the same again. The fake gives two since.
-- The regeneration's gains read from the auras kept (Tried.Auras, how many are buffs: `helpful`) and kept themselves
+- The regeneration's gains read from the auras kept (Tried.Auras; the debuffs' too since 2026-12-17) and kept themselves
   (Tried.GainsNow), read again once the auras kept are others, a fight begun or ended, the health's most changed (a
   share of it a tick) or the language; never with a camp's, whose text may change alone. What an item tried brings is
   added after them, theirs shared (a hover had read every buff again too).
@@ -3928,7 +3943,8 @@ other question marks." Each answer its own commit.
   druid's still, a shaman of 15 strength, the same with the gear's own; four breaks. Its two rows, « Force » and
   « Base -1 », stay as Ikar asked (2026-11-28: "I specifically asked for 2 rows", after I had offered to fold them).
   Unknown still: a class that blocks under 40 strength with no shield (0 by this
-  sum, 1 if the game holds a least of 1 for it as for the druid): its card would say « Autres ».
+  sum, 1 if the game holds a least of 1 for it as for the druid): its card would say « Autres ». (A class that blocks
+  nothing has 1 whatever its strength, none of it the strength's: a mage's at four of them, 2026-12-16.)
 - **The health regained seated**, a third more, no longer asked: the game's own sheet counts three quarters of the
   spirit's health standing (Camelot's `PaperDollFrameStats.lua`, `spiritStandingPenalty = 0.75`, « Assume player is
   standing »), and the original game's texts say the same (Allakhazam's HP Regen, the Warcraft Wiki: « increased by 33%
@@ -4029,7 +4045,9 @@ code and the original game say (a rule "in" or "out" of the range); `/khprobe da
   sends a value a moment after the thing, and one that moved alone moves the baseline, never charged to the next
   thing); the difference kept by it, its average and its last, with an aura's points as the game gives them: a buff
   another player cast, a meal's, an imbue the data lacks (Ikar's cards had attack power « Autres +193 »), an item's
-  whose figures follow its level, a talent's rank. Two changes at once, nothing kept.
+  whose figures follow its level, a talent's rank. Two changes at once, nothing kept. (Since 2026-12-16 the addon judges
+  each change itself and the probe keeps what it tells, with all that was read before and after: `changes` in place of
+  `effects`.)
 - **What the character is**, at each login, level gained, change of gear, fight's end: its block value against its
   strength, its shield and its gear's own (the classes' rule, on every character Ikar plays), its class's own share of
   the dodge and the melee critical strike as the cards work it out (each class's, by level), its bases by level
@@ -4091,8 +4109,8 @@ wand); sixteen breaks « wand: », five older ones moved onto the lines as they 
   shot is the wand's school's alone now (`Stats.WandSchool`, the HUD's reading of it; any while it is unread), and the
   wand's critical strikes, the ranged one and each school's spell one, are read out of a fight too (`steadyRead`), for
   a fight that keeps them secret; four breaks. Still open: the hit and critical strike cards leave the wand out for the
-  classes that wield one (`RANGED_CLASS`: their « Distance » rows); which, the ranged or the spells', is a wand's is the
-  probe's to say.
+  classes that wield one (`RANGED_CLASS`, gone since: their « Distance » rows); which, the ranged or the spells', is a
+  wand's is the probe's to say.
 - Its talent, 2026-12-15 (Ikar, of the mage's Wand Specialization, +13 %: "why I don't see it in my wand damage ?").
   The line was `UnitRangedDamage` as it comes, the sheet's figure, made for bows; the talent raises the magic schools,
   not the physical one, and no file here says whether that figure holds it. `Tried.Shots` holds it against the wand's
@@ -4128,7 +4146,7 @@ raise rockbitter values.", "You can hide blocks when there is no shield.", "What
 - **The shaman's spirit**: the game's health from it in a line with the spirit at six readings of levels 28 and 29, 1/14
   of a point a second (to the fifth decimal), half the original server's 0.28 a tick: `Tried.SPIRIT_HEALTH.SHAMAN` is
   1/7 a tick, and an item's spirit tried is no longer asked for a shaman (`Tried.SPIRIT_MEASURED`); the other classes'
-  are the original server's still, asked.
+  are the original server's still, asked. (Every class's in `Rules.lua`'s `SPIRIT_HEALTH` since 2026-12-16, none asked.)
 - Confirmed, nothing to change: the block value's rule, the game's figure at seven strengths (42 to 83, no shield); the
   shaman's 1.7 % at levels 28 and 29; the dodge against the blows, 6.6 % against the sheet's 6.0 to 6.7 %.
 - **Asked, not built**: the enemies struck critically 2 times in 806 blows (0.25 %), the Defense card's 5 % (about 38
@@ -4994,3 +5012,125 @@ windows, possible ?"
   (KaLiHUD_Tests' db), the smoke's skills block (a page opened, closed again, the book for one without); 13 new breaks
   and 3 brought up to date, all caught. Not seen in game: which professions the game opens a page of on Forever, and
   whether it takes the skill line's own number (171 for alchemy), as KaLi Recipe's hammer assumes.
+
+## The game's data at 71427, 2026-12-15
+
+Ikar, after 0.9.10: "you mean you didn't update kali hud with the updated data ?". The release went out with the data of
+build 71139, which the check of the same day had found behind; the three addons' data now comes from 71427 (`BUILD` in
+`tools/kali/art.py`, the tables in the reference copies).
+- **Changed for the sheet:** food, drink and bandages a quarter more; Natural Reaction 2 to 10 % of dodge (1 to 5),
+  Lone Wolf 15 % (20), Accuracy Aura 15 (20), Tiger's Fury 30 (20); the season's expertise and set bonuses; Moonfury
+  out of the druid's tree, Dream State in its place.
+- **A talent's right definition:** Blizzard leaves a changed talent's old definition in the tables beside the new, and
+  `talent_points()` took the first. It takes the one a tree shows now (`in_a_tree`, from TraitNode, TraitNodeEntry and
+  TraitNodeXTraitNodeEntry). The rogue's Lightning Reflexes was wrong before (2, 4, 6 for 1 to 5); the hunter's would
+  have gone to 0 with this build.
+- **The class changes announced for 2026-12-16** came as the servers' corrections, with no new build (looked up on the
+  17th: 71427 is the newest live one; 1.60.2 is in beta since the 15th): `hud/tools/hotfixes.json`. What is behind the
+  game is said by `tools/kali/fresh.py` now, at each whole run, and what to do then is a recipe of AGENTS.md.
+- Held: the static check against each generator, the smoke (the talent at its ranks). Not seen in game.
+
+## The attributes reworked, 2026-12-15 to 17
+
+Ikar, 2026-12-15: "I find it suspicious that you find constantly issues with stats. Making me think that the approach we
+have is too fragile. Can you take a pause and do some reasearch and analysis on the topic ?"; then, of what it found
+([research-2026-12-15-stats.md](research-2026-12-15-stats.md)): "rework then the stats with the better approaches, also
+we need to keep track of our mistakes, we need to develop a process. I want a more solid, robust base for this addon.
+With all kind of tests you may figure out, using as much game file as possible to validate."
+
+**What was fragile.** The data says an effect by numbers, their meaning taken from the original game; a kind nobody had
+read was passed over in silence; the tests were written from the same readings; and where the game gives no total (the
+schools' shares, the healing, the threat, the damage taken) nothing could say that a card was wrong. The game had
+answered several open questions in files nobody read again.
+
+**The rule now: the data proposes, the game decides.** A figure measured in play beats the game's words, which beat its
+data, which beats any other source. What nobody knows wears its asterisk. What can't be read is said, never guessed.
+
+1. **The data is read whole, or the build stops.** `hud/tools/make_effects.py` knows every kind of effect, column and
+   flag of the tables it reads; what it leaves out stands in `effects_read.py` with its reason, as do the talents a
+   script works out and the conditions that only words say. It holds each figure against the spell's own English
+   sentence (`effects_words.py`: the value named, a share or points, up or down, the schools, the creatures, the
+   attacks) and lays the servers' corrections over the build (`--hotfixes`, `tools/kali/hotfix.py`, kept in
+   `hotfixes.json`). Tried on the tables of 1.60.2, in beta: it stopped in two seconds on the one kind of effect it
+   doesn't know there (593), and made the rest.
+2. **The game's words, in play** (`Stats/Words.lua`). A source whose figure the data alone gives is held against the
+   client's own text of the moment: where that states another, of a spell that has one, the card takes it; where it
+   states several, none of them the data's, the asterisk. By figures alone, so in every language.
+3. **The game's own judgement** (`Stats/Measure.lua`). Out of a fight, when one thing alone comes or goes (a buff, an
+   item in an empty slot, an enchantment, a talent's rank, a form), what each line's figure did is held against what its
+   card says. Where they differ, the card gives the measured figure: with the asterisk the first time, without once it
+   is seen again. A buff no table knows gets its name and its figures by itself. An attack power's base and its bonus
+   are heard each apart; what the game holds at 0, or shares that leave nothing, measure nothing; nor is anything
+   judged while the game hides the auras (a battleground's match), one hidden reading as one gone. Kept in
+   `KaLiHUDDevDB.measures`, in the bug report, and heard no more once the data is mended.
+4. **The rules say where they come from** (`Stats/Rules.lua`): the game's code, measured, said by Blizzard, the original
+   game's, or unknown. The static check « rules » finds each of the game's in Blizzard's own files, at the same figure.
+5. **What would be, by the game's own sums**: the points before the shares, each cut to a whole where the game cuts it,
+   nothing held below 0, the spirit's two rates; a weapon's skill with all that raises it, an enchantment too.
+6. **What one hasn't isn't among what one has.** The bonus a set's next piece would give was a row of the list, marked,
+   that each sum had to leave out; two didn't. It is in a list of its own (`list.nexts`), drawn and never counted.
+
+**The tests, by what they are made from.**
+
+| From | What holds it |
+| --- | --- |
+| what the game did in play | `measured`: 55 states, 85 changes, 23 cards and 47 facts kept from Ikar's characters (`hud/tools/lua/corpus.lua`), each explained by today's cards; `probe`, that the next ones are kept |
+| Blizzard's own files | `sheet`: the character sheet's own code run beside the lines; static « rules »; static « generator » |
+| the game's raw tables | `model`: a simulated server (`hud/tools/lua/server.lua`, none of the addon's code in it) deals every aura, enchantment, set, talent and passive that changes a value to some of two hundred characters (`characters.lua`), and the cards must say what it says, worn and tried |
+| the same, the addon's data made wrong | `corrected`: one thing at a time taken away, doubled, halved, said of another value; the cards right again once the judge has seen what the game does |
+| cases by hand | `measure`, `said`, `columns`, `conditions`, `parts`, `edges`, `rules`, `lean`; `effects_cases.py`, 40 of the generator's own |
+| faults planted | 837 breaks on the attributes' files, each caught by the part it is linked to |
+
+**The long runs.** `--deal <n>` plays `model` and `corrected` over thousands of characters, after a change in what adds
+a card up or in the judge. Two hundred hold each thing at least once, not each pair of things: thousands found, of the
+cards, a set's next bonus counted as had while casting, an enchantment's weapon skill and its buff not foretold, what a
+debuff heals left out, and a troll's health kept past 100 % held at 100; of the judge, three of its faults. What the
+addon has no way to know is left out of them by its reason, in the scenario.
+
+**The mistakes and the process.** [MISTAKES.md](../../MISTAKES.md) has one entry a cause: what was wrong, who found it,
+why nothing said so, and the check that would say it now; the suite fails on an entry with no cause or whose check is
+gone (`tools/kali/mistakes.py`). A wrong figure follows AGENTS.md's recipe: the game's records first
+(`hud/tools/measures.py`), seen failing offline, its siblings by a list, then the fix, its check, its break and its
+entry in one change. Every whole run says what is behind the game (`tools/kali/fresh.py`), and
+`tools/release.py --dry-run` stops on it.
+
+**What it taught of Forever:** an attribute's base is the created one, no share in it; a point of spirit gives a quarter
+of a point of mana a second up to 50 and an eighth past, its health two rates too; the mage's and the priest's base
+health is 10 more than the original game's; of the raises of the healing taken the strongest counts, and the strongest
+reduction; a block value is 1 for a class that blocks nothing; 598 is the melee attack power's alone, 580 the ranged's;
+`GetHealthRegen` holds what one did when the game last worked it out; thirteen world buffs and seven talents a script
+gives had no row.
+
+**One question to the game.** The schools' shares still have no figure of the game's to be held against. With each
+change the probe keeps what two damage spells of each school say (`schoolWords`), and `measures.py` says whether they
+moved as the share did. If they do, the six schools have a judge.
+
+**Left open:**
+- the bonuses of some places and times alone (Hyjal, Westfall, the night, a bleeding target), left to the live judge; an
+  item's of some places isn't foretold when it is tried;
+- the health and mana that worn items give by themselves every few seconds, the priest's Spirit Bond and Elune's Grace,
+  an off hand's share of damage (122): named as left aside, not on the cards;
+- the priest's base health below level 60, taken as the mage's;
+- a food tried while another is eaten adds both; a trade's skill that reaches 300 with its set on is read at the next
+  change;
+- in a battleground's match the game hides the auras from addons out of a fight too, by its documentation: what they
+  give is « Autres » on the cards there (not seen in play yet);
+- what the game sends in the next patch for 593.
+
+Held: the whole suite. Nothing of it was seen in game, but for the live judge, which had run on Ikar's characters before
+this section was written: 24 changes as the cards said, none otherwise.
+
+## The game's data at 71542, 2026-12-20
+
+Ikar: "Check the latest game update, anything we need to update on our side in any of the 3 addons ?". Build 71542
+came on 2026-12-18 (the client's `.build.info`; wago.tools has had it since that night). The three addons' data comes
+from it now (`BUILD` in `tools/kali/art.py`, its 91 tables in the reference copies), and so does the copy of Blizzard's
+interface; BlizzardInterfaceResources has nothing newer than 71139 yet.
+- **Changed for the sheet:** 9 spells, with the servers' corrections for this build taken anew
+  (`hud/tools/hotfixes.json`). The tier 1 sets' four-piece bonus against one kind of creature raises ranged attack
+  power too (131 beside 102); an enemy's Hurricane slows by 25 % (50), « Rugissement surpuissant » gives the allies
+  around it 5 % damage (10), a hidden spell that hastes attacks by 75 % lowers their physical damage by 50 % (35). No
+  set, enchantment, item or talent otherwise.
+- **The interface:** the settings' language menu and a store page; nothing the addons call. The interface number
+  follows the version, 1.60.1: 16001 still.
+- Held: the static checks, the whole suite, the model and the corrected cards on 3,000 characters. Not seen in game.

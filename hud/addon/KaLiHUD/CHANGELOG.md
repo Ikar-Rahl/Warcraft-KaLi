@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- **The attributes check themselves against the game as you play.** Each time one thing alone comes or goes on you outside a fight (a buff, an item, an enchantment, a talent, a form), KaLi HUD compares what your values did with what its cards say. Where the game did something else, the card shows what the game did, with an asterisk until it has been seen a second time. The bug report lists these differences, so that they get corrected for everyone.
+- The figure of a talent, an item's bonus, an enchantment, a set or a passive is also checked against the game's own description of it, as it reads now: a change made by Blizzard shows without waiting for an update of the addon. When the description gives several figures, none of them the one expected, the source keeps its name and an asterisk takes the place of its figure.
+- The values from the game's current build (71542), after Blizzard's changes of December and the corrections sent since: food, drink and bandages restore 25 % more than KaLi HUD still said, the druid's Natural Reaction gives 2 to 10 % dodge, the hunter's Lone Wolf 15 % damage, with the season's new set bonuses and expertise. The four-piece bonus of the Tier 1 sets against one kind of creature now raises ranged attack power too.
+- Sources the cards left out, or under « Others », now have their name and figure:
+  - the world buffs (Rallying Cry of the Dragonslayer, Warchief's Blessing, Might of Stormwind, Songflower Serenade, Dire Maul's, Sayge's fortunes), which count for nothing in a raid, as in the game; Tiger's Fury and Savage Roar;
+  - talents whose effect the game only says in words: Master of Arms, Hack and Slash, Thick Hide, Arcane Resilience, Focused Fire, Demonic Knowledge, and the Stamina and Strength Heart of the Wild gives in a form;
+  - enchantments and oils that add the damage of one school, pierce the resistance to one, or raise a gathering skill; the 2,000 mana of the Flask of Distilled Wisdom;
+  - weaknesses to a school of magic that lower a resistance by a share of it; items whose only bonus is mana regeneration kept while casting.
+- Bonuses now count only where the game counts them: a set's bonus that asks for a profession (Bloodvine, for a tailor of 300), one that only works outdoors, two talents switched off in battlegrounds (mounted speed, stealth detection), a critical strike talent that asks for a kind of weapon, which must be in the main hand. A debuff with several stacks counts them all, and the curses and debuffs of 40-player raids have their own figures there.
+- What an item, an enchantment, a talent or a consumable under the pointer would change is now worked out as the game does it, to the unit. It could be up to 15 health off, added hastes where they multiply, went below 0, and left out the weapon skill an enchantment gives. What Spirit would give is no longer an estimate. The copy of « Healing Taken per Heal » on the bar follows what is under the pointer again.
+- Fixed: « Addon mistake » shown by 1 on many values raised or lowered by a percentage (the game cuts them to a whole number; the card didn't), and « Others » or « Addon mistake » on values the game holds at 0 or at 100 %.
+- Fixed: Health Regeneration counted what you eat twice, and showed the figure you have seated as if you were standing, with « Others » to make up for it. It left out what a debuff heals over time.
+- Fixed: the base health of mages and priests was 10 short, put under « Others ». So was the block value of the classes that don't block. Under Blessing of Kings, « Base » is always what your race, class and level give.
+- Fixed: with several effects on the healing you receive, only the strongest raise and the strongest reduction count; KaLi HUD multiplied them all.
+- Fixed: what one more piece of a set would give (« (2/3) ») was counted as if you had it, in your speed and in the mana regeneration you keep while casting.
+- Fixed: Predatory Strikes gave 50, 100 or 150 attack power where the game gives that percentage of your level.
+- Fixed: Serrated Blades' share of armor ignored was written in red, as a loss.
+- Fixed: the amount of a bonus drawn at random, or that depends on the combo points spent, was given as if it were known; it wears an asterisk.
+- Fixed: with a fishing pole in hand, your Fishing skill counts as your weapon skill on the cards, as it does in the game.
+- Fixed: the rogue's Lightning Reflexes counted 2 % dodge a rank, from an old version of the talent; it gives 1 % a rank.
+
 ## 0.9.10 (2026-12-15)
 
 - Actions: drag a spell from your spellbook, an item from your bags or character sheet (a trinket, the hearthstone), a toy, one of your macros or anything off an action bar onto the info bar, one of its buttons, a folder's button (it goes into that folder) or a folder's open list. It becomes an action there, its icon alone, that casts the spell, uses the item or toy, or runs the macro when you click it, with the game's name, icon and tooltip and its cooldown over its icon. An item shows how many you have by its icon. With the padlock open, drag it onto an action bar to put it back there: it leaves the hub, and undo brings it back. Not during a fight.

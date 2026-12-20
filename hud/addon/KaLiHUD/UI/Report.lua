@@ -19,6 +19,12 @@ Report.Sections = {
     { "stat cards", function()
         return ns.StatCheck and ns.StatCheck.Text() or "(not loaded)"
     end },
+    -- what the game was seen to do as one thing came or went, otherwise than the cards said (Stats/Measure.lua), and
+    -- where its words say otherwise than its data (Stats/Words.lua)
+    { "stat measures", function()
+        local words = ns.StatsShared and ns.StatsShared.Words.Text()
+        return (ns.Measure and ns.Measure.Text() or "(not loaded)") .. (words and "\n" .. words or "")
+    end },
     { "plate", function()
         return ns.db and ns.Plate.Text() or Report.NoData()
     end },

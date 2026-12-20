@@ -593,13 +593,18 @@ end
 function GetSubZoneText()
     return F.subZone or ""
 end
--- The instance the player is in, F.instance = { name, type, the instance's map }; else the open world's continent.
+-- The instance the player is in, F.instance = { name, type, the instance's map, its difficulty (1 for none) }; else the
+-- open world's continent. Whether the sky is over the character, F.outdoors.
 function GetInstanceInfo()
     local i = F.instance
     if i then
-        return i[1], i[2], 1, "Normal", 5, 0, false, i[3], 5, nil
+        return i[1], i[2], i[4] or 1, "Normal", 5, 0, false, i[3], 5, nil
     end
     return "Royaumes de l'Est", "none", 0, "", 0, 0, false, 0, 0, nil
+end
+F.outdoors = true
+function IsOutdoors()
+    return F.outdoors
 end
 function GetGameTime()
     return 21, 7
@@ -1950,7 +1955,8 @@ end
 -- a sword, the skill line « Épées » above.
 Enum.ItemClass = Enum.ItemClass or { Weapon = 2, Armor = 4 }
 Enum.ItemWeaponSubclass = Enum.ItemWeaponSubclass or { Axe1H = 0, Axe2H = 1, Bows = 2, Guns = 3, Mace1H = 4, Mace2H = 5,
-    Polearm = 6, Sword1H = 7, Sword2H = 8, Staff = 10, Unarmed = 13, Dagger = 15, Thrown = 16, Crossbow = 18, Wand = 19 }
+    Polearm = 6, Sword1H = 7, Sword2H = 8, Staff = 10, Unarmed = 13, Dagger = 15, Thrown = 16, Crossbow = 18, Wand = 19,
+    Fishingpole = 20 }
 F.mainHand = { class = 2, subclass = 7 }
 
 -- The character sheet's attributes; all hidden while F.statsSecret, as unit stats are in a fight.
@@ -2471,6 +2477,11 @@ C_Spell = C_Spell or {}
 C_Spell.GetSpellName = function(spell)
     return F.spellNames[spell] or ("Sort " .. tostring(spell))
 end
+-- A spell's description: F.spellWords, "" for one not loaded yet or with none, as the game's.
+F.spellWords = {}
+C_Spell.GetSpellDescription = function(spell)
+    return F.spellWords[spell] or ""
+end
 -- A spell's icon: none here, the rows named without one (a buff's, a talent's)
 C_Spell.GetSpellTexture = function()
     return nil
@@ -2535,9 +2546,10 @@ local function auraCopy(aura)
 end
 -- One the game hides from addons (secret = true) it refuses outright to an addon that asks for it, an error and not a
 -- hidden value (RequiresUnitAuraAccess's FailureMode, "Error"): Ikar's error log of 2026-12-07. Whether it would, the
--- addon may ask first (C_Secrets.ShouldUnitAuraIndexBeSecret); past the last, it wouldn't.
+-- addon may ask first (C_Secrets.ShouldUnitAuraIndexBeSecret); past the last, it wouldn't. F.aurasHidden: all of them,
+-- as in a battleground's match, which it says too (C_Secrets.ShouldAurasBeSecret).
 local function refused(aura, fn)
-    if type(aura) == "table" and aura.secret then
+    if type(aura) == "table" and (aura.secret or F.aurasHidden) then
         error(fn .. "(): Auras cannot be accessed when secret while tainted by 'KaLiHUD'")
     end
     return auraCopy(aura)
@@ -2548,7 +2560,10 @@ end
 C_Secrets = C_Secrets or {}
 C_Secrets.ShouldUnitAuraIndexBeSecret = function(_, i, filter)
     local aura = (F.auras[filter or "HELPFUL"] or {})[i]
-    return type(aura) == "table" and aura.secret == true
+    return type(aura) == "table" and (aura.secret or F.aurasHidden) == true
+end
+C_Secrets.ShouldAurasBeSecret = function()
+    return F.aurasHidden == true
 end
 -- One by its instance, a buff's or a debuff's (what UNIT_AURA's updateInfo names, updatedAuraInstanceIDs).
 C_UnitAuras.GetAuraDataByAuraInstanceID = function(_, id)
@@ -2583,8 +2598,10 @@ end
 -- cards.lua): the character's level, race, class, form and power, its attributes, its auras with their tooltip's
 -- text, its gear (in a slot an item by its item string, with its name, quality, stats, kind and set; none in the
 -- others), the weapons' enchantments, its talents with their words' figures and its passive spells, its ratings, how
--- it moves. Returns what puts the fake back as it was. (The addon's own caches of the talents and spells known are
--- the caller's: the game's events for them.)
+-- it moves; and, in a state read since 2026-12-15, the game's own answers (`calls`: one asked otherwise, the fake's),
+-- the hands' skills, the shield's block, the kind of place (with its difficulty, and whether it is under a roof), the
+-- quiver. Returns what puts the fake back as it was.
+-- (The addon's own caches of the talents and spells known are the caller's: the game's events for them.)
 function F.Replay(state)
     local globals, fields = {}, {}
     local function set(name, value)
@@ -2655,7 +2672,14 @@ function F.Replay(state)
     local auras = state.auras or {}
     field(F, "auras", { HELPFUL = copy(auras.HELPFUL), HARMFUL = copy(auras.HARMFUL) })
     local items, kinds = state.items or {}, {}
-    for _, i in pairs(items) do
+    -- (worn, and in the bags: what would be tried on)
+    local owned = {}
+    for _, held in ipairs({ items, state.bags or {} }) do
+        for _, i in pairs(held) do
+            owned[#owned + 1] = i
+        end
+    end
+    for _, i in ipairs(owned) do
         local id = tonumber(tostring(i.item):match("item:(%-?%d+)"))
         if id then
             kinds[id] = { class = i.class, subclass = i.subclass, set = i.set, quality = i.quality }
@@ -2676,7 +2700,7 @@ function F.Replay(state)
     end)
     field(C_Item, "GetItemStats", function(link)
         local item = tostring(link):match("|H(item:[^|]+)|h")
-        for _, i in pairs(items) do
+        for _, i in ipairs(owned) do
             if i.item == item then
                 return copy(i.stats)
             end
@@ -2696,7 +2720,59 @@ function F.Replay(state)
         known[spell] = true
     end
     field(F, "known", known)
+    local words = {}
+    for spell, figures in pairs(state.words or {}) do
+        words[spell] = table.concat(figures, " ")
+    end
+    field(F, "spellWords", words)
+    local called = {}
+    for call in pairs(state.calls or {}) do
+        called[call:match("^%S+")] = true
+    end
+    for name in pairs(called) do
+        local own = _G[name]
+        set(name, function(...)
+            local call = name
+            for i = 1, select("#", ...) do
+                call = call .. " " .. tostring((select(i, ...)))
+            end
+            local kept = state.calls[call]
+            if kept then
+                return unpack(kept, 1, table.maxn(kept))
+            end
+            return own(...)
+        end)
+    end
+    if state.skills then
+        field(C_SkillInfo, "GetSkillLineInfoByID", function(line)
+            return copy(state.skills[line])
+        end)
+    end
+    if state.shield or state.lines then
+        -- (`lines`: what the tooltip of a slot's item says besides)
+        field(C_TooltipInfo, "GetInventoryItem", function(_, slot)
+            local lines = {}
+            for i, text in ipairs(state.lines and state.lines[slot] or {}) do
+                lines[i] = { leftText = text }
+            end
+            if state.shield then
+                lines[#lines + 1] = { leftText = SHIELD_BLOCK_TEMPLATE:format(state.shield) }
+            end
+            return { lines = lines }
+        end)
+    end
+    if state.place then
+        set("GetInstanceInfo", function()
+            return "", state.place, state.difficulty or 0
+        end)
+    end
+    field(F, "outdoors", not state.indoors)
+    if state.quiver then
+        items[31] = { item = state.quiver, name = "Carquois" }
+        kinds[tonumber(state.quiver:match("item:(%-?%d+)"))] = { class = 11 }
+    end
     return function()
+        items[31] = nil
         for name, v in pairs(globals) do
             _G[name] = v[1]
         end

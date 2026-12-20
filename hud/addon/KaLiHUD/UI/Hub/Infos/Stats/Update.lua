@@ -211,10 +211,9 @@ function Tried.Lowers(s)
     if not s.sources or s.dual or s.numbers or Stats.IsRegen(s) or Tried.WayOf(s.key) == "neutral" then
         return false
     end
-    -- (its tally, kept: the same sources, the sets' next pieces beside, which count for nothing here; the profile of
-    -- 2026-11-27, each change of a value read every line's sources anew, a hundred KB)
+    -- (its tally, kept; the profile of 2026-11-27, each change of a value read every line's sources anew, a hundred KB)
     for _, e in ipairs((tallyWith(s, nil))) do
-        if not (e.base or e.other or e.mistake or e.next or e.idle) and type(e.points) == "number" and e.points < 0 then
+        if not (e.base or e.other or e.mistake or e.idle) and type(e.points) == "number" and e.points < 0 then
             return true
         end
     end
@@ -254,6 +253,8 @@ local function update()
     if not changed then
         return
     end
+    -- (what the game does as one thing comes or goes, held against the cards: Measure.lua)
+    ns.Measure.Moved()
     Tried.Forget()
     -- (which lines a source lowers, read again: each line read again where that changed)
     if not ns.InCombat() and Tried.Lowering() then
@@ -266,6 +267,11 @@ local function update()
     end
     Tried.drawn = Tried.generation
     redraw()
+end
+-- (a spell's words arrived, which a source is held against: Words.lua)
+function Shared.reread()
+    Tried.Changed()
+    update()
 end
 -- (an option changed that changes how they read, UI/Options.lua's: all of it read anew)
 Stats.Refresh = function()

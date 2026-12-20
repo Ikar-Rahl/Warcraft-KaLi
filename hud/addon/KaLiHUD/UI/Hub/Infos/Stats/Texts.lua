@@ -15,7 +15,7 @@ local STRENGTH_PER_BLOCK = Shared.STRENGTH_PER_BLOCK
 -- sheet has a text for each value, in the player's language and the class's own where there's one, with its figures
 -- in: what it gives (« Augmente la puissance d'attaque de 220 »), what it is, and notes in grey. Each is built here
 -- as the sheet builds it (Camelot's PaperDollFrame.lua and PaperDollFrameStats.lua, their figures worked out the
--- same way), then cut in three (cut) for the tooltip's panels. (RANGED_CLASS: with LEVEL_AP, above)
+-- same way), then cut in three (cut) for the tooltip's panels.
 -- (POWER_PER_DAMAGE, PERCENT_PER_DEFENSE, STRENGTH_PER_BLOCK: with ARMOR_PER_AGILITY, above)
 
 local function classFile()
@@ -116,14 +116,15 @@ local function attributeText(i)
         local first = INTELLECT_BREAK or 20
         return say(text, min(first, v) + (max(first, v) - first) * (MANA_PER_INTELLECT or 15), crit * 100)
     elseif i == 5 then
-        -- standing, as the sheet takes it: three quarters of the spirit's health
+        -- standing, as the sheet takes it: three quarters of the spirit's health, and all of it as one stands
+        -- (Tried.HealthStanding: the game's own figure may be a seated one's)
         local health, manaOf = ns.Plain(GetHealthRegenFromSpirit()), ns.Plain(GetManaRegenFromSpirit())
-        local all, manaAll = ns.Plain(GetHealthRegen()), ns.Plain(GetManaRegen())
+        local all, manaAll = Tried.HealthStanding(), ns.Plain(GetManaRegen())
         if not (health and manaOf and all and manaAll) then
             return nil
         end
         health = health * 0.75
-        local out = plain and say(text, health * 5, all * 5) or say(text, health * 5, manaOf * 5, all * 5, manaAll * 5)
+        local out = plain and say(text, health * 5, all) or say(text, health * 5, manaOf * 5, all, manaAll * 5)
         local warning = G("SPIRIT_STANDING_WARNING")
         return out and warning and (out .. "\n\n" .. warning) or out
     end

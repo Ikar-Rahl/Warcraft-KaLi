@@ -475,6 +475,27 @@ C_TradeSkillUI.GetRecipeInfo = function(id)
         abilityAllVerb = "", isRecraft = false, isDummyRecipe = false, isGatheringRecipe = false,
         isEnchantingRecipe = false, isSalvageRecipe = false }
 end
+-- Every recipe's schematic, learned or not: the data's reagents, or Blizzard's correction of them (F.corrected[id]:
+-- { item, count }, with `kind` another type than plain and `required` for those; no item: one it doesn't say), a new
+-- table each time (TradeSkillUITypesDocumentation).
+F.corrected = {}
+C_TradeSkillUI.GetRecipeSchematic = function(id)
+    local row = KaLiRecipeDev.ns.RECIPES[id]
+    local list, slots = F.corrected[id], {}
+    if not list then
+        list = {}
+        for i = 7, row and #row or 0, 2 do
+            list[#list + 1] = { row[i], row[i + 1] }
+        end
+    end
+    for i, r in ipairs(list) do
+        slots[i] = { reagents = { { itemID = r[1] } }, quantityRequired = r[2], reagentType = r.kind or 1,
+            required = r.kind == nil or r.required == true, variableQuantities = {}, dataSlotIndex = i, slotIndex = i }
+    end
+    return { recipeID = id, icon = 134400, quantityMin = 1, quantityMax = 1, name = F.spellNames[id] or "", recipeType = 1,
+        outputItemID = row and row[6] ~= 0 and row[6] or nil, reagentSlotSchematics = slots, isRecraft = false,
+        hasCraftingOperationInfo = false }
+end
 C_TradeSkillUI.GetCategoryInfo = function()
     return nil
 end

@@ -11,6 +11,27 @@ local knownPassives, nameOf, addSpell = Shared.knownPassives, Shared.nameOf, Sha
 local addEnchant, PERMANENT, enchanted = Shared.addEnchant, Shared.PERMANENT, Shared.enchanted
 local wornSets, nextBonuses, speedOf = Shared.wornSets, Shared.nextBonuses, Shared.speedOf
 
+-- Whether what a card names, `sum`, comes to the game's figure, nothing left to say: within the cut of a figure to a
+-- whole, a share's or a fraction's part of a point lost in it (an armour of 819 by 1.1 is 900.9, the game's 900:
+-- « Erreur de l'add-on -1 » till 2026-12-16, on every value with a share); a twentieth of a percent for a chance. The
+-- game shows none below 0: a sum below it comes to 0, what lowers it past that no source (a shout's -140 on a mage's 30
+-- attack power, « Autres +120 » till then); nor any of a chance one doesn't have, whatever would raise it (a parry's
+-- rating with no weapon to parry with). `spec.most`, a value's most by its own sum. `near`: a measure among what is
+-- named (Tried.Correct), taken of two figures each cut, a point more.
+function Tried.Comes(figure, sum, spec, near)
+    if figure == 0 and (sum < 0 or spec and spec.percent and spec.baseOf)
+        or spec and spec.most and figure > spec.most - 1e-6 and sum > figure then
+        return true
+    end
+    local gap = math.abs(figure - sum)
+    return gap < (spec and spec.percent and 0.05 or (near and 2 or 1) - 1e-6)
+end
+-- What a figure is before the shares of the whole (the tally `t`'s); where they leave nothing of it (five stacks of a
+-- debuff, -30 % of the armour each), what is named of it, `sum`.
+function Tried.Before(figure, t, sum)
+    return t.whole > 0 and figure / t.whole or sum + figure
+end
+
 local function sourcesOf(s, withNext, full)
     local spec = s.sources
     Stats.readings = Stats.readings + 1
@@ -45,17 +66,26 @@ local function sourcesOf(s, withNext, full)
             spec.gearSet = gear
         end
     end
-    -- what a point of its rating gives now, and of one not had yet (ratingShare); how the character moves, for the
-    -- speed (speedRole); `items`, the items' own stats, which the shares of the base raise (the original server's
-    -- base value, its enchantments' and its buffs' added after)
-    local perPoint, triedPerPoint = 1, 1
+    -- what a point of its rating gives now (ratingShare); how the character moves, for the speed (speedRole); `items`,
+    -- the items' own stats, which the shares of the base raise (the original server's base value, its enchantments' and
+    -- its buffs' added after)
+    local perPoint = 1
     if spec.rating then
-        perPoint, triedPerPoint = ratingShare(spec.rating(channel)), ratingShare(spec.rating(channel), true)
+        perPoint = ratingShare(spec.rating(channel))
     end
     local mode = spec.speed and select(5, movement()) or nil
     local t = { spec = spec, base = base, list = {}, flat = 0, whole = 1, ofBase = 0, open = false, shares = {},
-        seen = {}, gear = gear, channel = channel, perPoint = perPoint, triedPerPoint = triedPerPoint, mode = mode,
-        items = 0 }
+        seen = {}, gear = gear, channel = channel, perPoint = perPoint, mode = mode, items = 0 }
+    -- (what one value or another alone needs, set for it alone: the tally's fields past sixteen double it, 47 KB a
+    -- reading of the sheet)
+    if spec.multiplies then
+        -- (the haste's: the effects' raises one by the other, what the ratings give one sum)
+        t.product, t.rated = 1, 0
+    end
+    if spec.ofItems then
+        -- (the armour's and the resistances': the points their base's shares raise)
+        t.basePoints = 0
+    end
     local list = t.list
     local parts = s.parts and s.parts(channel)
     -- (the game's base beside them, the attack powers': their level's rows, named after it, set below: levelPart)
@@ -69,7 +99,7 @@ local function sourcesOf(s, withNext, full)
     -- has no source"), and what a set's next pieces would give. (An attribute is always tallied: a share of it may be
     -- in the game's base alone, nothing in its bonus, sourcesOf's end; the attack power too, for a share of an
     -- attribute, 598's.)
-    local changes = full or not s.numbers or pos ~= 0 or neg ~= 0 or spec.scaledBase or spec.ofStat ~= nil
+    local changes = full or not s.numbers or pos ~= 0 or neg ~= 0 or spec.stat or spec.ofStat ~= nil
     if not changes and #list == 0 and base and base ~= 0 and not Tried.would then
         for i, row in ipairs((baseRows(spec, base))) do
             list[i] = row
@@ -79,7 +109,7 @@ local function sourcesOf(s, withNext, full)
         nextBonuses(t, wornSets())
     end
     if not changes then
-        return #list > 0 and list or nil, channel
+        return (#list > 0 or list.nexts) and list or nil, channel
     end
     -- the auras first, so that a spell met as one isn't named again as a talent's or a passive's; not those of what is
     -- tried takes off (Tried.TakenOff)
@@ -102,6 +132,9 @@ local function sourcesOf(s, withNext, full)
         -- (their spells met: the set kept with them, Tried.SeenOf)
         setmetatable(t.seen, Tried.SeenOf(auraList))
     end
+    -- what the game was seen to do with a thing otherwise than the data says, by the thing (`key`, each row's too:
+    -- Measure.lua), counted as it is met (Tried.Correct)
+    local measured = Tried.MeasuredOf(s) or Tried.NONE
     local sets, setOrder = Tried.NONE, Tried.NONE
     t.kind = "gear"
     -- (what each slot holds, read once a pass for what is tried: Tried.Gear)
@@ -122,17 +155,26 @@ local function sourcesOf(s, withNext, full)
             end
         end
         t.items = t.items + v
+        if spec.ofItems == "stats" then
+            -- (the resistances': what the shares of their base raise)
+            t.basePoints = t.basePoints + v
+        end
         -- a skill's, which the game's stats name not: the item's own line (itemLine)
         if link and spec.itemLine then
             v = v + (spec.itemLine(slot) or 0)
         end
         local info = g and g.info
+        local open = t.open
+        t.key = info and info.id and Tried.Thing(Tried.ITEM, info.id) or nil
         if link then
             -- one row an item: its stats, and its own spells while it's worn, its « Équipé : » lines, which the game's
             -- stats don't hold (Data/Effects.lua's ITEM_SPELLS; Ikar 2026-11-19: "They shoudl show"); one met as an
             -- aura left to the aura. A rating the game says nothing of: its row, without a figure. None made for an
             -- item that gives the value nothing (most of them, at each reading: the profile of 2026-11-26)
             t.flat = t.flat + v
+            if t.rated then
+                t.rated = t.rated + v
+            end
             local touching = false
             for _, spell in ipairs(info.spells) do
                 if not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
@@ -142,7 +184,7 @@ local function sourcesOf(s, withNext, full)
             end
             if v ~= 0 or unrated or touching then
                 local row = { name = itemName(link, slot), points = v ~= 0 and v or nil, kind = "gear", slot = slot,
-                    item = true, unsure = unrated or nil }
+                    item = true, unsure = unrated or nil, key = t.key }
                 if unrated then
                     t.open = true
                     row.why = string.format(L.STAT_WHY_RATING, nameOf(row.name))
@@ -152,14 +194,21 @@ local function sourcesOf(s, withNext, full)
                         addSpell(t, spell, row.name, ownPoints, row)
                     end
                 end
-                if row.points or row.share or row.unsure then
+                if row.points or row.share or row.keep or row.unsure then
                     list[#list + 1] = row
                 end
+            end
+            if measured[t.key] then
+                Tried.Correct(t, measured[t.key], open, Tried.ItemRowName)
             end
         end
         local enchant = info and info.enchant
         if enchant and enchant > 0 then
+            open, t.key = t.open, Tried.Thing(Tried.ENCHANT, enchant)
             addEnchant(t, enchant, Tried.Kept("enchanted", slot, enchanted))
+            if measured[t.key] then
+                Tried.Correct(t, measured[t.key], open, Tried.EnchantRowName)
+            end
         end
         local set = g and g.set
         if link and type(set) == "number" and set > 0 then
@@ -177,7 +226,7 @@ local function sourcesOf(s, withNext, full)
     local quiver = Tried.Quiver()
     local quiverId = quiver and tonumber(quiver:match("item:(%-?%d+)"))
     if quiverId then
-        t.slot = nil
+        t.slot, t.key = nil, nil
         local row = { name = itemName(quiver, select(2, Tried.WornQuiver())), kind = "gear", item = true }
         for spell in (ns.ITEM_SPELLS and ns.ITEM_SPELLS[quiverId] or ""):gmatch("%d+") do
             spell = tonumber(spell)
@@ -198,15 +247,20 @@ local function sourcesOf(s, withNext, full)
         for _, e in pairs(type(enchants) == "table" and enchants or Tried.NONE) do
             local link = GetInventoryItemLink("player", w[2])
             if type(e) == "table" and e.hasEnchant and e.enchantType ~= PERMANENT and e.enchantID and link then
+                local open = t.open
+                t.key = Tried.Thing(Tried.ENCHANT, e.enchantID)
                 addEnchant(t, e.enchantID, enchanted(w[2]))
+                if measured[t.key] then
+                    Tried.Correct(t, measured[t.key], open, Tried.EnchantRowName)
+                end
             end
         end
     end
     -- each set's bonuses, from so many pieces worn (Data/Effects.lua's ITEM_SETS), in the game's « (2) Ensemble : »
-    t.kind, t.slot = "set", nil
+    t.kind, t.slot, t.key = "set", nil, nil
     for _, set in ipairs(setOrder) do
         local setName = C_Item and ns.Call(C_Item.GetItemSetInfo, set)
-        for pieces, spell in (ns.ITEM_SETS and ns.ITEM_SETS[set] or ""):gmatch("(%d+):(%d+)") do
+        for pieces, spell in (Tried.SetMet(set) and ns.ITEM_SETS and ns.ITEM_SETS[set] or ""):gmatch("(%d+):(%d+)") do
             pieces, spell = tonumber(pieces), tonumber(spell)
             if sets[set] >= pieces and not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
                 addSpell(t, spell, string.format(G("ITEM_SET_BONUS_GRAY", "(%d) Set: %s"), pieces,
@@ -222,10 +276,24 @@ local function sourcesOf(s, withNext, full)
         local spell = ns.Plain(aura.spellId)
         local touches = spell and Tried.Touches(t, spell)
         local hidden = spell and Stats.HiddenParts(aura)
+        -- (a world buff's: its effects the hidden spell's a script gives them by, its points the buff's:
+        -- Tried.ScriptOf)
+        local script = spell and Tried.ScriptOf(spell)
+        if script and (t.seen[script.spell] or not (Tried.Touches(t, script.spell) and needsMet(script.spell))) then
+            script = nil
+        end
+        local open = t.open
+        t.key = spell and Tried.Thing(Tried.AURA, spell, ns.Plain(aura.applications)) or nil
+        local seen = t.key and measured[t.key]
         -- (its rows' tooltip the buff's own, with its time left; the camp's items' the camp's buff's: Tried.TipFor)
-        t.aura = (touches or hidden) and aura or nil
+        t.aura = (touches or hidden or script or seen) and aura or nil
         if touches then
             addSpell(t, spell, Tried.AuraName, Tried.AuraValue)
+        end
+        if script then
+            t.seen[script.spell], t.script = true, script
+            addSpell(t, script.spell, Tried.AuraName, Tried.ScriptValue)
+            t.script = nil
         end
         if hidden then
             -- the hidden auras its tooltip names (the camp's benefits): a row each, « Camp : » and the item's name with
@@ -240,6 +308,9 @@ local function sourcesOf(s, withNext, full)
             end
             t.part = nil
         end
+        if seen then
+            Tried.Correct(t, seen, open, Tried.AuraName)
+        end
     end
     t.aura = nil
     -- what would be drunk or eaten: its spells as auras more, unless they are on already. Their amounts are the
@@ -249,18 +320,38 @@ local function sourcesOf(s, withNext, full)
     -- then of the meals' kept marked: "never seen a random buff are you sure about that ?"); the asterisk
     -- where the data gives no figure
     for _, spell in ipairs(Tried.would and Tried.would.uses or Tried.NONE) do
-        if not t.seen[spell] and Tried.Touches(t, spell) then
-            addSpell(t, spell, iconed(Tried.would.icon, Tried.would.name), ownPoints)
+        if not t.seen[spell] then
+            local open = t.open
+            t.key = Tried.Thing(Tried.AURA, spell)
+            if Tried.Touches(t, spell) and Tried.UseMet(spell) then
+                t.use = true
+                addSpell(t, spell, iconed(Tried.would.icon, Tried.would.name), ownPoints)
+                t.use = nil
+            end
+            if measured[t.key] then
+                Tried.Correct(t, measured[t.key], open, Tried.UseRowName)
+            end
         end
     end
-    for _, talent in ipairs(talents()) do
+    -- (all those taken where one was measured: the data knows nothing of some)
+    local taken = next(measured) and not (Tried.would and Tried.would.talents) and Tried.Taken() or talents()
+    for _, talent in ipairs(taken) do
+        -- (its row's tooltip the talent's own, at its rank, as the talents' frame shows it: Tried.TipFor)
+        t.talent, t.key = talent, Tried.Thing(Tried.TALENT, talent.spell, talent.rank)
+        local open = t.open
         if not t.seen[talent.spell] and Tried.Touches(t, talent.spell) and needsMet(talent.spell) then
-            -- (its row's tooltip the talent's own, at its rank, as the talents' frame shows it: Tried.TipFor)
-            t.talent = talent
             addSpell(t, talent.spell, Tried.TalentName, Tried.TalentValue, nil, L.STAT_WHY_TALENT)
         end
+        if measured[t.key] then
+            Tried.Correct(t, measured[t.key], open, Tried.TalentName)
+        end
     end
-    t.talent = nil
+    -- (a form, what it gives its auras': the data has none of its own)
+    t.talent, t.key = nil, next(measured) and Tried.Thing(Tried.FORM, ns.Call(GetShapeshiftFormID) or 0) or nil
+    if measured[t.key] then
+        Tried.Correct(t, measured[t.key], t.open, Tried.FormRowName)
+    end
+    t.talent, t.key = nil, nil
     for _, spell in ipairs(knownPassives()) do
         if not t.seen[spell] and Tried.Touches(t, spell) and needsMet(spell) then
             addSpell(t, spell, Tried.PassiveName, ownPoints)
@@ -268,25 +359,13 @@ local function sourcesOf(s, withNext, full)
     end
     -- A value the game gives the base of (`numbers`): its base and its items' own stats, raised by the shares of the
     -- base, then its other flat changes and what's left, the whole by the shares of the whole (the original server's
-    -- GetTotalStatValue: ((base + items) x base shares + the rest) x whole shares). The game's base is the value less
-    -- what it calls its bonus, and an attribute's may hold its shares' part of it: the original server multiplies the
-    -- bonus alone by a share of the whole (TrinityCore's UpdateStatBuffMod), and
-    -- the base then holds Blessing of Kings' 10 % of it (the full review of 2026-11-20: a strength of 100 with an
-    -- item's +10 and Kings showed « Base 110 » and « Autres -10 »). Which way this build splits it isn't known: the
-    -- reading that leaves the less unexplained, the game's base as it is else. What each share comes to then; what's
-    -- left, « Autres », none of a point either way beside a share (the game's rounding).
+    -- GetTotalStatValue: ((base + items) x base shares + the rest) x whole shares). The game's base is what the race,
+    -- the class and the level give, none of its shares in it (measured under Blessing of Kings, a mage at 10 and a
+    -- shaman at 28, twenty attributes of twenty; the original server's would hold the 10 % of it, TrinityCore's
+    -- UpdateStatBuffMod, and the card had read it either way till then, 2026-12-16). What each share comes to then;
+    -- what's left, « Autres », none where the sum comes to the game's figure once cut (Tried.Comes).
     if s.numbers then
-        local items = t.items
-        local function restOf(shown)
-            return effective / t.whole - (shown + items) * (1 + t.ofBase) - (t.flat - items)
-        end
         local shown = base
-        if spec.scaledBase and (t.whole ~= 1 or t.ofBase ~= 0) then
-            local scaled = (base / t.whole - items * t.ofBase) / (1 + t.ofBase)
-            if math.abs(restOf(scaled)) < math.abs(restOf(base)) then
-                shown = scaled
-            end
-        end
         -- The game's base, the attack power's (Ikar 2026-11-21: "you know the base ... The base shoudl now always
         -- match"): what the level and the class give (spec.levelPart, LEVEL_AP), the attributes' parts, and the shares
         -- of an attribute (598, Mental Dexterity's of the intellect: in the base, as Forever counts it, seen the same
@@ -324,36 +403,35 @@ local function sourcesOf(s, withNext, full)
                     table.insert(list, 1, baseRow(spec, own))
                 end
             end
-            if mistake >= 0.5 or mistake <= -0.5 then
+            if own and not Tried.Comes(base, own + named, nil, t.near) then
                 list[#list + 1] = { name = L.STAT_ADDON_ERROR, points = floor(mistake + 0.5), percent = false,
                     base = true, other = true, mistake = true }
+            elseif own then
+                -- (the game's cut to a whole, what it is made of isn't: 121.6 of an intellect)
+                shown = own + named - inBase
             end
         end
         t.shownBase = shown
-        for _, e in ipairs(list) do
-            if e.baseShare then
-                e.worth = (shown + items) * e.baseShare
-            end
-        end
+        Tried.BaseWorths(list, shown + t.items)
+        local sum = shown + t.flat + (shown + t.items) * t.ofBase
+        local before = Tried.Before(effective, t, sum)
         if #t.shares == 1 then
-            t.shares[1].worth = (t.shares[1].worth or 0) + effective - effective / t.whole
+            t.shares[1].worth = (t.shares[1].worth or 0) + effective - before
         end
-        if spec.scaledBase and not Tried.would then
-            local rows = baseRows(spec, floor(shown + 0.5))
+        if spec.stat and not Tried.would then
+            local rows = baseRows(spec, shown)
             for i = #rows, 1, -1 do
                 table.insert(list, 1, rows[i])
             end
         end
-        if not t.open and not Tried.would then
-            local plain = t.whole == 1 and t.ofBase == 0
-            local rest = floor(restOf(shown) + 0.5)
-            if rest ~= 0 and (plain or rest > 1 or rest < -1) then
-                list[#list + 1] = { name = L.STAT_OTHER, points = rest, other = true }
-            end
+        if not t.open and not Tried.would and not Tried.Comes(effective, sum * t.whole, nil, t.near) then
+            list[#list + 1] = { name = L.STAT_OTHER, points = floor(before - sum + 0.5), other = true }
         end
     end
     if spec.speed then
         speedOf(s, t)
+    elseif spec.strongest then
+        Tried.Strongest(t)
     end
     -- a value the game gives no base of (`total`): what its named sources leave of it, so that its rows come to it
     -- (the review of 2026-11-19: a health of its stamina and gear alone, short of the class's and the level's). First,
@@ -365,9 +443,9 @@ local function sourcesOf(s, withNext, full)
     -- the rest: what's left of the whole without it, and what one such share comes to.
     if not s.numbers and s.total and not spec.multiplies and not t.open and (t.ofBase == 0 or spec.ofItems)
         and not Tried.would then
-        local total, named, partial = s.total(), t.flat, false
-        -- (the items' own, which the shares of them raise: the armour's)
-        local own = 0
+        local total, named, partial = s.total(t), t.flat, false
+        -- (the items' own and the points added to them, which the shares of them raise: the armour's)
+        local own = t.basePoints or 0
         for _, e in ipairs(list) do
             if e.base and type(e.points) == "number" then
                 named = named + e.points
@@ -375,18 +453,14 @@ local function sourcesOf(s, withNext, full)
             end
             partial = partial or e.schools ~= nil
         end
-        for _, e in ipairs(list) do
-            if e.baseShare then
-                e.worth = own * e.baseShare
-            end
-        end
+        Tried.BaseWorths(list, own)
         named = named + own * t.ofBase
-        if type(total) == "number" and #t.shares == 1 and not partial then
-            t.shares[1].worth = (t.shares[1].worth or 0) + total - total / t.whole
+        local before = type(total) == "number" and Tried.Before(total, t, named)
+        if before and #t.shares == 1 and not partial then
+            t.shares[1].worth = (t.shares[1].worth or 0) + total - before
         end
-        local rest = type(total) == "number" and total / t.whole - named
-        if rest and not partial
-            and (spec.percent and (rest >= 0.05 or rest <= -0.05) or not spec.percent and floor(rest + 0.5) ~= 0) then
+        local rest = before and before - named
+        if rest and not partial and not Tried.Comes(total, named * t.whole, spec, t.near) then
             rest = spec.percent and rest or floor(rest + 0.5)
             if spec.noBase then
                 list[#list + 1] = { name = L.STAT_OTHER, points = rest, other = true, percent = spec.percent == true }
@@ -396,7 +470,7 @@ local function sourcesOf(s, withNext, full)
                 for i = #rows, 1, -1 do
                     table.insert(list, 1, rows[i])
                 end
-                if left ~= 0 then
+                if left ~= 0 and not Tried.Comes(total, (named + rest - left) * t.whole, spec, t.near) then
                     list[#list + 1] = { name = L.STAT_OTHER, points = left, other = true }
                 end
             end
@@ -414,7 +488,7 @@ local function sourcesOf(s, withNext, full)
             e.name, e.mistake, e.why = L.STAT_ADDON_ERROR, true, not e.origin and L.STAT_ADDON_ERROR_LESS or nil
         end
     end
-    return #list > 0 and list or nil, channel, t
+    return (#list > 0 or list.nexts) and list or nil, channel, t
 end
 
 -- Green what makes the value better, red what makes it worse (Ikar 2026-12-02: "the color rule shoudl be everywhere,

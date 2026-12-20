@@ -59,15 +59,30 @@ function SelfCheck.Numbers()
     return #list, wrong
 end
 
--- The data's product and reagents, against the game's own schematic for the same recipe. Also says how many the game
--- answered at all: for recipes this character hasn't learned, it may not (the plan's probe question).
+-- Whether two lists of reagents ask for the same, in whatever order.
+function SelfCheck.SameReagents(a, b)
+    local counts = {}
+    for _, r in ipairs(a) do
+        counts[r[1]] = r[2]
+    end
+    for _, r in ipairs(b) do
+        if counts[r[1]] ~= r[2] then
+            return false
+        end
+    end
+    return #a == #b
+end
+
+-- The game's own schematic for a recipe, as the addon reads it: what it makes, the data's; its reagents, readable
+-- (Game.World:Reagents, which the pages show). An amount that isn't the data's is Blizzard's correction, shown as the
+-- game says it: noted, nothing wrong. Also says how many the game answered at all.
 function SelfCheck.Schematics()
     local m = ns.book
     local get = C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic
     if not (m and get) then
         return 0, {}
     end
-    local looked, answered, wrong = 0, 0, {}
+    local looked, answered, corrected, wrong = 0, 0, 0, {}
     for _, spell in ipairs(sample(m)) do
         looked = looked + 1
         local s = ns.Call(get, spell, false)
@@ -78,21 +93,15 @@ function SelfCheck.Schematics()
             if out and info.product and out ~= info.product then
                 wrong[#wrong + 1] = string.format("recipe %d makes %s, the data says %s", spell, tostring(out), tostring(info.product))
             end
-            local game = {}
-            for _, slot in ipairs(s.reagentSlotSchematics or {}) do
-                local r = slot.reagents and slot.reagents[1]
-                if r and r.itemID then
-                    game[r.itemID] = slot.quantityRequired
-                end
-            end
-            for _, r in ipairs(info.reagents) do
-                if next(game) and game[r[1]] ~= r[2] then
-                    wrong[#wrong + 1] = string.format("recipe %d needs %s of %d, the data says %d", spell, tostring(game[r[1]]), r[1], r[2])
-                end
+            local game = ns.Game.World:Reagents(spell)
+            if game then
+                corrected = corrected + (SelfCheck.SameReagents(game, info.reagents) and 0 or 1)
+            elseif #info.reagents > 0 and #(s.reagentSlotSchematics or {}) > 0 then
+                wrong[#wrong + 1] = string.format("recipe %d's reagents can't be read", spell)
             end
         end
     end
-    return looked, wrong, string.format("%d answered", answered)
+    return looked, wrong, string.format("%d answered, %d corrected since the data", answered, corrected)
 end
 
 -- A recipe item's required rank, from its tooltip (ITEM_MIN_SKILL, in the client's language), against the data's.

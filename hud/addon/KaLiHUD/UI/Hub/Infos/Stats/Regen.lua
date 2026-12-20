@@ -7,7 +7,7 @@ local number, hasMana, Tried, iconed = Shared.number, Shared.hasMana, Shared.Tri
 local spellIcon, fixedPoints, spellName, nameOf = Shared.spellIcon, Shared.fixedPoints, Shared.spellName, Shared.nameOf
 local sourcesOf, signed, UNKNOWN, ask, bare = Shared.sourcesOf, Shared.signed, Shared.UNKNOWN, Shared.ask, Shared.bare
 local MISTAKE, WAS_HEX, WOULD_HEX, ARROW = Shared.MISTAKE, Shared.WAS_HEX, Shared.WOULD_HEX, Shared.ARROW
-local mergeRows = Shared.mergeRows
+local mergeRows, tallyWith, STAT_BY_KEY = Shared.mergeRows, Shared.tallyWith, Shared.STAT_BY_KEY
 
 -- ---------- The regenerations, a figure for each state (Ikar 2026-11-23: "A, a table, and everything per 5s")
 -- ---------- Each source of the mana's or the health's regeneration in each state the game splits it by, every figure
@@ -15,12 +15,13 @@ local mergeRows = Shared.mergeRows
 -- "Add an option to show mana as per second in the settigns menu"): the mana out of casting and in it (the 5 s after
 -- spending mana, when the spirit's stops: the game's own « hors incantation »), the health standing, seated or lying
 -- down (the spirit's a third more, the sheet's standing figure three quarters of GetHealthRegenFromSpirit's: asked, the
--- original server's a half) and in a fight. A share kept while casting or in a fight (134, 116) in that state's column
--- alone, with what it comes to. Under « En plus du chiffre du jeu », what an aura gives by itself every few seconds,
--- which the game's figures don't count (Data/Effects.lua's PERIODIC: Blessing of Wisdom, Mana Spring Totem, Mana Tide,
--- the soups, a HoT, eating's health seated; the camp's well, from its tooltip, Stats.HiddenParts), its own rhythm under
--- its name when it isn't 5 s (the review of 2026-11-23: the camp's well had been the one said of 56 such spells). At
--- the foot the totals, what the line and the head show ("everything per 5s"), the game's own under the head.
+-- original server's a half; what is being eaten with it) and in a fight (Tried.HealthStanding: which of them the game's
+-- figure holds). A share kept while casting or in a fight (134, 116) in that state's column alone, with what it comes
+-- to. Under « En plus du chiffre du jeu », what an aura gives by itself every few seconds, which the game's figures
+-- don't count (Data/Effects.lua's PERIODIC: Blessing of Wisdom, Mana Spring Totem, Mana Tide, the soups, a HoT; the
+-- camp's well, from its tooltip, Stats.HiddenParts), its own rhythm under its name when it isn't 5 s (the review of
+-- 2026-11-23: the camp's well had been the one said of 56 such spells). At the foot the totals, what the line and the
+-- head show ("everything per 5s"), the game's own under the head.
 do
     local MANA_STATES, HEALTH_STATES = { "out", "cast" }, { "stand", "seat", "fight" }
     -- not in that state: the game's dash, grey
@@ -67,8 +68,9 @@ do
     end
 
     -- What `spell` gives by itself every few seconds of `key`'s (24 the mana's; 8, 20 and 84 the health's): each effect
-    -- { per5, every, amount, eating }, its amount the aura's own, else the data's where it's the same whoever casts it,
-    -- else none (its question: a HoT's grows with its caster's healing).
+    -- { per5, every, amount, eating, ofMost }, its amount the aura's own, else the data's where it's the same whoever
+    -- casts it, else none (its question: a HoT's grows with its caster's healing); `ofMost`, a share of the most
+    -- health.
     local function gainsOf(key, spell, aura)
         local known = ns.PERIODIC and ns.PERIODIC[spell]
         local count, auras, effects = (known or ""):match("^(%d+),(%d+);(.+)$")
@@ -86,7 +88,7 @@ do
                 local every = tonumber(period) / 1000
                 if amount ~= 0 then
                     out[#out + 1] = { per5 = amount and amount * 5 / every, every = every, amount = amount,
-                        eating = kind == 84 }
+                        eating = kind == 84, ofMost = kind == 20 }
                 end
             end
         end
@@ -96,13 +98,13 @@ do
     -- Every such gain the character has now, and those `tried` would bring (a meal tried on a card kept open: its
     -- spells, the data's figures), each { name, per5, every, amount, eating, tip, tried, why }; none in a fight, the
     -- auras' points hidden then.
-    -- Its buffs those kept (Tried.Auras: the game's tables read once, as they change), and what they give kept with
-    -- the spells it comes from (Tried.GainsNow, Tried.gains: `seen`), read again once the auras kept are others
-    -- (Tried.Check: a new list then), a fight begun or ended, the health's most changed (a share of it a tick) or the
-    -- language; never with a camp's, whose text may change alone (Stats.HiddenParts). What is tried adds its own after
-    -- them, theirs shared. The profile of 2026-11-27: each of the sheet's events read every buff again, a table of the
-    -- game's and three of ours each, 18 KB an event with twenty-five buffs, twice for a caster; each item hovered,
-    -- again.
+    -- Its auras those kept (Tried.Auras: the game's tables read once, as they change; the debuffs too, one that slows
+    -- may heal: the simulated server, 2026-12-17), and what they give kept with the spells it comes from
+    -- (Tried.GainsNow, Tried.gains: `seen`), read again once the auras kept are others (Tried.Check: a new list then),
+    -- a fight begun or ended, the health's most changed (a share of it a tick) or the language; never with a camp's,
+    -- whose text may change alone (Stats.HiddenParts). What is tried adds its own after them, theirs shared. The
+    -- profile of 2026-11-27: each of the sheet's events read every buff again, a table of the game's and three of ours
+    -- each, 18 KB an event with twenty-five buffs, twice for a caster; each item hovered, again.
     Tried.gains = {}
     function Tried.GainsNow(key)
         local auras, fight, most = Tried.Auras(), ns.InCombat(), ns.Plain(UnitHealthMax("player"))
@@ -114,8 +116,7 @@ do
         if fight then
             return list, seen
         end
-        for i = 1, auras.helpful or 0 do
-            local aura = auras[i]
+        for _, aura in ipairs(auras) do
             local spell = ns.Plain(aura.spellId)
             if spell then
                 seen[spell] = true
@@ -150,17 +151,30 @@ do
         end
         return list, seen
     end
+    -- (a share of the most health, by what is tried's change of it: the simulated server, 2026-12-16)
+    local function followed(g)
+        local most = g.ofMost and g.per5 and ns.Plain(UnitHealthMax("player"))
+        local more = type(most) == "number" and most > 0 and Tried.Change("HEALTH") or 0
+        if more == 0 then
+            return g
+        end
+        local out, by = {}, 1 + more / most
+        for k, v in pairs(g) do
+            out[k] = v
+        end
+        out.per5, out.amount = g.per5 * by, g.amount * by
+        return out
+    end
     function Stats.Gains(key, tried)
         local now, seen = Tried.GainsNow(key)
-        local uses = type(tried) == "table" and tried.uses
-        if not uses or ns.InCombat() then
+        if type(tried) ~= "table" or ns.InCombat() then
             return now
         end
         local list = {}
         for i, g in ipairs(now) do
-            list[i] = g
+            list[i] = followed(g)
         end
-        for _, spell in ipairs(uses) do
+        for _, spell in ipairs(tried.uses or Tried.NONE) do
             if not seen[spell] then
                 for _, g in ipairs(gainsOf(key, spell, nil)) do
                     g.name, g.tried = iconed(tried.icon, tried.name or "?"), true
@@ -172,40 +186,98 @@ do
         return list
     end
 
+    -- The health's as one stands, per 5 s. GetHealthRegen holds what the character did when the game last worked it
+    -- out, and it works it out anew as something changes (a buff, gear), not as one sits down: standing, three quarters
+    -- of what the spirit gives; seated or lying down, all of it and what is being eaten; nothing of it until the first
+    -- change after a fight. (The probe in play, 2026-11-30: « Nourriture » +4.2 and +23 a second, the 21 and 115 per
+    -- 5 s of its data, with a quarter of the spirit's more as one sat down to it; « Épines » -6.9, the spirit's share
+    -- gone. Two cards of that day had « Autres +12 », a spirit's 47 and 45 taken for its 35 and 33; and what is eaten
+    -- had been named under « En plus du chiffre du jeu », so added to a figure that had it.)
+    -- Which of the three, by the spirit's part in it: what is left of the figure without what is eaten; where that fits
+    -- none, or where a fight leaves some of it, by the tally (`t`, read where none is given): without what a fight
+    -- leaves, the flat changes, but for one a share keeps the spirit's part in (the tally's flat changes then), its
+    -- shares raising the part (a troll's: the 20 % more out of a fight and the 20 % kept in one hide each other). One
+    -- that still fits none: seated where one eats or all of the part is in it. Kept by the figures it was read from.
+    -- Returns the standing figure, what seated adds to it, what is eaten, what the shares multiply; nil in a fight.
+    local held = {}
+    local STANDING, SEATED, NOTHING = 0.75, 1, 0
+    local function heldOf(own, part)
+        for _, share in ipairs({ STANDING, SEATED, NOTHING }) do
+            if math.abs(own - part * share) < 0.05 then
+                return share
+            end
+        end
+    end
+    function Tried.HealthStanding(t)
+        local a, b = ns.Plain(GetHealthRegen())
+        local spirit = ns.Plain(GetHealthRegenFromSpirit())
+        if ns.InCombat() or type(a) ~= "number" or type(b) ~= "number" then
+            return nil
+        end
+        a, b, spirit = a * 5, b * 5, (type(spirit) == "number" and spirit or 0) * 5
+        local eaten = 0
+        for _, g in ipairs((Tried.GainsNow("HEALTH_REGEN"))) do
+            eaten = eaten + (g.eating and g.per5 or 0)
+        end
+        if not (held.a == a and held.b == b and held.spirit == spirit and held.eaten == eaten) then
+            local own, raise = a - eaten, 1
+            local share = b == 0 and heldOf(own, spirit)
+            if not share then
+                t = t or select(2, tallyWith(STAT_BY_KEY.HEALTH_REGEN, nil))
+                local flat, list = b, t and t.list or Tried.NONE
+                raise = Tried.Raise(list)
+                for _, e in ipairs(list) do
+                    flat = e.keep and t.flat or flat
+                end
+                own = own - flat
+                share = heldOf(own, spirit * raise)
+                if not share and heldOf(own, spirit) then
+                    share, raise = heldOf(own, spirit), 1
+                end
+                share = share or (eaten > 0 or own >= spirit * raise) and SEATED or STANDING
+            end
+            held.a, held.b, held.spirit, held.eaten, held.raise = a, b, spirit, eaten, raise
+            held.stand = a - eaten - (share - STANDING) * spirit * raise
+            held.more = (SEATED - STANDING) * spirit * raise
+        end
+        return held.stand, held.more, eaten, held.raise
+    end
+
     -- `key`'s game figures per 5 s by state, the gains (Stats.Gains) and the totals with them, the line's and the
-    -- head's; nil in a fight (the game hides its figures, the auras' points) or without mana.
+    -- head's; nil in a fight (the game hides its figures, the auras' points) or without mana. What is eaten is in the
+    -- game's figure seated, what is tried of it not yet.
     -- `into`: the line's own, its tables filled again (Stats.RegenLine: three made at each of the sheet's events).
     function Stats.RegenTotals(key, tried, into)
         if ns.InCombat() then
             return nil
         end
-        local a, b, spirit
+        local a, b, more, eaten, raise
         if key == "REGEN" then
             a, b = ns.Plain(GetManaRegen())
             if not hasMana() or type(a) ~= "number" or type(b) ~= "number" then
                 return nil
             end
         else
-            a, b = ns.Plain(GetHealthRegen())
-            if type(a) ~= "number" or type(b) ~= "number" then
+            a, more, eaten, raise = Tried.HealthStanding()
+            b = select(2, ns.Plain(GetHealthRegen()))
+            if not a then
                 return nil
             end
-            spirit = ns.Plain(GetHealthRegenFromSpirit())
         end
         local r = into or {}
         local game, totals = r.game or {}, r.totals or {}
         if key == "REGEN" then
             game.out, game.cast = a * 5, b * 5
         else
-            game.stand, game.fight = a * 5, b * 5
-            game.seat = game.stand + (type(spirit) == "number" and spirit * 5 * 0.25 or 0)
+            game.stand, game.seat, game.fight = a, a + more + eaten, b * 5
         end
+        r.raise = raise
         local states = key == "REGEN" and MANA_STATES or HEALTH_STATES
         local gains = Stats.Gains(key, tried)
         for _, state in ipairs(states) do
             local sum = floor(game[state] + EPSILON)
             for _, g in ipairs(gains) do
-                if g.per5 and (not g.eating or state == "seat") then
+                if g.per5 and (not g.eating or g.tried and state == "seat") then
                     sum = sum + floor(g.per5 + EPSILON)
                 end
             end
@@ -234,11 +306,11 @@ do
     end
 
     -- The card's table of `s` from its tally `list` (sourcesOf's: out of casting, or standing): what the value stands
-    -- on, the gear, the sets, the rest under « Bonus », what's left; what the game doesn't count; the totals; each row
-    -- a figure a state. `tried`: what is tried on a card kept open, its gains among them; `was`, the table as it is,
-    -- whose leftover in casting or a fight is the value's as it is, the same in both (the game's figure doesn't change
-    -- with what is only tried). Also what the named flat changes and the shares kept come to, for what would be. Nil
-    -- while the game hides its figures.
+    -- on, the gear, the sets, the rest under « Bonus » with what is eaten, what's left; what the game doesn't count;
+    -- the totals; each row a figure a state. `tried`: what is tried on a card kept open, its gains among them; `was`,
+    -- the table as it is, whose leftover in casting or a fight is the value's as it is, the same in both (the game's
+    -- figure doesn't change with what is only tried). Also what the named flat changes and the shares kept come to, for
+    -- what would be. Nil while the game hides its figures.
     function Stats.RegenTable(s, list, tried, was)
         local key = s.key
         local r = Stats.RegenTotals(key, tried)
@@ -248,7 +320,7 @@ do
         local mana, states = key == "REGEN", r.states
         local inner = mana and "cast" or "fight"
         -- the spirit's part out of casting or standing, seated (the game's call, the sheet's three quarters); with the
-        -- spirit tried, while the table tried is read (regenTried), the mana's and the health's (its estimate)
+        -- spirit tried, while the table tried is read (regenTried), the mana's and the health's
         local spirit
         if mana then
             spirit = Tried.ManaFromSpirit()
@@ -257,19 +329,35 @@ do
         end
         spirit = (type(spirit) == "number" and spirit or 0) * 5
         local base = mana and spirit or spirit * 0.75
-        -- what the shares kept come to, each the cut of their sum with those before it less theirs, so that they add
-        -- up; whether a figure is missing or a share isn't worked out (no « Autres » then)
-        local kept, keptSum, named, open = {}, 0, 0, false
+        -- by how much the shares of it raise it (Tried.RaiseNow; what is tried, as it is now)
+        local raise = r.raise or was and was.raise
+            or Tried.RaiseNow(key, select(2, tallyWith(s, nil)) or { list = Tried.NONE }, r.game.out) or 1
+        -- what the shares kept come to: of the mana's as raised out of casting, all of it at the most; of the health's
+        -- as one stands, past all of it too (the original servers hold the mana's at 100 % and not the health's: a
+        -- troll's 20 % beside a trinket's 100); each the cut of their sum with those before it less theirs, so that
+        -- they add up; whether a figure is missing or a share isn't worked out (no « Autres » then)
+        local kept, keptShare, keptSum, named, open = {}, 0, 0, 0, false
+        local function keep(e)
+            local share = math.min(mana and 1 or math.huge, keptShare + e.keep)
+            local sum = base * (mana and raise or 1) * share
+            kept[e] = floor(sum + EPSILON) - floor(keptSum + EPSILON)
+            return share, sum
+        end
         for _, e in ipairs(list) do
             if e.keep then
-                local before = floor(keptSum + EPSILON)
-                keptSum = keptSum + base * e.keep
-                kept[e] = floor(keptSum + EPSILON) - before
+                keptShare, keptSum = keep(e)
             end
-            if not e.base and not e.other and not e.mistake and not e.next then
+            if not e.base and not e.other and not e.mistake then
                 named = named + (type(e.points) == "number" and e.points or 0)
                 open = open or e.share ~= nil or e.unsure == true
                     or (e.points == nil and e.share == nil and e.keep == nil)
+            end
+        end
+        -- (a set's next bonus: what it would keep past them)
+        local nexts = list.nexts or Tried.NONE
+        for _, e in ipairs(nexts) do
+            if e.keep then
+                keep(e)
             end
         end
         local function cellsOf(e)
@@ -295,20 +383,31 @@ do
             end
             return cells
         end
-        local rows, gear, sets, rest, rests = {}, {}, {}, {}, {}
+        -- (what comes by itself every few seconds: what is eaten seated alone)
+        local function gainCells(g)
+            local cells = {}
+            for i, state in ipairs(states) do
+                if g.eating and state ~= "seat" then
+                    cells[i] = NONE
+                elseif g.per5 then
+                    cells[i] = plus(key, g.per5)
+                else
+                    cells[i] = ask(g.why)
+                end
+            end
+            return cells
+        end
+        local rows, gear, sets, rest, rests, extra = {}, {}, {}, {}, {}, {}
         for i, e in ipairs(list) do
             if e.base and not e.other and not e.mistake then
                 -- the spirit's: out of casting or standing, seated a third more (RATIOS.HEALTH_REGEN says it), 0 in
-                -- casting or a fight; the health's by the spirit tried an estimate, asked standing too
-                -- (Tried.HealthFromSpirit)
+                -- casting or a fight
                 local cells = {}
                 for n, state in ipairs(states) do
                     if state == "seat" then
                         cells[n] = figure(key, spirit)
                     elseif state == inner then
                         cells[n] = figure(key, 0)
-                    elseif not mana and Tried.SpiritGuess(Tried.would) == "estimate" then
-                        cells[n] = figure(key, base) .. " " .. ask(L.STAT_WHY_SPIRIT)
                     else
                         cells[n] = figure(key, base)
                     end
@@ -316,13 +415,20 @@ do
                 rows[#rows + 1] = { left = e.name, cells = cells, tip = e.tip }
             elseif e.other or e.mistake then
                 rests[#rests + 1] = e
-            elseif e.next or e.kind == "set" then
+            elseif e.kind == "set" then
                 sets[#sets + 1] = e
             elseif e.kind == "gear" then
                 gear[#gear + 1] = { e = e, i = i }
             else
                 rest[#rest + 1] = e
             end
+        end
+        for _, e in ipairs(nexts) do
+            sets[#sets + 1] = e
+        end
+        for _, g in ipairs(r.gains) do
+            local into = g.eating and rest or extra
+            into[#into + 1] = g
         end
         -- the gear by slot, as the other cards' (an item's own rows in their order)
         table.sort(gear, function(a, b)
@@ -339,7 +445,7 @@ do
             rows[#rows + 1] = { left = name, cells = {}, group = true }
             for _, x in ipairs(entries) do
                 local e = x.e or x
-                rows[#rows + 1] = { left = e.name, cells = cellsOf(e), indent = true,
+                rows[#rows + 1] = { left = e.name, cells = e.eating and gainCells(e) or cellsOf(e), indent = true,
                     tip = e.tip or (e.slot and { slot = e.slot }) or nil, color = e.next and Infos.GREY or nil }
             end
         end
@@ -379,21 +485,11 @@ do
                 color = wrong and MISTAKE or Infos.GREY }
         end
         -- what the game's figures don't count, its rhythm under it when it isn't 5 s
-        if #r.gains > 0 then
+        if #extra > 0 then
             rows[#rows + 1] = { rule = true }
             rows[#rows + 1] = { left = L.STAT_EXTRA, cells = {}, group = true }
-            for _, g in ipairs(r.gains) do
-                local cells = {}
-                for i, state in ipairs(states) do
-                    if g.eating and state ~= "seat" then
-                        cells[i] = NONE
-                    elseif g.per5 then
-                        cells[i] = plus(key, g.per5)
-                    else
-                        cells[i] = ask(g.why)
-                    end
-                end
-                rows[#rows + 1] = { left = g.name, cells = cells, indent = true, tip = g.tip }
+            for _, g in ipairs(extra) do
+                rows[#rows + 1] = { left = g.name, cells = gainCells(g), indent = true, tip = g.tip }
                 if g.amount and math.abs(g.every - 5) > EPSILON then
                     rows[#rows + 1] = { left = string.format(L.STAT_RHYTHM, number(floor(g.amount + 0.5)),
                         number(g.every)), cells = {}, indent = 2, small = true, color = Infos.GREY }
@@ -407,8 +503,7 @@ do
         end
         rows[#rows + 1] = { left = L.STAT_TOTAL, cells = cells, total = true }
         return { rows = rows, totals = r.totals, game = r.game, gains = r.gains, states = states, named = named,
-            spirit = spirit,
-            within = within,
+            spirit = spirit, raise = raise, within = within,
             keptSum = keptSum, captions = mana and { L.STAT_COL_OUT_CAST, L.STAT_COL_CASTING }
                 or { L.STAT_COL_STANDING, L.STAT_COL_SEATED, L.STAT_COL_FIGHT } }
     end
@@ -432,7 +527,12 @@ do
             end
             tried = t
         end
-        if not (tried and (would or #tried.gains > #now.gains)) then
+        -- (nothing of it would change)
+        local moves = tried and (would ~= nil or #tried.gains > #now.gains)
+        for state, v in pairs(tried and tried.totals or Tried.NONE) do
+            moves = moves or v ~= now.totals[state]
+        end
+        if not moves then
             return now
         end
         local inner = s.key == "REGEN" and "cast" or "fight"
@@ -442,9 +542,11 @@ do
                 or (would and would.delta or 0)
             -- (seated, the spirit's part whole where standing has three quarters of it: RegenTotals' seat)
             if state == "seat" then
-                change = change + (tried.spirit - now.spirit) * 0.25
+                change = change + (tried.spirit - now.spirit) * 0.25 * now.raise
             end
-            totals[state] = tried.totals[state] + change
+            -- (the game's own figure so changed, cut to a whole as it is; none below 0)
+            local is = tried.game[state]
+            totals[state] = tried.totals[state] + floor(math.max(0, is + change) + EPSILON) - floor(is + EPSILON)
             tried.rows[#tried.rows].cells[i] = figure(s.key, totals[state])
         end
         local unknown
@@ -469,13 +571,12 @@ do
         if text == Stats.RegenText(s.key, now.states, now.totals) then
             return nil
         end
-        -- (an estimate, the health's by the spirit tried: the game's question after it; which way, each state's sum)
+        -- (which way, each state's sum)
         local change = 0
         for _, state in ipairs(tried.states) do
             change = change + (totals[state] or 0) - (now.totals[state] or 0)
         end
         return Tried.WithArrow(Infos.Color(text, WOULD_HEX), change)
-            .. (would and would.estimate and " " .. UNKNOWN or "")
     end
 
     -- The card's table, and what `what` would make of it on a card kept open: its rows beside the table now (the
@@ -496,8 +597,8 @@ do
         if unsure then
             data.regenWould = { value = ask(unsure), detail = was }
         else
-            data.regenWould = { value = Infos.Color(Stats.RegenText(s.key, tried.states, totals), WOULD_HEX)
-                .. (would and would.estimate and " " .. ask(L.STAT_WHY_SPIRIT) or ""), detail = was }
+            data.regenWould = { value = Infos.Color(Stats.RegenText(s.key, tried.states, totals), WOULD_HEX),
+                detail = was }
         end
         return true
     end

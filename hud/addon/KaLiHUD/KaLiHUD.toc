@@ -76,6 +76,7 @@ UI\Hub\Infos\Stats\Rolls.lua
 UI\Hub\Infos\Stats\StatCard.lua
 UI\Hub\Infos\Stats\Base.lua
 UI\Hub\Infos\Stats\Lines.lua
+UI\Hub\Infos\Stats\Words.lua
 UI\Hub\Infos\Stats\Changes.lua
 UI\Hub\Infos\Stats\OtherSources.lua
 UI\Hub\Infos\Stats\Parts.lua
@@ -96,6 +97,7 @@ UI\Hub\Infos\Stats\SkillBonus.lua
 UI\Hub\Infos\Stats\Update.lua
 UI\Hub\Infos\Stats\State.lua
 UI\Hub\Infos\Stats\StatCheck.lua
+UI\Hub\Infos\Stats\Measure.lua
 UI\Hub\Infos\Character.lua
 UI\Hub\Infos\World.lua
 UI\Hub\Infos\Social.lua

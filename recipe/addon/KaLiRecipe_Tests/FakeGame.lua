@@ -13,7 +13,7 @@ T.R = {
 T.ITEM = { ribs = 2889, stew = 728, robe = 2598, boarRibs = 2888, boarMeat = 2886, beer = 2894 }
 
 function T.FakeGame()
-    local g = { spells = {}, items = {}, counts = {}, maps = {}, cats = {} }
+    local g = { spells = {}, items = {}, counts = {}, reagents = {}, maps = {}, cats = {} }
     function g:SpellName(id)
         return self.spells[id]
     end
@@ -22,6 +22,10 @@ function T.FakeGame()
     end
     function g:ItemCount(id)
         return self.counts[id] or 0
+    end
+    function g:Reagents(id)
+        self.asked = (self.asked or 0) + 1
+        return self.reagents[id]
     end
     function g:MapName(id)
         return self.maps[id]

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the reagents of 221 recipes, whose amounts Blizzard changed in December: the notebook still showed the old ones, and Auctionator's cost and profit were worked out from them.
+- A recipe's page now takes its reagents from the game itself, so a correction shows as soon as the game has it, without waiting for an update of the addon. The filter on what you can make follows too.
+- The recipes from the game's current build (71542): six new ones, one each in Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking and Tailoring.
+
 ## 0.9.4 (2026-12-07)
 
 - **Used in:** on a reagent's tooltip, the lines are shared between the professions that use it, one each in turn, yours first, a profession with fewer recipes leaving the rest to the others. Every profession is named, even with no line left for it, and « … and N more » under each says what it leaves out. The first professions took every line, and the others went unnamed.

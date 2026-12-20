@@ -2,7 +2,7 @@
 -- every, single, line. Not a single exception. Under no cisrcumstances"): for each, something that changes it, and
 -- the line says what it would be, in the blue; at the end, a line none of them turned blue fails, a new line too.
 -- The hands' figures checked (UI/Hub/Infos/Stats/Weapons.lua's Tried.Hand), and the health's regeneration by the
--- spirit, an estimate, the game's question after it (Tried.HealthFromSpirit).
+-- spirit's two rates (Tried.HealthFromSpirit).
 local F = FakeWoW
 login()
 local BLUE = "|c" .. ns.Stats.WOULD_HEX
@@ -27,10 +27,10 @@ local function gone()
     F.RunScript(GameTooltip, "OnHide")
     F.RunTimers()
 end
--- (the health's regeneration standing and in a fight, and the spirit's share of it, as the game gives them: the fake's
--- own has none)
+-- (the health's regeneration standing and in a fight, and the spirit's share of it, three quarters standing, as the
+-- game gives them: the fake's own has none)
 GetHealthRegen = function()
-    return 2, 0.5
+    return 1.625, 0.5
 end
 GetHealthRegenFromSpirit = function()
     return 1.5
@@ -88,8 +88,8 @@ expect(struck:find(BLUE, 1, true), "the main hand doesn't follow the attack powe
 local wouldBlock = blocking:match(BLUE:gsub("%p", "%%%0") .. "([^|]+)|r")
 expect(wouldBlock and wouldBlock:find(ns.L.DECIMAL, 1, true), "the block's chance the chest would give isn't to a "
     .. "tenth: " .. blocking)
-expect(spirited:find(BLUE, 1, true) and spirited:sub(-#ns.Stats.UNKNOWN) == ns.Stats.UNKNOWN,
-    "the health's regeneration doesn't follow the chest's spirit, an estimate asked: " .. spirited)
+expect(spirited:find(BLUE, 1, true) and not spirited:find(ns.Stats.UNKNOWN, 1, true),
+    "the health's regeneration doesn't follow the chest's spirit, or asks: " .. spirited)
 
 -- a mage's spells, every school at once (a warrior casts none: no line of theirs), 1 % of spell hit (the fake's 4.5 %
 -- would leave them at the 1 % no hit takes, which nothing moves): the chest's hit, what they land in the blue
@@ -113,12 +113,14 @@ do
     expect(spells:find(BLUE, 1, true), "a mage's spells don't follow the chest's hit: " .. spells)
 end
 
--- a helm of 10 spirit, the health's regeneration's card kept open: its spirit's row standing an estimate, asked; its
--- total seated by the whole spirit's share (standing three quarters of it), the game's figures cut to a whole first
+-- a helm of 30 spirit, the health's regeneration's card kept open: its spirit's row standing at 70 points of it, the
+-- game's 1.5 a second at 40 a rate of 0.0375 a point up to 50, a warrior's half a point past; its total seated by the
+-- whole spirit's share (standing three quarters of it), the game's figures cut to a whole first
 F.items[3006] = { class = 4, subclass = 4, equip = "INVTYPE_HEAD" }
-F.itemStats[66] = { ITEM_MOD_SPIRIT_SHORT = 10 }
+F.itemStats[66] = { ITEM_MOD_SPIRIT_SHORT = 30 }
+local lifted = 1.5 / 40 * 50 + 20 / 2 - 1.5
 local function standing(more)
-    return math.floor((1.5 + 1.26 / 2 * more) * 0.75 * 5 + 1e-6)
+    return math.floor((1.5 + more) * 0.75 * 5 + 1e-6)
 end
 ns.Hub.Object("KaLiHUD_Attr_HEALTH_REGEN").OnClick(ns.HubButtons.Get("KaLiHUD_Attr_HEALTH_REGEN") or UIParent,
     "LeftButton")
@@ -128,22 +130,11 @@ local regenCard = table.concat((ns.StatCard.PinnedLines(nil, "HEALTH_REGEN")), "
 gone()
 ns.StatCard.Unpin()
 F.RunTimers()
-local seatNow = math.floor(2 * 5 + 1.5 * 5 * 0.25 + 1e-6)
-local seated = math.floor(seatNow + standing(10) - standing(0) + 1.26 / 2 * 10 * 5 * 0.25 + 1e-6)
-expect(regenCard:find(ns.Stats.Became(standing(0), standing(10) .. " " .. ns.Stats.UNKNOWN), 1, true)
+local seatNow = math.floor(1.625 * 5 + 1.5 * 5 * 0.25 + 1e-6)
+local seated = math.floor(seatNow + standing(lifted) - standing(0) + lifted * 5 * 0.25 + 1e-6)
+expect(seated > seatNow and regenCard:find(ns.Stats.Became(standing(0), standing(lifted)), 1, true)
     and regenCard:find(ns.Stats.Became(seatNow, seated), 1, true),
-    "the health's regeneration's card doesn't follow a helm's spirit, an estimate asked: " .. regenCard)
--- a class the original server hasn't: no slope, the question alone
-local unitClass = UnitClass
-UnitClass = function()
-    return "Moine", "MONK", 10
-end
-hover(3006, 66)
-local monk = text("HEALTH_REGEN")
-gone()
-UnitClass = unitClass
-expect(monk == object("HEALTH_REGEN").label .. " " .. ns.Stats.UNKNOWN,
-    "a class with no known slope says its health's regeneration under a helm's spirit: " .. monk)
+    "the health's regeneration's card doesn't follow a helm's spirit: " .. regenCard)
 
 -- the hands (UI/Hub/Infos/Stats/Weapons.lua's Tried.Hand): the sword worn, 30 - 45 at 2,60, its hits the game's with
 -- the attack power's 289 (a point a second for 14 a hit); one of 50 - 80 at 2,80 tried in its place
@@ -357,8 +348,7 @@ local function armour(more)
     return object("ARMOR").label .. " " .. BLUE .. ns.Format.Number(select(2, UnitArmor("player")) + more) .. "|r"
 end
 expect(withShield == stamina(8) and withSword == stamina(8) and withSecond == stamina(5)
-    and shieldArmor == armour(642) and swordArmor == armour(642)
-    and armed:find(BLUE, 1, true) and armed:sub(-#ns.Stats.UNKNOWN) ~= ns.Stats.UNKNOWN,
+    and shieldArmor == armour(642) and swordArmor == armour(642) and armed == swapped,
     "a weapon or a shield tried over a two-handed one isn't paired as the game's comparison pairs it: " .. withShield
     .. " / " .. shieldArmor .. " / " .. withSword .. " / " .. swordArmor .. " / " .. withSecond .. " / " .. armed)
 F.mainHand.equip, F.itemStats[16] = nil, nil
@@ -433,6 +423,17 @@ local titleButton = rangedId and ns.HubButtons.Get(rangedId)
 expect(not inFolder("RANGED_DAMAGE") and not inFolder("RANGED_DPS") and inFolder("MELEE_DPS")
     and rangedTitle and rangedTitle.available() == false and not (titleButton and titleButton:IsVisible()),
     "without a ranged weapon, its section's lines show, or its title doesn't say it doesn't, or is drawn")
+-- (a first bow tried then, whose hits no line shows: the ammunition it would shoot unknown, so an estimate, read of the
+-- hand itself)
+do
+    local Tried = ns.StatsShared.Tried
+    local was = Tried.would
+    Tried.would = Tried.With({ links = { [18] = link(3005, 65) } })
+    local first, _, _, _, _, _, estimate = Tried.Hand(18)
+    Tried.would = was
+    expect(type(first) == "number" and estimate, "a first bow tried is given its hits as known, its ammunition unasked: "
+        .. tostring(first))
+end
 F.items[1018] = { class = 2, subclass = 2, equip = "INVTYPE_RANGED" }
 equipped()
 
@@ -507,6 +508,21 @@ gone()
 ring(3014, 74, { ITEM_MOD_SWORDS_SHORT = 5 })
 local skilled = text("MELEE_CRIT")
 gone()
+-- (ten points of it by an enchantment's spell, « Sword Specialization »: the same as by the item's own, 0.4 %)
+do
+    ns.ENCHANTS[999200], ns.EFFECTS[999033] = "s:999033", "1,1;98:43:0:0:10"
+    ring(3014, 76, { ITEM_MOD_SWORDS_SHORT = 10 })
+    local own = text("MELEE_CRIT")
+    gone()
+    F.itemStats[76] = {}
+    F.Hover("Item", { id = 3014, hyperlink = "|cffffffff|Hitem:3014:999200:::::::60:::::|h[Objet 76]|h|r" })
+    F.RunTimers()
+    local enchanted = text("MELEE_CRIT")
+    gone()
+    expect(own:find(BLUE, 1, true) and enchanted == own, "a weapon skill an enchantment gives isn't followed as an item's: "
+        .. enchanted .. ", an item's " .. own)
+    ns.ENCHANTS[999200], ns.EFFECTS[999033] = nil, nil
+end
 local mainLow, mainHigh = UnitDamage("player")
 expect(fire:find(BLUE, 1, true) and not frost:find(BLUE, 1, true)
     and hit == object("MAINHAND_DAMAGE").label .. " " .. BLUE .. math.floor(mainLow + 5) .. " - "
@@ -529,6 +545,29 @@ F.Fire("PLAYER_EQUIPMENT_CHANGED")
 F.Fire("UNIT_AURA", "player")
 F.RunTimers()
 expect(stripped:find(BLUE, 1, true), "a ring tried keeps the worn one's own buff: " .. stripped)
+-- (the same of the worn ring's enchantment: 7642, whose spell, « Malédiction des éléments », 30 less of each magic
+-- resistance, is an aura; the same enchantment on the ring tried, and it stays)
+do
+    F.enchants[11] = 7642
+    F.auras.HELPFUL[#F.auras.HELPFUL + 1] = { name = "Malédiction", spellId = 440892, icon = 1, applications = 0,
+        auraInstanceID = 9102 }
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    ring(3016, 78, {})
+    local lifted = text("FIRE")
+    gone()
+    F.Hover("Item", { id = 3016, hyperlink = "|cffffffff|Hitem:3016:7642:::::::60:::::|h[Objet 78]|h|r" })
+    F.RunTimers()
+    local marked = text("FIRE")
+    gone()
+    F.enchants[11], F.auras.HELPFUL[#F.auras.HELPFUL] = nil, nil
+    F.Fire("PLAYER_EQUIPMENT_CHANGED")
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    expect(lifted:find(BLUE, 1, true) and not marked:find(BLUE, 1, true),
+        "a ring tried keeps the buff of the worn one's enchantment, or loses its own: " .. lifted .. " / " .. marked)
+end
 -- a quiver worn in a bag's slot (the Light Quiver, +10 % of ranged haste with a bow), the Quickdraw Quiver tried in its
 -- place (+13 %): the haste follows
 local rangedHaste = GetRangedHaste
@@ -821,10 +860,18 @@ expect(dodgeLow == object("DODGE").label .. " " .. ns.Infos.Color(ns.Format.Perc
 hover(3001, 61)
 local upStrength, downTaken = raw("STRENGTH"), raw("TAKEN_ROLL")
 gone()
+-- (of the 30 the game gives: at 0, 5 points less are none)
 made(3037, "2,2;79:4:0:0:10;13:4:1:1:-5")
+local noneOf = GetSpellBonusDamage
+GetSpellBonusDamage = function()
+    return 30
+end
+refresh()
 drunk(3037)
 local bothFire = raw("SPELLPOWER_FIRE")
 gone()
+GetSpellBonusDamage = noneOf
+refresh()
 local function ends(v, tail)
     return tail ~= "" and v:sub(-#tail) == tail
 end

@@ -34,6 +34,8 @@ local function statusText()
             tostring(d.chat), #(d.log or {}), ns.Count(d.errors)),
         string.format("stat cards kept %d, %d of them with a gap", ns.StatCheck and ns.StatCheck.Count() or 0,
             ns.StatCheck and select(2, ns.StatCheck.Count()) or 0),
+        string.format("stat measures otherwise than said %d, as said %d", ns.Measure and ns.Measure.Count() or 0,
+            ns.Measure and select(2, ns.Measure.Count()) or 0),
         "combat: " .. tostring(InCombatLockdown()),
     }
     return table.concat(lines, "\n")

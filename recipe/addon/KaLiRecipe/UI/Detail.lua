@@ -166,11 +166,12 @@ end
 -- of its answers can't be read.
 function Detail.CraftPrices(info)
     local api, config = auctionator()
-    if not (api and #info.reagents > 0 and shown(config, "CRAFTING_INFO_SHOW")) then
+    local reagents = ns.book:Reagents(info.spell)
+    if not (api and #reagents > 0 and shown(config, "CRAFTING_INFO_SHOW")) then
         return nil
     end
     local cost = 0
-    for _, r in ipairs(info.reagents) do
+    for _, r in ipairs(reagents) do
         local vendor, badVendor = price(api, "GetVendorPriceByItemID", r[1])
         local auction, badAuction = price(api, "GetAuctionPriceByItemID", r[1])
         if badVendor or badAuction then
@@ -328,9 +329,10 @@ function Detail.Fill(d, spell, width, book)
 
     -- The lines: a label in its column, values flowing beside it.
     local lines = {}
-    if #info.reagents > 0 then
+    local reagents = m:Reagents(spell)
+    if #reagents > 0 then
         local chips = {}
-        for _, r in ipairs(info.reagents) do
+        for _, r in ipairs(reagents) do
             local have = m.game:ItemCount(r[1])
             chips[#chips + 1] = { icon = ns.Call(C_Item.GetItemIconByID, r[1]), text = string.format("%d/%d %s", have, r[2],
                 m.game:ItemName(r[1]) or "?"), colour = have >= r[2] and text or dim, item = r[1] }

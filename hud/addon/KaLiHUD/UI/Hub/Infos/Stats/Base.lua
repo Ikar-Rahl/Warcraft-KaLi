@@ -188,11 +188,10 @@ local RATING_AURA = 189
 -- ranged the same; the original server's, as Forever's (Ikar's shaman
 -- at 24, 2026-11-21: 2 x 24 - 20, 28, the game's base to the point once Mental Dexterity was the game's). The
 -- attributes' parts are the game's own (GetAttackPowerForStat); a druid's forms give theirs by their auras. A class
--- that shoots no ranged weapon (not RANGED_CLASS) has no ranged attack power at all, Forever's unlike the original
--- server: Ikar's shaman at 24 has 0, its agility giving none (GetRangedAttackPowerForStat) and Mental Dexterity none
--- (the probe of 2026-11-21: 0 with 37 agility and 40 intellect, « Erreur de l'addon » of -35 on the card the same
--- day, Ikar: "Why error on distance power ?").
-local RANGED_CLASS = { WARRIOR = true, HUNTER = true, ROGUE = true }
+-- that shoots no ranged weapon has no ranged attack power at all, Forever's unlike the original server: Ikar's shaman
+-- at 24 has 0, its agility giving none (GetRangedAttackPowerForStat) and Mental Dexterity none, its aura the melee's
+-- alone (598; 580 the ranged one's: the probe of 2026-11-21, 0 with 37 agility and 40 intellect, « Erreur de l'addon »
+-- of -35 on the card the same day, Ikar: "Why error on distance power ?").
 local LEVEL_AP = {
     WARRIOR = { 3, -20, 1, -10 }, PALADIN = { 3, -20, 0, 0 }, ROGUE = { 2, -20, 1, -10 }, HUNTER = { 2, -20, 2, -10 },
     SHAMAN = { 2, -20, 0, 0 }, DRUID = { 0, -20, 0, 0 }, MAGE = { 0, -10, 0, 0 }, PRIEST = { 0, -10, 0, 0 },
@@ -262,9 +261,9 @@ do
         end
         return list[level]
     end
-    -- A class's base health at a level, the original game's table (Data/BaseStats.lua's health): Forever's data has
-    -- none, and a level 26 dwarf shaman's is the table's to the point (Ikar's card of 2026-11-23: 767, 510 of it the
-    -- stamina's, 257 the table's)
+    -- A class's base health at a level, the original game's table, the mage's and the priest's as Forever says them
+    -- (Data/BaseStats.lua's health): Forever's data has none, and a level 26 dwarf shaman's is the table's to the point
+    -- (Ikar's card of 2026-11-23: 767, 510 of it the stamina's, 257 the table's)
     local healthByLevel = {}
     local function baseHealth(class, level)
         local list = healthByLevel[class]
@@ -343,17 +342,20 @@ local SOURCES = {
     -- of 2026-11-21, it had been a share not worked out, and every tauren's health had lost its base)
     HEALTH = { gear = { "ITEM_MOD_HEALTH_SHORT" }, flat = { [34] = true, [230] = true, [250] = true },
         share = { [133] = true } },
-    -- (178 a share of its most, its misc the power's kind too: the gnome's Expansive Mind; the review of 2026-11-21)
-    POWER = { gear = powerGear, flat = { [35] = true }, share = { [178] = true }, misc = shownPower },
+    -- (178 a share of its most, its misc the power's kind too: the gnome's Expansive Mind; the review of 2026-11-21;
+    -- 418 its most by points as 35, this game's newer spells': the Flask of Distilled Wisdom's 2 000 mana, which no
+    -- line had read till 2026-12-15)
+    POWER = { gear = powerGear, flat = { [35] = true, [418] = true }, share = { [178] = true }, misc = shownPower },
     -- 174 and 175 a share of an attribute (its misc), the priest's Spiritual Guidance; 317 a share of the whole, the
     -- orc's Blood Fury (the full review of 2026-11-20: both had been left to « Autres »)
     SPELLPOWER = { gear = { "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" }, flat = { [13] = true },
         ofStat = { [174] = true }, share = { [317] = true }, schools = true },
     SPELLHEALING = { gear = { "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
         flat = { [135] = true }, ofStat = { [175] = true }, share = { [317] = true } },
-    -- (123 on a magic school: on the armour, the armour penetration's)
+    -- (123 on a magic school: on the armour, the armour penetration's; `pierces` an enchantment's of one school,
+    -- Baleflame)
     SPELLPENETRATION = { gear = { "ITEM_MOD_SPELL_PENETRATION_SHORT" }, flat = { [123] = true }, negate = true,
-        schools = true, misc = function(misc) return floor(misc / 2) % 64 ~= 0 end },
+        schools = true, pierces = true, misc = function(misc) return floor(misc / 2) % 64 ~= 0 end },
     -- an aura's kind names the attacks it changes: 54 and 52 the weapons', 55 and 57 the spells', 290 both; the
     -- haste's 319 melee, 140 ranged, 192 and 342 both, 65 and 216 the spells', 193 all three; 9 melee (Juju Flurry),
     -- 557 ranged (the quivers' « Hâte »), the review of 2026-11-21
@@ -399,27 +401,32 @@ local SOURCES = {
     -- each kind for how the character moves (speedRole); mounted and swimming the review of 2026-11-20's
     MOVESPEED = { gear = {}, flat = { [31] = true, [129] = true, [171] = true, [32] = true, [130] = true, [172] = true,
         [58] = true, [33] = true }, percent = true, speed = true },
-    -- 598 both by a share of an attribute (its misc), the shaman's Mental Dexterity of the intellect (Ikar 2026-11-21:
-    -- "dexteriter mental seem not to be shown in attack power"); not of the strength or agility, which the game's own
-    -- figure for them may hold (GetAttackPowerForStat, the attributes' part: Cat Form's agility)
+    -- by a share of an attribute (its misc), an aura a kind: 598 the melee's, the shaman's Mental Dexterity of the
+    -- intellect (Ikar 2026-11-21: "dexteriter mental seem not to be shown in attack power"), 580 the ranged one's (the
+    -- hunter's Careful Aim has both; 598 had been taken for both, kept from the classes that shoot nothing); not of the
+    -- strength or agility, which the game's own figure for them may hold (GetAttackPowerForStat, the attributes' part:
+    -- Cat Form's agility)
     ATTACK_AP = { gear = { "ITEM_MOD_ATTACK_POWER_SHORT" }, flat = { [99] = true }, share = { [166] = true },
         ofStat = { [598] = true }, misc = function(misc, kind) return kind ~= 598 or misc > 1 end,
         levelPart = function() return levelAP(false) end },
     RANGED_ATTACK_AP = { gear = { "ITEM_MOD_ATTACK_POWER_SHORT", "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" },
-        flat = { [124] = true }, share = { [167] = true }, ofStat = { [598] = true },
-        misc = function(misc, kind) return kind ~= 598 or misc > 1 and RANGED_CLASS[select(2, UnitClass("player"))] end,
+        flat = { [124] = true }, share = { [167] = true }, ofStat = { [580] = true },
+        misc = function(misc, kind) return kind ~= 580 or misc > 1 end,
         levelPart = function() return levelAP(true) end },
     -- a skill's auras on defence's skill line alone (Data/Effects.lua keeps every skill's, for the skills' own)
     DEFENSE = { gear = { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT" }, flat = { [30] = true, [98] = true },
         misc = function(misc) return misc == 95 end },
-    -- (83 the base's points, the review of 2026-11-20's; 466 a share of the items' armour, its misc none: two debuffs,
-    -- the data keeping it only where a spell has no 142 the same, the review of 2026-11-21)
+    -- (83 the items' own armour by points, Thick Hide's in a druid's forms, raised by the shares of it with them:
+    -- `basePoints`; 466 a share of the items' armour, its misc none: two debuffs, the data keeping it only where a
+    -- spell has no 142 the same, the review of 2026-11-21; 268 by a share of an attribute, its misc, as the attack
+    -- power's)
     -- The original server's sum: the items' own armour by the shares of it (142, 466:
     -- the bear's and moonkin's forms, Toughness), then the agility's and the flat changes, the whole by 101's shares
     -- (`ofItems`; the review of 2026-11-21: all three had been shares not worked out, a bear's armour left unexplained)
-    ARMOR = { gear = { "ITEM_MOD_EXTRA_ARMOR_SHORT" }, flat = { [674] = true, [22] = true, [83] = true },
-        share = { [101] = true }, baseShare = { [142] = true, [466] = true }, ofItems = true,
-        misc = function(misc, kind) return kind == 466 or schools(0)(misc) end },
+    ARMOR = { gear = { "ITEM_MOD_EXTRA_ARMOR_SHORT" }, flat = { [674] = true, [22] = true },
+        basePoints = { [83] = true }, ofStat = { [268] = true }, share = { [101] = true },
+        baseShare = { [142] = true, [466] = true }, ofItems = true,
+        misc = function(misc, kind) return kind == 466 or kind == 268 or schools(0)(misc) end },
     -- what gives them in this build (Ikar 2026-11-19: "expertise is 0"; the review of 2026-11-20): the expertise, 240
     -- by points of a percent (a rogue's Weapon Expertise, a flask), its rating (CR_EXPERTISE, the tier 1 sets' four
     -- pieces of a tank) and the items' (eight); the armour ignored, 123 on the armour (Bonereaver's Edge), the
@@ -457,13 +464,21 @@ SOURCES.ARMOR.noBase, SOURCES.REGEN.noBase = true, true
 for _, key in ipairs({ "ARMORCUT", "MISSED", "AVOIDANCE", "CRITTAKEN" }) do
     SOURCES[key] = { gear = {}, flat = {}, noBase = true, percent = true }
 end
+-- (all the blows, whatever its parts come to: Rolls.Taken)
+SOURCES.AVOIDANCE.most = 100
+-- (the melee's as the sheet shows it, the main hand's, GetCritChance: what asks a weapon asks it there, the off hand's
+-- alone no use to it; the simulated server, 2026-12-16. The hit's is the better hand's, hitBy: either will do)
+SOURCES.CRITCHANCE.mainHand = true
 -- Values whose changes multiply each other, not add up: what their sources leave isn't a figure of anything, and
 -- none is said (a curse's -50 % of haste beside a buff's +10 % had left « Autres +55 % »)
 SOURCES.HASTE.multiplies, SOURCES.MOVESPEED.multiplies = true, true
 -- The healing taken (Ikar 2026-11-24: "add the healing taken"), the effects on the character: 118 by a share of each
--- heal, the shares multiplying each other (the original server's), and 115 by points on each heal. The game gives no
--- figure of either: the value is their own (Stats.HealTaken), nothing left beside them.
-SOURCES.HEALTAKEN = { gear = {}, flat = { [118] = true }, percent = true, noBase = true, multiplies = true }
+-- heal, of which the strongest raise and the strongest reduction alone count, one multiplying the other (`strongest`:
+-- two servers' rebuilding of the original game, CMaNGOS's and TrinityCore's SpellHealingBonusTaken; two -50 % had been
+-- said -75 % till 2026-12-15; not measured in Forever), and 115 by points on each heal. The game gives no
+-- figure of either: the value is their own (Shares.lua's Tried.Tally), nothing left beside them.
+SOURCES.HEALTAKEN = { gear = {}, flat = { [118] = true }, percent = true, noBase = true, multiplies = true,
+    strongest = true }
 -- the healing done by a share, 136: the effects on the character (Power Infusion) and the healing talents that take in
 -- all their class's main heals, which hud/tools/make_effects.py writes so (Ikar 2026-11-24: "heal power should count
 -- only when it affect all spels. Or the main spells at least")

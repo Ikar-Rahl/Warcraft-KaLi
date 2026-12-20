@@ -11,7 +11,9 @@
    game's base fishing skill of each area found in this build (hud/tools/make_fishing.py); KaLiHUD/Data/BaseStats.lua,
    each race and class's base attributes at each level, is its generator's table (hud/tools/make_basestats.py);
    KaLiHUD/Data/Emotes.lua, the sentences of an emote aimed at you, this build's (hud/tools/make_emotes.py; not
-   measured without its tables, which its --fetch downloads).
+   measured without its tables, which its --fetch downloads). The effects' generator passes its own tests, each of its
+   stops among them (hud/tools/effects_cases.py); and what UI/Hub/Infos/Stats/Rules.lua says the game says, Blizzard's
+   own files say, at the same figures (hud/tools/rules_said.py).
 5. No code of the shipped addon tests a value against itself, the usual test for nan, which the game's Lua doesn't
    honour; and every call of a game function whose result the API docs say may come as a secret value (the player's
    speed in a fight) reads it through ns.Plain.
@@ -26,17 +28,25 @@
     then LibDataBroker arriving with an addon loaded later.
 11. Every handler the addon's own files hand the game in a session (a script, a hook, a callback, a menu's entry) is
     guarded, and the saved places are named in the hub's own file alone (handler_problems, places_problems).
-12. Each scenario of hud/tools/lua/scenarios/, a short session from a game started for it alone.
+12. Each scenario of hud/tools/lua/scenarios/, a short session from a game started for it alone. Those that hold the
+   attributes to the game itself: measured (the characters and the changes kept of play, hud/tools/lua/corpus.lua, read
+   and judged by today's addon), sheet (Blizzard's own character sheet, its source run on the same fake game, says
+   what the plate says), model (two hundred characters drawn at random on a simulated server, hud/tools/lua/server.lua,
+   their every line worked out apart: to the unit, and again with each thing tried), corrected (the same characters,
+   the addon's data made wrong of one thing at a time: its cards right again once it has seen what the game does), edges
+   (the values at their ends: 0, a chance's 100 %, the level's most), parts (the talents a script works out).
 
 The family's tools/run_tests.py runs this beside the other runners, while it checks the shared code's copies
 (tools/sync_shared.py writes them) and the deliberate breaks. Run alone with: python -I hud/tools/run_tests.py
-A whole run plays its parts side by side, each in a process of its own (checks.side_by_side): it takes the smoke's
-time, not their sum.
+A whole run plays its parts side by side, each in a process of its own (checks.side_by_side): it takes the longest
+one's time, the scenarios', not their sum.
 --only <part>[,<part>] runs parts of it alone (static, tests, smoke, alone, scenarios, a scenario's name, shared,
 labels; "blocks" tries each block of the smoke by itself), --at <what> narrows the part: the smoke to its one block
 whose check says that text, the static checks to one (api, globals, methods, enums, needs, package, nan, secret,
-effects, zones, fishing, basestats, places, sounds): see "The parts of a run" below. tools/breaks.py runs each
-deliberate break against the part linked to it.
+effects, generator, rules, zones, fishing, basestats, places, sounds): see "The parts of a run" below.
+--deal <n> has the scenarios model and corrected play that many characters in place of their own few: a long look, after
+a change in what adds a card up or in the judge (--only model,corrected --deal 3000: some two minutes).
+tools/breaks.py runs each deliberate break against the part linked to it.
 --addons <dir> runs on a copy, for experiments: hud/addon is linked into the game.
 """
 import csv
@@ -93,12 +103,17 @@ def build_words():
 @cache
 def built(name):
     """What hud/tools/make_<name>.py gives from this build's tables (its build()), read once a process. The effects',
-    seconds of reading, are kept from one run to the next while the build's tables and their generator stay the same
-    (kali/kept.py)."""
+    seconds of reading, are kept from one run to the next while the build's tables, the hotfixes over them and their
+    generator (with what a person read for it) stay the same (kali/kept.py)."""
     make = importlib.import_module(f"make_{name}")
     if name != "effects":
         return make.build()
-    return kept("effects", (stamps(make.DB2), files(make.__file__)), make.build)
+    return kept("effects", (stamps(make.DB2), effects_code(make)), make.build)
+
+
+def effects_code(make):
+    """The effects' generator and what it stands on, as kali/kept.py tells a file changed."""
+    return files(make.__file__, make.HOTFIXES, HERE / "effects_read.py", HERE / "effects_words.py", make.hotfix.__file__)
 
 
 def icons_from_build(lua):
@@ -271,6 +286,8 @@ def alone_problems():
 # the word and nothing else, in seconds: a deliberate break names the one that must catch it (tools/breaks.py),
 # "tests" for KaLiHUD_Tests alone.
 SCENARIOS = HUD_LUA / "scenarios"
+# What the game did, kept from play (hud/tools/measures.py writes it): the cases of the scenario `measured`.
+CORPUS = HUD_LUA / "corpus.lua"
 PRELUDE = r'''
 local F = FakeWoW
 FAILURES = {}
@@ -331,6 +348,84 @@ end
 -- A script of a frame run as the game runs it, whatever it raises caught: true when nothing got out of it.
 function runs(frame, script, ...)
     return (pcall(F.RunScript, frame, script, ...))
+end
+-- One of the attributes' values by its key (UI/Hub/Infos/Stats/Lines.lua).
+function stat(key)
+    for _, s in ipairs(ns.Stats.LIST) do
+        if s.key == key then
+            return s
+        end
+    end
+end
+-- The character changed, its gear, auras, talents, spells and weapons' oils, as the game says it.
+function readAnew()
+    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_TALENT_UPDATE", "SPELLS_CHANGED",
+        "WEAPON_ENCHANT_CHANGED" }) do
+        F.Fire(event)
+    end
+    F.Fire("UNIT_AURA", "player")
+end
+-- A kept state (hud/tools/lua/corpus.lua's) by its name, over the one it is « like »; a state with a difference over it:
+-- what it says in place of the state's (false: none), the game's answers call by call.
+function stateOver(state, diff)
+    local out = {}
+    for k, v in pairs(state) do
+        out[k] = v
+    end
+    for k, v in pairs(diff) do
+        if k == "calls" and v then
+            out.calls = {}
+            for call, answers in pairs(state.calls or {}) do
+                out.calls[call] = answers
+            end
+            for call, answers in pairs(v) do
+                out.calls[call] = answers
+            end
+        elseif k ~= "like" then
+            out[k] = v or nil
+        end
+    end
+    return out
+end
+function stateOf(corpus, name)
+    local state = corpus.states[name]
+    return state.like and stateOver(stateOf(corpus, state.like), state) or state
+end
+-- What `fn` gives with the character in `state` (Stats.ReadState's, F.Replay): whether it raised nothing, then its
+-- results or its error; the fake as it was after.
+function inState(state, fn)
+    local undo, locale = F.Replay(state), ns.LOCALE
+    ns.LOCALE = state.locale or locale
+    readAnew()
+    local out = { pcall(fn) }
+    ns.LOCALE = locale
+    undo()
+    readAnew()
+    return unpack(out, 1, 4)
+end
+-- A card kept in game (StatCheck.lua's Case) read again from what it kept alone, its value's own calls giving what they
+-- gave then: whether it raised nothing, then its rows or the error. The parts kept, unless the case asks them worked
+-- out again from its state (`freshParts`): those the card makes of what it read, the shield's and the strength's of the
+-- block value, where the fix is.
+function replay(case)
+    local s, v = stat(case.stat), case.value
+    local numbers, total, parts = s.numbers, s.total, s.parts
+    s.numbers = numbers and function()
+        return unpack(v.numbers or {})
+    end
+    s.total = total and function()
+        return v.total
+    end
+    if parts and not case.freshParts then
+        s.parts = function()
+            return ns.DeepCopy(v.parts or {})
+        end
+    end
+    local ok, list = inState(case.state, function()
+        return ns.Stats.SourcesOf(s, true)
+    end)
+    s.numbers, s.total, s.parts = numbers, total, parts
+    return ok, ok and (list or {}) or list
 end
 '''
 HANDLERS = r'''
@@ -399,19 +494,68 @@ def scenario_problems(word=None):
     return [problem for problems in found for problem in problems], len(paths)
 
 
-def scenario_run(path):
-    """A scenario in a game of its own: what it expected and didn't find, an error of its own, and its handlers."""
+@cache
+def sheet_files():
+    """The Lua files of Blizzard's character sheet that Forever loads (its game type Camelot, of the Mainline family), in
+    their addon's order: (name, text)."""
+    folder, kinds = game.UI_SOURCE / "AddOns/Blizzard_UIPanels_Game", {"camelot", "mainline"}
+    found = []
+    for line in (folder / "Blizzard_UIPanels_Game.toc").read_text(encoding="utf-8").splitlines():
+        path = line.split("[A")[0].split("[E")[0].strip()
+        asks = {key: set(re.split(r",\s*", only)) for key, only in re.findall(r"\[(\w+)LoadGameType ([^\]]+)\]", line)}
+        if re.search(r"\\PaperDollFrame\w*\.lua$", path) and asks.get("Allow", kinds) & kinds \
+                and not asks.get("Exclude", set()) & kinds:
+            path = path.replace("[Family]", "Mainline").replace("[Game]", "Camelot").replace("\\", "/")
+            found.append((path, (folder / path).read_text(encoding="utf-8")))
+    return found
+
+
+def server(lua):
+    """hud/tools/lua/server.lua over the raw rows of the game's tables, in this game, and the rows."""
+    import model
+    run = lua.eval("function(code, rows) rows = assert(loadstring(rows, 'rows'))() "
+                   "return assert(loadstring(code, 'server.lua'))(rows), rows end")
+    return run((HUD_LUA / "server.lua").read_text(encoding="utf-8"), model.source())
+
+
+def generator_kinds(lua):
+    import effects_words
+    return (lua.table_from(effects_words.ATTACKS), lua.table_from(dict.fromkeys(effects_words.SHARES, True)))
+
+
+# (--deal <n>: the characters the scenarios model and corrected play, their global DEAL)
+DEAL = int(sys.argv[sys.argv.index("--deal") + 1]) if "--deal" in sys.argv else None
+
+
+def scenario_run(path, corpus=None, outcomes=None):
+    """A scenario in a game of its own: what it expected and didn't find, an error of its own, and its handlers.
+    `corpus`: what the game did, in place of the one kept (hud/tools/measures.py's live reading). `outcomes`: a list
+    that takes what the scenario says of each measure (the scenario `measured`)."""
     lua, load_addon = runtime()
     load_addon("KaLiHUD")
     lua.execute(PRELUDE)
     # loadAddon(name): another of our addons loaded as the game loads it (KaLiHUD_Tests, before the login)
     lua.globals().loadAddon = load_addon
+    # corpus(): what the game did, kept from play
+    lua.globals().corpus = lambda: lua.execute(corpus or CORPUS.read_text(encoding="utf-8"))
+    # sheetFiles(): Blizzard's own character sheet, its files' names and texts; gameWords(): this build's strings, in French
+    lua.globals().sheetFiles = lambda: lua.table_from([lua.table_from(file) for file in sheet_files()])
+    lua.globals().gameWords = lambda: lua.table_from(build_words()[0])
+    # server(): the simulated server over the raw rows of the game's tables (hud/tools/model.py); generatorKinds(): the
+    # attacks each kind of effect counts for and those that are shares, as the effects' generator reads the game's words
+    lua.globals().server = lambda: server(lua)
+    # characters(): those dealt to that server, by hud/tools/lua/characters.lua
+    lua.globals().characters = lambda: lua.execute((HUD_LUA / "characters.lua").read_text(encoding="utf-8"))
+    lua.globals().generatorKinds = lambda: generator_kinds(lua)
+    lua.globals().DEAL = DEAL
     problems = []
     try:
         lua.execute(path.read_text(encoding="utf-8"))
     except Exception as error:  # a scenario that raises proves nothing: said, with its first line
         problems.append(f"scenario {path.stem}: error: {str(error).splitlines()[0]}")
     problems += [f"scenario {path.stem}: {failure}" for failure in lua.globals().FAILURES.values()]
+    if outcomes is not None:
+        outcomes += [dict(o.items()) for o in (lua.globals().OUTCOMES or lua.table()).values()]
     return problems + handler_problems(lua)[0]
 
 
@@ -453,6 +597,20 @@ def part_static(sources, at):
             return [f"emotes: {rel(make_emotes.TARGET)} isn't this build's: run hud/tools/make_emotes.py"]
         return []
 
+    def generator():
+        import effects_cases
+        key = (effects_code(effects_cases.generator()), files(effects_cases.__file__))
+        problems = kept("generator", key, effects_cases.problems)
+        print(f"generator: {len(effects_cases.CASES)} cases of the effects' generator and a hotfix cache, "
+              f"{len(problems)} problems")
+        return problems
+
+    def rules():
+        import rules_said
+        problems, said = rules_said.problems(lupa, ADDONS)
+        print(f"rules: {said} figures and names the rules take from the game, {len(problems)} not in Blizzard's files")
+        return problems
+
     def places():
         problems = places_problems(shipped)
         print(f"places: {len(problems)} mentions of the saved places outside the hub's own file")
@@ -473,7 +631,7 @@ def part_static(sources, at):
               " with the original game's base fishing skill"),
         table("basestats", "BaseStats.lua", "its table's", lambda n: f"basestats: {n} classes' base attributes at levels 1 to 60,"
               f" the original game's, and {len(make_basestats.OFFSETS)} races' offsets"),
-        ("emotes", emotes), ("places", places), ("sounds", sounds)], at)
+        ("generator", generator), ("rules", rules), ("emotes", emotes), ("places", places), ("sounds", sounds)], at)
 
 
 def part_blocks():

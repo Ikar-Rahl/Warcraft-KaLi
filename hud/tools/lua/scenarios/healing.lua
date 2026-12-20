@@ -1,7 +1,7 @@
 -- KaLi HUD's healing taken (UI/Hub/Infos/Stats/Base.lua's HealTaken; Ikar 2026-11-24: "add the healing taken"): the
--- effects on the character, a share of each heal (aura 118), several multiplying each other, and points on each heal
--- (115), each named on its card; 0 with none. Mortal Strike's -50 %, Tree of Life's +10 % with it (-45 %), Amplify
--- Magic's +45.
+-- effects on the character, a share of each heal (aura 118), the strongest raise and the strongest reduction alone,
+-- one multiplying the other, and points on each heal (115), each named on its card; 0 with none. Mortal Strike's
+-- -50 %, Tree of Life's +10 % with it (-45 %), a second -50 % not stacking, Amplify Magic's +45.
 local F = FakeWoW
 login()
 local L = ns.L
@@ -46,6 +46,19 @@ refresh()
 expect(value("HEALTAKEN") == P(-0.45),
     "Mortal Strike's -50 % and Tree of Life's +10 % don't multiply each other: " .. value("HEALTAKEN"))
 
+-- (2026-12-15: two had multiplied each other, -75 %; the servers count the strongest of each way alone) a second
+-- reduction of the same -50 % and a weaker one, the raise still with the strongest: -45 %, both named, not stacking
+F.auras.HARMFUL[2] = { name = "Malédiction des Mort-bois", spellId = 13583 }
+F.auras.HARMFUL[3] = { name = "Blessure légère", spellId = 999118 }
+ns.EFFECTS[999118] = "1,1;118:127:0:0:-10"
+refresh()
+t = hover("HEALTAKEN")
+expect(value("HEALTAKEN") == P(-0.45) and t:find("Malédiction des Mort-bois\n" .. L.STAT_NOT_STACKING, 1, true)
+    and t:find("Blessure légère\n" .. L.STAT_NOT_STACKING, 1, true)
+    and t:find("Frappe mortelle\n" .. P(-0.5), 1, true) and t:find("Arbre de vie\n+" .. P(0.1), 1, true),
+    "reductions of the healing taken stack: " .. value("HEALTAKEN") .. " / " .. t)
+F.auras.HARMFUL[2], F.auras.HARMFUL[3], ns.EFFECTS[999118] = nil, nil, nil
+
 F.auras.HARMFUL[1], F.auras.HELPFUL[1] = nil, { name = "Amplification de la magie", spellId = 1008 }
 refresh()
 t = hover("HEALTAKEN_FLAT")
@@ -53,6 +66,24 @@ expect(value("HEALTAKEN_FLAT") == "+45" and t:find("Amplification de la magie\n+
     "Amplify Magic's +45 on each heal isn't the healing taken per heal: " .. value("HEALTAKEN_FLAT") .. " / " .. t)
 F.auras.HELPFUL[1] = nil
 refresh()
+-- its line, off the folder since 2026-11-26, as a copy kept on the bar: it follows what is under the pointer, a potion
+-- of that spell
+do
+    local copy = ns.Hub.NewCopy("KaLiHUD_Attr_HEALTAKEN_FLAT")
+    ns.Hub.PlaceAt(copy, "left", 1)
+    ns.Hub.Changed()
+    F.items[3010], ns.ITEM_USES[3010] = { class = 0, subclass = 1 }, "1008"
+    F.RunTimers()
+    F.Hover("Item", { id = 3010, hyperlink = "|cffffffff|Hitem:3010:::::::::60:::::|h[Potion]|h|r" })
+    F.RunTimers()
+    local line = tostring(ns.Hub.Object("KaLiHUD_Attr_HEALTAKEN_FLAT").text)
+    expect(line:find("|c" .. ns.Stats.WOULD_HEX .. "+45|r", 1, true), "a copy of the healing taken per heal doesn't follow "
+        .. "what is under the pointer: " .. line)
+    F.RunScript(GameTooltip, "OnHide")
+    F.RunTimers()
+    ns.Hub.DeleteCopy(copy)
+    F.items[3010], ns.ITEM_USES[3010] = nil, nil
+end
 
 -- The healing done (Ikar 2026-11-24: "heal power should count only when it affect all spels. Or the main spells at
 -- least"): Purification, +10 % on every shaman's main heal, counts; Improved Renew, Renew's alone, doesn't; Power

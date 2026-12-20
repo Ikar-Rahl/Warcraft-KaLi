@@ -66,14 +66,7 @@ local function found(pattern)
         end
     end
 end
--- (the character changed, its gear, auras, talents, spells and weapons' oils, as the game says it)
-local function changed()
-    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_TALENT_UPDATE", "SPELLS_CHANGED",
-        "WEAPON_ENCHANT_CHANGED" }) do
-        F.Fire(event)
-    end
-    F.Fire("UNIT_AURA", "player")
-end
+local changed = readAnew
 
 -- A human warrior of 23 (the fake's): strength 110 (105 + 5), an item's +3 and Strength of Earth's +2, all of it
 -- accounted for; stamina 100 (95 + 5) whose item gives +10 and a weapon's oil some more, counted more than the game
@@ -223,45 +216,7 @@ expect(section:find("STAMINA", 1, true) and section:find(L.STAT_ADDON_ERROR .. "
     and section:find(string.format("%d cards kept", cards), 1, true),
     "the bug report hasn't what the cards couldn't account for: " .. cut(section, 400))
 
--- Each card kept, read again from what it kept alone, in a fake that is another character in all of it.
-local function replay(case)
-    local s = STAT[case.stat]
-    local undo = F.Replay(case.state)
-    local locale, v = ns.LOCALE, case.value
-    ns.LOCALE = case.state.locale or locale
-    local numbers, total, parts = s.numbers, s.total, s.parts
-    local spec = s.sources
-    local channel = spec.channel
-    if numbers then
-        s.numbers = function()
-            return unpack(v.numbers or {})
-        end
-    end
-    if total then
-        s.total = function()
-            return v.total
-        end
-    end
-    -- (the parts kept, unless the case asks them worked out again from its state: those the card makes of what it
-    -- read, the shield's and the strength's of the block value, where the fix is)
-    if parts and not case.freshParts then
-        s.parts = function()
-            return ns.DeepCopy(v.parts or {})
-        end
-    end
-    if channel then
-        spec.channel = function()
-            return v.channel
-        end
-    end
-    changed()
-    local ok, list = pcall(Stats.SourcesOf, s, true)
-    s.numbers, s.total, s.parts, spec.channel = numbers, total, parts, channel
-    ns.LOCALE = locale
-    undo()
-    changed()
-    return ok, ok and (list or {}) or list
-end
+-- Each card kept, read again from what it kept alone (replay), in a fake that is another character in all of it.
 local OTHER = {
     level = 60, race = { "Gnome", "Gnome", 7 }, class = { "Mage", "MAGE", 8 }, form = 5, power = { 0, "MANA" },
     mana = 5000, stats = { { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 } },
@@ -400,6 +355,15 @@ local before = #kept()
 slash("stats")
 F.combat = false
 expect(#kept() == before and printed(L.HIDDEN_IN_FIGHT), "/kh stats keeps cards in a fight, or doesn't say why not")
+-- Nor a card looked at while the game hides the auras (a battleground's match): what is left over is the buffs'.
+do
+    local card = { { name = "Autres", points = 12, other = true } }
+    F.aurasHidden = true
+    local hidden = StatCheck.Note(STAT.STRENGTH, card)
+    F.aurasHidden = nil
+    expect(not hidden and StatCheck.Note(STAT.STRENGTH, card),
+        "a card is kept for what the buffs the game hides give, or one is no longer kept")
+end
 
 -- The newest MAX alone, and the states they're read in (stamina counted 5 more than the game gives, each time with
 -- another base), no /kh stats among them.

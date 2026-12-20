@@ -304,8 +304,8 @@ fire("SPELLS_CHANGED")
 expect(learntReadings > 0, "a passive learnt, the spells' event alone, isn't read: " .. learntReadings .. " readings")
 
 -- the health's regeneration from a share of the most health (Cannibalize's 7 % every 2 s, 20578): its gains kept from
--- one event to the next (Tried.gains), read again once the most health changes with no aura's event; the buffs alone,
--- the same spell as a debuff counting for none (the kept auras' `helpful`)
+-- one event to the next (Tried.gains), read again once the most health changes with no aura's event; a debuff's the
+-- same as a buff's, what heals heals (2026-12-17; the debuffs had been left out, here too, by no rule of the game's)
 do
     local most, maxHealth = 1000, UnitHealthMax
     UnitHealthMax = function()
@@ -326,8 +326,9 @@ do
     UnitHealthMax = maxHealth
     fire("UNIT_AURA", "player")
     expect(before:find(ns.Format.Number(175) .. " (" .. ns.Format.Number(175) .. ")", 1, true)
-        and after:find(ns.Format.Number(350) .. " (" .. ns.Format.Number(350) .. ")", 1, true) and debuffed == after,
-        "the health's regeneration from a share of the most health doesn't follow it, or counts a debuff: " .. before
+        and after:find(ns.Format.Number(350) .. " (" .. ns.Format.Number(350) .. ")", 1, true)
+        and debuffed:find(ns.Format.Number(700) .. " (" .. ns.Format.Number(700) .. ")", 1, true),
+        "the health's regeneration from a share of the most health doesn't follow it, or leaves a debuff out: " .. before
         .. " / " .. after .. " / " .. debuffed)
 end
 -- a weapon's oil put on or worn off, its event alone (the buff frame's own, WEAPON_ENCHANT_CHANGED): the lines read

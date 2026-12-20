@@ -31,6 +31,32 @@ function world:ItemCount(item)
     return ns.Call(C_Item.GetItemCount, item, true) or 0
 end
 
+-- A recipe's reagents as the game itself says them, { { item, count } } in the professions window's order: Blizzard
+-- corrects them without a new build (26 of December 2026's are in no table of its), so the data may be behind. Learned
+-- or not, its window open or not. nil where the game doesn't answer, or asks for something else than plain items: the
+-- data's are read then.
+function world:Reagents(spell)
+    local s = ns.Call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic, spell, false)
+    local slots = type(s) == "table" and s.reagentSlotSchematics
+    if type(slots) ~= "table" or #slots == 0 then
+        return nil
+    end
+    local out = {}
+    for _, slot in ipairs(slots) do
+        if slot.reagentType == Enum.CraftingReagentType.Basic then
+            local r = type(slot.reagents) == "table" and slot.reagents[1]
+            local item, count = r and r.itemID, slot.quantityRequired
+            if not (ns.DB.IsID(item) and ns.Finite(count) and count > 0) then
+                return nil
+            end
+            out[#out + 1] = { item, count }
+        elseif slot.required then
+            return nil
+        end
+    end
+    return #out > 0 and out or nil
+end
+
 -- Places as the world map names them (Ikar's principle: « Sombrivage », not « Sombrivage (Darkshore) »). Each read
 -- once (the notebook's rows name their places at each drawing, a table of the game's each time).
 local mapNames = {}

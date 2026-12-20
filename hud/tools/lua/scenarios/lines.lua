@@ -353,52 +353,52 @@ expect(text("REGEN") == blue("REGEN", ns.Stats.RegenText("REGEN", r.states,
     "the mana's line doesn't say what a potion would make of its two states: " .. text("REGEN"))
 gone()
 -- a helm of 10 spirit (Ikar 2026-11-25: "mana regen seems also to have hard time showing the new values"): the mana's
--- line out of casting by the spirit's share at 50, Forever's 6.25 + spirit / 8 a second by its ratio to the game's
--- figure at 40 (Tried.ManaFromSpirit), the share cut to a whole as the game writes it; the health's an estimate (Ikar
--- 2026-11-26: "Everything should follow, every, single, line"), the game giving its share at the spirit now alone: the
--- original server's slope for a warrior, 1.26 a point a tick of 2 s, standing three quarters of it, the game's
--- question after it (Tried.HealthFromSpirit); the spirit's card kept open the same, its mana and its health
+-- line out of casting by the spirit's share at 60, a quarter of a point a second up to 50 points of it and an eighth
+-- past, by its ratio to the game's figure at 40 (Tried.ManaFromSpirit), the share cut to a whole as the game writes
+-- it; the health's (Ikar 2026-11-26: "Everything should follow, every, single, line") by the rate the game's figure
+-- gives up to 50 and the class's own past it, a warrior's half a point (Tried.HealthFromSpirit), standing three
+-- quarters of it; the spirit's card kept open the same, its mana and its health
 F.items[2008] = { class = 4, subclass = 4, equip = "INVTYPE_HEAD" }
-F.itemStats[47] = { ITEM_MOD_SPIRIT_SHORT = 10 }
+F.itemStats[47] = { ITEM_MOD_SPIRIT_SHORT = 20 }
 local spirit = select(2, UnitStat("player", 5))
+expect(spirit == 40, "the fake's spirit isn't 40, what these sums stand on: " .. tostring(spirit))
+local function two(v, first, past)
+    return math.min(v, 50) * first + math.max(0, v - 50) * past
+end
 local function share(v)
-    return math.floor(6.5 * (6.25 + v / 8) / (6.25 + spirit / 8) * 5 + 1e-6)
+    return math.floor(6.5 * two(v, 1 / 4, 1 / 8) / two(spirit, 1 / 4, 1 / 8) * 5 + 1e-6)
 end
 local hr = ns.Stats.RegenTotals("HEALTH_REGEN")
-local function standing(more)
-    return math.floor((1.5 + 1.26 / 2 * more) * 0.75 * 5 + 1e-6)
+local function standing(v, past)
+    return math.floor(two(v, 1.5 / 40, past or 1 / 2) * 0.75 * 5 + 1e-6)
 end
 hover(2008, 47)
 local manaLine, healthLine = text("REGEN"), text("HEALTH_REGEN")
 gone()
 expect(manaLine == blue("REGEN", ns.Stats.RegenText("REGEN", r.states,
-    { out = r.totals.out + share(spirit + 10) - share(spirit), cast = r.totals.cast }))
+    { out = r.totals.out + share(60) - share(40), cast = r.totals.cast }))
     and healthLine == blue("HEALTH_REGEN", ns.Stats.RegenText("HEALTH_REGEN", hr.states, { stand = hr.totals.stand
-        + standing(10) - standing(0), fight = hr.totals.fight })) .. " " .. ns.Stats.UNKNOWN,
+        + standing(60) - standing(40), fight = hr.totals.fight })),
     "the regenerations' lines don't follow a helm's spirit: " .. manaLine .. " / " .. healthLine)
 shown = card("SPIRIT", 2008, 47)
-expect(shown:find(became("+" .. share(spirit), "+" .. share(spirit + 10)) .. "\n" .. ns.G("MANA_REGEN", "Mana Regen"),
-    1, true)
-    and shown:find(became("+" .. standing(0), "+" .. standing(10) .. " " .. ns.Stats.UNKNOWN) .. "\n"
+expect(shown:find(became("+" .. share(40), "+" .. share(60)) .. "\n" .. ns.G("MANA_REGEN", "Mana Regen"), 1, true)
+    and shown:find(became("+" .. standing(40), "+" .. standing(60)) .. "\n"
         .. ns.G("ITEM_MOD_HEALTH_REGEN_SHORT", "Health per 5 sec."), 1, true),
     "the spirit's card kept open doesn't say what a helm's spirit would give: " .. shown)
--- the same helm on a shaman, whose slope the probe measured in play (Tried.SPIRIT_MEASURED, 2026-11-28: 1/14 of a
--- point a second, the game's own at six spirits of levels 28 and 29, half the original server's 0.28 a tick): the
--- health's said by it, with no question
+-- the same helm on a shaman, whose rate past 50 is another (1/14 of a point a second, the game's own at levels 28 to
+-- 30 in the probe)
 local unitClass = UnitClass
 UnitClass = function()
     return "Chaman", "SHAMAN", 7
-end
-local function shaman(more)
-    return math.floor((1.5 + more / 14) * 0.75 * 5 + 1e-6)
 end
 hover(2008, 47)
 local shamanLine = text("HEALTH_REGEN")
 gone()
 UnitClass = unitClass
-expect(shamanLine == blue("HEALTH_REGEN", ns.Stats.RegenText("HEALTH_REGEN", hr.states, { stand = hr.totals.stand
-    + shaman(10) - shaman(0), fight = hr.totals.fight })),
-    "a shaman's health doesn't follow a helm's spirit by the slope measured, with no question: " .. shamanLine)
+expect(standing(60, 1 / 14) ~= standing(60)
+    and shamanLine == blue("HEALTH_REGEN", ns.Stats.RegenText("HEALTH_REGEN", hr.states, { stand = hr.totals.stand
+        + standing(60, 1 / 14) - standing(40), fight = hr.totals.fight })),
+    "a shaman's health doesn't follow a helm's spirit by its own rate past 50: " .. shamanLine)
 F.items[2008], F.itemStats[47] = nil, nil
 -- a buff of no known figure on the spirit: the question on both regenerations (their spirit's share the game's figure,
 -- which no reading of the attribute's says)

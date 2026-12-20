@@ -2,23 +2,60 @@
 -- files before it, in the TOC's order (Base.lua's Shared).
 local _, ns = ...
 local Shared = ns.StatsShared
-local Format, Infos, floor, Stats, LIST = Shared.Format, Shared.Infos, Shared.floor, Shared.Stats, Shared.LIST
-local FIRST_SLOT, LAST_SLOT, FILTERS, Tried = Shared.FIRST_SLOT, Shared.LAST_SLOT, Shared.FILTERS, Shared.Tried
-local itemKind, WEAPONS, talentSays, talents = Shared.itemKind, Shared.WEAPONS, Shared.talentSays, Shared.talents
+local Stats, LIST, Tried, FILTERS = Shared.Stats, Shared.LIST, Shared.Tried, Shared.FILTERS
+local FIRST_SLOT, LAST_SLOT = Shared.FIRST_SLOT, Shared.LAST_SLOT
+local itemKind, WEAPONS, Words, talents = Shared.itemKind, Shared.WEAPONS, Shared.Words, Shared.talents
 local knownPassives, nameOf, sourcesOf = Shared.knownPassives, Shared.nameOf, Shared.sourcesOf
-local tallyWith = Shared.tallyWith
 
 -- ---------- What a card read of the game, for KaLi HUD's check of its cards ----------
 -- (StatCheck.lua keeps it beside the card's rows, to be read again offline from it alone:
 -- hud/tools/lua/scenarios/cards.lua, the fake's F.Replay.) The state a value's sources are read from: the character's
 -- level, race, class, form and power, its attributes, its auras (with their tooltip's text where it names hidden ones:
 -- Stats.HiddenParts), its gear (each item's own stats, kind and set), the weapons' enchantments for a while, its
--- talents (with the figures their words state: talentSays) and the passive spells it knows, its ratings, how it moves.
+-- talents (with the figures their words state: Words.lua) and the passive spells it knows, its ratings, how it moves.
 -- Nothing that changes from one moment to the next and none of the sources read (the review of 2026-11-23: the speed
 -- it went at, an oil's time left, an aura's instance, and no state read twice was the same, each card kept with a
 -- whole one of its own): the speed now 0, an aura's instance where its text is kept alone (Stats.HiddenParts asks
--- it), a weapon's enchantment by its kind and id. No name of the character's nor the realm's. Out of a fight, as the
--- sources.
+-- it), a weapon's enchantment by its kind and id. No name of the character's nor the realm's, nor who made an item
+-- (its link's « Player-… »). Out of a fight, as the sources.
+-- With them, since 2026-12-15, the game's own answers the values and what they stand on are read from (`calls`, each
+-- call written with what it is asked), the hands' skills, the shield's own block, the kind of place and the quiver: a
+-- card read again has all the game said, and two states one thing apart are a measure (Measure.lua). The health's
+-- regeneration with them since 2026-12-16, a figure seated and another standing (Tried.HealthStanding), the instance's
+-- difficulty and the trades the sets ask.
+local CALLS = { "UnitHealthMax player", "UnitPowerMax player", "UnitAttackPower player", "UnitRangedAttackPower player",
+    "UnitArmor player", "UnitDefenseSkill player", "UnitAttackSpeed player", "UnitSpellHaste player", "GetMeleeHaste",
+    "GetRangedHaste", "GetCritChance", "GetRangedCritChance", "GetSpellCritChance", "GetHitModifier",
+    "GetOffhandHitModifier", "GetRangedHitModifier", "GetSpellHitModifier", "GetDodgeChance", "GetParryChance",
+    "GetBlockChance", "GetShieldBlock", "GetExpertise", "GetArmorPenetration", "GetSpellPenetration",
+    "GetSpellBonusHealing", "GetOverrideAPBySpellPower", "GetManaRegen", "GetHealthRegen", "UnitHPPerStamina player",
+    "GetDodgeChanceFromAttribute", "GetManaRegenFromSpirit", "GetHealthRegenFromSpirit", "UnitExists pet" }
+for school = 2, 7 do
+    CALLS[#CALLS + 1] = "GetSpellBonusDamage " .. school
+end
+for class = 2, 6 do
+    CALLS[#CALLS + 1] = "UnitResistance player " .. class
+end
+-- What an attribute gives, each asked with the attribute as it is.
+local PER_STAT = { { "GetAttackPowerForStat", 1 }, { "GetAttackPowerForStat", 2 }, { "GetRangedAttackPowerForStat", 1 },
+    { "GetRangedAttackPowerForStat", 2 }, { "GetCritChanceFromStat", 2 }, { "GetSpellCritChanceFromStat", 4 } }
+-- What a call of the game's, written "<name> <asked> <asked>", answers: each of its answers, nil for a hidden one.
+local function answersOf(call)
+    local asked = {}
+    for word in call:gmatch("%S+") do
+        asked[#asked + 1] = tonumber(word) or word
+    end
+    local out = { pcall(_G[asked[1]], unpack(asked, 2)) }
+    local kept = {}
+    for i = 2, out[1] and table.maxn(out) or 0 do
+        kept[i - 1] = ns.Plain(out[i])
+    end
+    return kept
+end
+-- An item's string without who made it.
+local function bareItem(link)
+    return (tostring(link:match("|H(item:[^|]+)|h") or link):gsub("Player%-[%x%-]+", ""))
+end
 function Stats.ReadState()
     local function copy(t)
         local out = {}
@@ -67,7 +104,7 @@ function Stats.ReadState()
         local link = GetInventoryItemLink("player", slot)
         if link then
             local class, subclass, set = itemKind(link)
-            state.items[slot] = { item = link:match("|H(item:[^|]+)|h") or link, name = link:match("%[(.-)%]"),
+            state.items[slot] = { item = bareItem(link), name = link:match("%[(.-)%]"),
                 quality = GetInventoryItemQuality("player", slot), stats = copy(C_Item.GetItemStats(link)),
                 class = class, subclass = subclass, set = set }
         end
@@ -86,17 +123,23 @@ function Stats.ReadState()
             state.enchants[w[1]] = list
         end
     end
-    for _, t in ipairs(talents()) do
-        local says, figures = talentSays(t), nil
-        if says then
-            figures = {}
-            for v in pairs(says) do
-                figures[#figures + 1] = v
-            end
-            table.sort(figures)
+    local function figures(said)
+        local list = {}
+        for v in pairs(said.found) do
+            list[#list + 1] = v
         end
+        table.sort(list)
+        return list
+    end
+    for _, t in ipairs(talents()) do
+        local said = Words.OfTalent(t)
         state.talents[#state.talents + 1] = { spell = t.spell, rank = t.rank, ranks = t.ranks, name = t.name,
-            says = figures }
+            says = said and figures(said) or nil }
+    end
+    -- (what the words of other spells say otherwise than the data, where one does)
+    for spell in pairs(Words.others) do
+        state.words = state.words or {}
+        state.words[spell] = figures(Words.OfSpell(spell) or { found = {} })
     end
     for _, spell in ipairs(knownPassives()) do
         state.known[#state.known + 1] = spell
@@ -108,6 +151,42 @@ function Stats.ReadState()
             state.ratings[kind] = { rating or 0, bonus or 0 }
         end
     end
+    state.calls, state.skills = {}, {}
+    for _, call in ipairs(CALLS) do
+        state.calls[call] = answersOf(call)
+    end
+    for _, c in ipairs(PER_STAT) do
+        local amount = state.stats[c[2]][2]
+        if amount then
+            local call = c[1] .. " " .. c[2] .. " " .. tostring(amount)
+            state.calls[call] = answersOf(call)
+        end
+    end
+    for _, slot in ipairs({ 16, 18 }) do
+        local line = Tried.SkillLineOf(slot)
+        local info = line and C_SkillInfo and ns.Plain(ns.Call(C_SkillInfo.GetSkillLineInfoByID, line))
+        if type(info) == "table" then
+            state.skills[line] = { rank = ns.Plain(info.rank), modifier = ns.Plain(info.modifier),
+                name = ns.Plain(info.name) }
+        end
+    end
+    local shield, quiver = GetInventoryItemLink("player", 17), Tried.QuiverAt()
+    state.shield = shield and Stats.ShieldBlock(shield) or nil
+    state.quiver = quiver and bareItem(quiver) or nil
+    -- (the trades the sets worn ask: Tried.SetMet)
+    for _, i in pairs(state.items) do
+        local line = tonumber(i.set and ns.SET_NEEDS and (ns.SET_NEEDS[i.set] or ""):match("^s:(%d+)"))
+        local info = line and C_SkillInfo and ns.Plain(ns.Call(C_SkillInfo.GetSkillLineInfoByID, line))
+        if type(info) == "table" then
+            state.skills[line] = { rank = ns.Plain(info.rank), modifier = ns.Plain(info.modifier),
+                name = ns.Plain(info.name) }
+        end
+    end
+    local difficulty = select(3, ns.Plain(GetInstanceInfo()))
+    state.place = select(2, ns.Plain(GetInstanceInfo()))
+    state.difficulty = difficulty ~= 0 and difficulty or nil
+    -- (where a source asked it alone: each card kept with one state, not one for each house entered)
+    state.indoors = Tried.outdoors == false or nil
     return state
 end
 
@@ -139,33 +218,3 @@ function Stats.SourcesOf(...)
 end
 -- (all of it read anew, what the character is too: /kh stats keeps each card as the game says it now)
 Stats.ReadAnew = Tried.NewWorld
-
--- The healing done or taken by a share of each heal, in percent, its sources' shares multiplied, or taken by points
--- on each heal (HEALTAKEN_FLAT, their sum); 0 with none; nil in a fight, as every source.
-function Stats.HealShare(key)
-    if ns.InCombat() then
-        return nil
-    end
-    local share = key ~= "HEALTAKEN_FLAT"
-    for _, s in ipairs(LIST) do
-        if s.key == key then
-            local v = share and 1 or 0
-            -- (its tally, kept while the character stands: the same sources, the sets' next pieces beside, no source)
-            for _, e in ipairs((tallyWith(s, nil))) do
-                if type(e.points) == "number" and not e.next and not e.idle then
-                    v = share and v * (1 + e.points / 100) or v + e.points
-                end
-            end
-            -- (to a tenth: 0.5 x 1.1 is 0.55 less a hair)
-            return share and floor((v - 1) * 1000 + 0.5) / 10 or v
-        end
-    end
-end
--- A share in percent as the bar writes it: raised green with its sign, lowered red, whole without decimals.
-function Stats.ShareText(v)
-    if not v then
-        return nil
-    end
-    local text = v == floor(v) and Format.Percent(v / 100) or Format.PercentOf(v, 1)
-    return v > 0 and Infos.Color("+" .. text, Infos.GOOD) or v < 0 and Infos.Color(text, Infos.BAD) or text
-end

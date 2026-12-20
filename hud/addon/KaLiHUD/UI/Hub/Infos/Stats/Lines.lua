@@ -249,19 +249,16 @@ local LIST = {
         local t = Stats.Taken()
         return t and t.critChance
     end },
-    -- the healing done and taken by a share of each heal, and taken by points on each (Stats.HealShare): raised green,
-    -- lowered red
-    { key = "HEALDONE", name = function() return L.STAT_HEALDONE end, value = function()
-        return Stats.ShareText(Stats.HealShare("HEALDONE"))
-    end },
-    { key = "HEALTAKEN", name = function() return L.STAT_HEALTAKEN end, value = function()
-        return Stats.ShareText(Stats.HealShare("HEALTAKEN"))
-    end },
+    -- the healing done and taken by a share of each heal (« A % + B » lines, their reading made in Shares.lua), and
+    -- taken by points on each, its sources' sum, hidden in a fight: raised green, lowered red
+    { key = "HEALDONE", name = function() return L.STAT_HEALDONE end },
+    { key = "HEALTAKEN", name = function() return L.STAT_HEALTAKEN end },
     { key = "HEALTAKEN_FLAT", name = function() return L.STAT_HEALTAKEN_FLAT end, value = function()
-        local v = Stats.HealShare("HEALTAKEN_FLAT")
-        if not v then
+        if ns.InCombat() then
             return nil
         end
+        -- (Tried.Tally, made after this file, read when the line is)
+        local v = select(2, Shared.Tried.Tally(Shared.STAT_BY_KEY.HEALTAKEN_FLAT))
         return v > 0 and Infos.Color("+" .. number(v), Infos.GOOD) or v < 0 and Infos.Color(number(v), Infos.BAD)
             or number(v)
     end },
@@ -312,7 +309,7 @@ for _, r in ipairs({
             return effective
         end,
         sources = { gear = { "RESISTANCE" .. class .. "_NAME", "ITEM_MOD_SPELL_RESISTANCE_ALL_SCHOOLS_SHORT" },
-            flat = { [22] = true, [83] = true },
+            flat = { [22] = true }, basePoints = { [83] = true }, baseShare = { [142] = true }, ofItems = "stats",
             share = { [101] = true }, misc = schools(class), noBase = true } }
 end
 
@@ -365,9 +362,8 @@ for _, s in ipairs(LIST) do
             end
             return buffed(effective, pos, neg), changes(base, pos, neg)
         end
-        -- (`scaledBase`: the game's base may hold its shares' part of it, sourcesOf)
         s.sources = { gear = { "ITEM_MOD_" .. ATTRIBUTE_KEYS[s.stat] .. "_SHORT" }, flat = { [29] = true },
-            share = { [137] = true }, baseShare = { [80] = true }, scaledBase = true, baseOf = "all", stat = s.stat,
+            share = { [137] = true }, baseShare = { [80] = true }, baseOf = "all", stat = s.stat,
             misc = function(misc, kind)
                 -- 137's a mask of the attributes (make_effects.py: Heart of the Wild's intellect had gone to strength)
                 if kind == 137 then
@@ -396,9 +392,11 @@ local TOTALS = {
     -- « %d », the spirit's tooltip's): its spirit's part cut the same (PARTS), the two agree to the point, nothing of
     -- the cut left as « Autres » (the review of 2026-11-23: the spirit's card had said 12 of the health and the
     -- regeneration's 13, one cut and the other rounded)
-    HEALTH_REGEN = function()
-        local out = ns.Plain(GetHealthRegen())
-        return out and floor(out * 5 + 1e-6)
+    -- (the health's as one stands, whatever the character did as the game last worked it out: Tried.HealthStanding;
+    -- `t` the tally it is for)
+    HEALTH_REGEN = function(t)
+        local out = Shared.Tried.HealthStanding(t)
+        return out and floor(out + 1e-6)
     end,
     REGEN = function()
         local out = hasMana() and ns.Plain(GetManaRegen())

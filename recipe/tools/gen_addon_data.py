@@ -60,10 +60,12 @@ def main():
     for r in read_csv("SkillLineAbility.csv"):
         if r["SkillLine"] in SKILL_LINES:
             abilities.setdefault(r["Spell"], r)
+    # (a reagent taken out of a recipe keeps its place with a count of 0: none of it. Build 71427, the essences of 30
+    # tailoring recipes; the game's own answer, read by the probe on 2026-12-16, names them no more)
     reagents = {}
     for r in read_csv("SpellReagents.csv"):
         pairs = [(int(r[f"Reagent_{i}"]), int(r[f"ReagentCount_{i}"] or 1)) for i in range(8)
-                 if r.get(f"Reagent_{i}", "0") not in ("", "0")]
+                 if r.get(f"Reagent_{i}", "0") not in ("", "0") and r[f"ReagentCount_{i}"] != "0"]
         if pairs:
             reagents[r["SpellID"]] = pairs
     makes, made = {}, {}

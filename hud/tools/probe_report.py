@@ -8,7 +8,8 @@ mark (Ikar 2026-11-27: "Add probes. For everything that you are still unsure.").
   and what each rule says it should be: the game's own code (0.04 % a point, the Skills tab), the original game's
   (0.1 % a point, 0.2 % past ten), the game's own glancing chance, the sheet's critical strike.
 - The blows on you, the same against your sheet's dodge, parry and block; your spells' misses by school.
-- What each aura, oil or stone, item, talent rank or form changed, measured.
+- What each aura, oil or stone, item, talent rank or form changed: how many are kept. hud/tools/measures.py holds each
+  against what the cards say of it.
 - The health regained standing and sitting (/khprobe regen), the block value against the strength, the class's shares,
   the bases by level, what a rating point is worth, the spirit's health, the fists, what a fight keeps secret.
 
@@ -251,20 +252,16 @@ def spells(db):
             print(line("miss", b, ["RESIST", "MISS"], rules))
 
 
-def effects(db):
-    found = db.get("effects") or {}
+def changes(db):
+    found = (db.get("changes") or {}).get("list") or {}
     if not found:
         print("  none yet: a buff, an oil or a stone, an item, a talent or a form changed alone, out of a fight")
         return
-    for kind in sorted(found):
-        print(f"  {kind}:")
-        for key in sorted(found[kind], key=str):
-            e = found[kind][key]
-            n = e.get("n", 0) or 1
-            avg = {name: v / n for name, v in (e.get("sum") or {}).items()}
-            said = ", ".join(f"{name} {v:+.2f}" for name, v in sorted(avg.items())) or "nothing"
-            points = f" (points {e['points']})" if e.get("points") else ""
-            print(f"    {key} {e.get('name', '')}{points}, level {e.get('level')}, seen {e.get('n')}: {said}")
+    for key, e in sorted(found.items()):
+        off = ", ".join(f"{line} {v:+g}" for line, v in sorted((e.get("off") or {}).items()))
+        print(f"  {key.removeprefix('! ')} ({e.get('name')}), level {e.get('level')} {e.get('class')}, seen "
+              f"{e.get('times')}x: " + (f"the cards of v{e.get('version')} miss {off}" if off else "as the cards said"))
+    print("  (read again by today's cards: python -I hud/tools/measures.py)")
 
 
 def target_gear(db):
@@ -359,8 +356,8 @@ def main():
     print("\n== Your spells on your target: their misses (« RESIST »), by level and school")
     odd(db)
     spells(db)
-    print("\n== What each thing changed, measured (an average of each time it came alone)")
-    effects(db)
+    print("\n== What each thing changed, come or gone alone")
+    changes(db)
     print("\n== The health regained standing and sitting (/khprobe regen)")
     regen(db)
     print("\n== A player target's gear, as the game tells it (its main hand, off hand, chest)")
@@ -368,8 +365,7 @@ def main():
     print("\n== The block value against the strength and the shield")
     block(db)
     print("\n== The class's own share of the dodge and the critical strike (what the game's figure leaves), by level")
-    table(db, "classShare", lambda c, lvl, s: f"{c} level {lvl}: dodge {s.get('dodge')}, crit {s.get('crit')} "
-          f"({s.get('critChannel')})")
+    table(db, "classShare", lambda c, lvl, s: f"{c} level {lvl}: dodge {s.get('dodge')}, crit {s.get('crit')}")
     print("\n== The bases by level (UnitStat's first, the most health and mana)")
     table(db, "bases", lambda rc, lvl, b: f"{rc} level {lvl}: " + ", ".join(str(b.get(i)) for i in range(1, 6))
           + f"; health {b.get('health')}, mana {b.get('mana')}")

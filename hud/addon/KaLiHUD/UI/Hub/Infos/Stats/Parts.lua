@@ -8,6 +8,7 @@ local hasMana, speedRole, BASE_SPEED, LIST = Shared.hasMana, Shared.speedRole, S
 local TOTALS, FIRST_SLOT, LAST_SLOT, Tried = Shared.TOTALS, Shared.FIRST_SLOT, Shared.LAST_SLOT, Shared.Tried
 local attribute, wornLink, itemName, itemKind = Shared.attribute, Shared.wornLink, Shared.itemName, Shared.itemKind
 local needsMet, ownPoints, addSpell = Shared.needsMet, Shared.ownPoints, Shared.addSpell
+local ratingShare = Shared.ratingShare
 
 -- What a value stands on before its changes, as the sheet's own tooltips work it out (PaperDollFrame_SetStatTooltip2,
 -- Camelot's): what each attribute gives it at its value now; the armour, each item's own (C_Item.GetItemStats'
@@ -64,31 +65,31 @@ local function defensePart(list, value)
             match = "defense" }
     end
 end
--- The skill line of the weapon in a slot, as the Skills tab's (WEAPON_SKILL_LINES), a druid in a form its feral
--- combat's, nothing in the main hand its unarmed's: its value with its bonus, the level's most (five a level), its
--- name; false with no weapon of a skill there (no ranged weapon, a fishing pole), nil when it can't be read. The
--- weapon tried in the slot while what would be is read (wornLink): an axe tried in place of a mace, the axes' skill.
--- What the items tried would change of the skill line `line`, against those worn in the slots they would take:
--- Forever's items' weapon skills (their stats 90 to 105, « +3 Dagues »; Ikar 2026-11-26, "fix the gaps"); 0 while
--- nothing is tried. The fists' the fist weapons'.
+-- What is tried would change of the skill line `line`, 0 while nothing is: the items' own points of it against those of
+-- the items worn in the slots they would take, Forever's stats 90 to 105 (« +3 Dagues »; Ikar 2026-11-26, "fix the
+-- gaps"; the fists' the fist weapons'); then all that a spell gives it, an enchantment's, an item's, a set's, a buff's,
+-- tallied as any value's (Stats.SkillLine; « Axe Specialization » on a ring, its critical strike had been left out of
+-- what would be till 2026-12-17). Not the fishing's own points of an item, which the game's stats name not.
 Tried.SKILL_STATS = { [43] = "ITEM_MOD_SWORDS_SHORT", [44] = "ITEM_MOD_AXES_SHORT", [45] = "ITEM_MOD_BOWS_SHORT",
     [46] = "ITEM_MOD_GUNS_SHORT", [54] = "ITEM_MOD_MACES_SHORT", [55] = "ITEM_MOD_TWOHANDED_SWORDS_SHORT",
     [136] = "ITEM_MOD_STAVES_SHORT", [160] = "ITEM_MOD_TWOHANDED_MACES_SHORT", [162] = "ITEM_MOD_FIST_WEAPONS_SHORT",
     [172] = "ITEM_MOD_TWOHANDED_AXES_SHORT", [173] = "ITEM_MOD_DAGGERS_SHORT", [176] = "ITEM_MOD_THROWN_SHORT",
     [226] = "ITEM_MOD_CROSSBOWS_SHORT", [228] = "ITEM_MOD_WANDS_SHORT", [229] = "ITEM_MOD_POLEARMS_SHORT" }
+local skills = {}
 function Tried.SkillChange(line)
-    local key = Tried.SKILL_STATS[line]
-    local links = Tried.would and Tried.would.links
-    if not (key and links) then
+    local would = Tried.would
+    if not would then
         return 0
     end
-    local function of(link)
-        local stats = Tried.Stats(link)
-        return type(stats) == "table" and tonumber(stats[key]) or 0
-    end
-    local change = 0
-    for slot, link in pairs(links) do
-        change = change + of(link or nil) - of(GetInventoryItemLink("player", slot))
+    local s = skills[line] or Stats.SkillLine(line, 0, 0)
+    skills[line] = s
+    local _, now = Shared.tallyWith(s, nil)
+    local _, be = Shared.tallyWith(s, would)
+    local change, key = now and be and be.flat - now.flat or 0, Tried.SKILL_STATS[line]
+    for slot, link in pairs(key and would.links or Tried.NONE) do
+        local stats, worn = Tried.Stats(link or nil), Tried.Stats(GetInventoryItemLink("player", slot))
+        change = change + (type(stats) == "table" and tonumber(stats[key]) or 0)
+            - (type(worn) == "table" and tonumber(worn[key]) or 0)
     end
     return change
 end
@@ -122,26 +123,41 @@ function Tried.Quiver()
     end
     return (Tried.WornQuiver())
 end
--- The spells of what what is tried would take off (Data/Effects.lua's ITEM_SPELLS), which the game may show as auras:
--- theirs no more (the worn items replaced or emptied, the worn quiver for one tried; Ikar 2026-11-26, "fix the gaps").
+-- The spells of what what is tried would take off, the item's own and its enchantment's (Data/Effects.lua's ITEM_SPELLS
+-- and ENCHANTS), which the game may show as auras: theirs no more (the worn items replaced or emptied, the worn quiver
+-- for one tried; Ikar 2026-11-26, "fix the gaps"). Not those that what would be worn gives too: the same item with
+-- another enchantment, its twin on the other hand.
 function Tried.TakenOff()
     local off = {}
-    local function drop(link)
-        local id = link and tonumber(link:match("item:(%-?%d+)"))
-        for spell in (id and ns.ITEM_SPELLS and ns.ITEM_SPELLS[id] or ""):gmatch("%d+") do
-            off[tonumber(spell)] = true
+    local function mark(link, gone)
+        local info = link and Tried.LinkInfo(link)
+        for _, spell in ipairs(info and info.spells or Tried.NONE) do
+            off[spell] = gone
+        end
+        for spell in (info and ns.ENCHANTS and ns.ENCHANTS[info.enchant] or ""):gmatch("s:(%d+)") do
+            off[tonumber(spell)] = gone
         end
     end
-    for slot in pairs(Tried.would and Tried.would.links or {}) do
-        drop(GetInventoryItemLink("player", slot))
+    local tried = Tried.would or Tried.NONE
+    for slot in pairs(tried.links or Tried.NONE) do
+        mark(GetInventoryItemLink("player", slot), true)
     end
-    if Tried.would and Tried.would.quiver then
-        drop((Tried.WornQuiver()))
+    if tried.quiver then
+        mark((Tried.WornQuiver()), true)
+        mark(tried.quiver, nil)
+    end
+    if next(off) then
+        for slot = FIRST_SLOT, LAST_SLOT do
+            mark(wornLink(slot), nil)
+        end
     end
     return off
 end
+-- (a fishing pole's the fishing itself: the probe at level 6, a lure of 25 points on the pole, +1 % of critical strike,
+-- 0.04 % a point as any weapon's)
 local SKILL_OF_WEAPON = { Sword1H = 43, Axe1H = 44, Bows = 45, Guns = 46, Mace1H = 54, Sword2H = 55, Staff = 136,
-    Mace2H = 160, Axe2H = 172, Dagger = 173, Thrown = 176, Crossbow = 226, Wand = 228, Polearm = 229, Unarmed = 162 }
+    Mace2H = 160, Axe2H = 172, Dagger = 173, Thrown = 176, Crossbow = 226, Wand = 228, Polearm = 229, Unarmed = 162,
+    Fishingpole = 356 }
 -- The skill line a hand counts (its weapon's kind, the fists' empty, a druid's form's), nil for none.
 function Tried.SkillLineOf(slot)
     if select(2, UnitClass("player")) == "DRUID" and (ns.Call(GetShapeshiftForm) or 0) ~= 0 then
@@ -163,6 +179,10 @@ function Tried.SkillLineOf(slot)
     end
     return line
 end
+-- The skill line of the weapon in a slot, as the Skills tab's (WEAPON_SKILL_LINES), a druid in a form its feral
+-- combat's, nothing in the main hand its unarmed's: its value with its bonus, the level's most (five a level), its
+-- name; false with no weapon of a skill there (no ranged weapon), nil when it can't be read. The weapon tried in the
+-- slot while what would be is read (wornLink): an axe tried in place of a mace, the axes' skill.
 local function weaponSkill(slot)
     local line = Tried.SkillLineOf(slot)
     if not line then
@@ -237,66 +257,68 @@ local function part(list, i, v, percent)
         list[#list + 1] = { name = G("SPELL_STAT" .. i .. "_NAME", ATTRIBUTE_KEYS[i]), points = v, percent = percent == true }
     end
 end
--- The mana the spirit gives a second (GetManaRegenFromSpirit, the game's at the spirit now), what is tried's change
--- of the spirit followed while what would be is read (Ikar 2026-11-25: "mana regen seems also to have hard time
--- showing the new values"): Forever's sum for every class (Rules.lua's SPIRIT_MANA). The game's figure by that
--- sum's ratio at the spirit tried, whatever share of it the game raises it by (Innervate's) followed too. The spirit
--- read, what it stands on (Tried.leaned): an attribute's change that can't be said is its question.
-Tried.SPIRIT_MANA = { ns.RULES.SPIRIT_MANA[1], ns.RULES.SPIRIT_MANA[2] }
-function Tried.ManaFromSpirit()
-    local v = ns.Plain(GetManaRegenFromSpirit())
-    if type(v) ~= "number" then
-        return nil
-    end
+-- What the spirit gives a second (Ikar 2026-11-25: "mana regen seems also to have hard time showing the new values",
+-- 2026-11-26: "Everything should follow, every, single, line. Not a single exception"): the game gives it at the spirit
+-- now alone (GetManaRegenFromSpirit, GetHealthRegenFromSpirit); with what is tried's change of the spirit while what
+-- would be is read, by its two rates, one up to 50 points of spirit, one past them (Rules.lua's SPIRIT_MANA and
+-- SPIRIT_HEALTH). The game's figure is what is followed, so whatever it holds is (Innervate's share of the mana's, the
+-- level's rate of the health's). The spirit read, what it stands on (Tried.leaned): an attribute's change that can't be
+-- said is its question.
+-- `spirit` points of it at `first` each up to `upTo`, at `past` each past it.
+function Tried.BySpirit(spirit, upTo, first, past)
+    return min(spirit, upTo) * first + max(0, spirit - upTo) * past
+end
+-- The spirit now, and with what is tried; nil with nothing tried of it.
+local function spiritTried()
     if Tried.leaned then
         Tried.leaned[5] = true
     end
     local more = Tried.would and Tried.would.attributes and Tried.would.attributes[5] or 0
     local _, spirit = ns.Plain(UnitStat("player", 5))
-    if more == 0 or type(spirit) ~= "number" then
+    if more == 0 or type(spirit) ~= "number" or spirit <= 0 then
+        return nil
+    end
+    return spirit, max(0, spirit + more)
+end
+function Tried.ManaFromSpirit()
+    local v = ns.Plain(GetManaRegenFromSpirit())
+    if type(v) ~= "number" then
+        return nil
+    end
+    local spirit, tried = spiritTried()
+    if not spirit then
         return v
     end
-    local sum = Tried.SPIRIT_MANA
-    return v * (sum[1] + max(0, spirit + more) * sum[2]) / (sum[1] + spirit * sum[2])
+    local rule = ns.RULES.SPIRIT_MANA
+    return v * Tried.BySpirit(tried, rule.upTo, rule[1], rule[2])
+        / Tried.BySpirit(spirit, rule.upTo, rule[1], rule[2])
 end
--- The health the spirit gives a second (GetHealthRegenFromSpirit, the game's at the spirit now), what is tried's change
--- of the spirit followed while what would be is read, an estimate (Ikar 2026-11-26: "Everything should follow, every,
--- single, line. Not a single exception"): no sum of Forever's is known (neither sim models it), and the original
--- server's isn't Ikar's dwarf shaman's (spirit x 0.28 - 3.6 a tick of 2 s, 34 in 5 s standing at 64 spirit where he
--- had 33); its slope for the class, a point of spirit's share of a tick, added to the game's figure. What it gives the
--- lines says the asterisk after it (wouldBe's `estimate`); a class the original server hasn't, the
--- spirit's question alone. The spirit read, what it stands on (Tried.leaned): an attribute's change that can't be said
--- is its question. A class whose slope the probe measured in play is Forever's own, said with no question
--- (SPIRIT_MEASURED). The slopes and which are measured: Rules.lua's SPIRIT_HEALTH.
-Tried.SPIRIT_HEALTH = ns.RULES.SPIRIT_HEALTH.classes
-Tried.SPIRIT_MEASURED = ns.RULES.SPIRIT_HEALTH.measured
+-- The health's: its rate up to 50 points is what the game's figure leaves of it once the points past 50 are taken off.
 function Tried.HealthFromSpirit()
     local v = ns.Plain(GetHealthRegenFromSpirit())
     if type(v) ~= "number" then
         return nil
     end
-    if Tried.leaned then
-        Tried.leaned[5] = true
-    end
-    local more = Tried.would and Tried.would.attributes and Tried.would.attributes[5] or 0
-    if more == 0 then
+    local spirit, tried = spiritTried()
+    if not spirit then
         return v
     end
-    local slope = Tried.SPIRIT_HEALTH[select(2, UnitClass("player")) or ""]
-    return slope and max(0, v + slope / 2 * more) or v
+    local rule = ns.RULES.SPIRIT_HEALTH
+    local past = rule.past[select(2, UnitClass("player"))] or 0
+    local first = max(0, v - Tried.BySpirit(spirit, rule.upTo, 0, past)) / min(spirit, rule.upTo)
+    return Tried.BySpirit(tried, rule.upTo, first, past)
 end
--- Whether what is tried (`tried`: Tried.With's) changes the spirit, the health it gives then an estimate: "estimate",
--- "unknown" for a class the original server hasn't (no slope: its figure as it is, the question alone); nil else, and
--- for a class whose slope is measured.
-function Tried.SpiritGuess(tried)
-    if not (tried and tried.attributes and (tried.attributes[5] or 0) ~= 0) then
-        return nil
+-- Its part of a regeneration in five seconds, uncut: out of casting, or standing, as the sheet takes the health's
+-- (three quarters of what the spirit gives).
+function Tried.SpiritPart(key)
+    local v
+    if key == "REGEN" then
+        v = Tried.ManaFromSpirit()
+    else
+        v = Tried.HealthFromSpirit()
+        v = v and v * 0.75
     end
-    local class = select(2, UnitClass("player")) or ""
-    if Tried.SPIRIT_MEASURED[class] then
-        return nil
-    end
-    return Tried.SPIRIT_HEALTH[class] and "estimate" or "unknown"
+    return v and v * 5
 end
 -- The dodge the agility gives, a share of one (GetDodgeChanceFromAttribute, the game's at the agility now): what is
 -- tried's change of the agility followed point for point.
@@ -387,23 +409,27 @@ local PARTS = {
     REGEN = function()
         local list = {}
         if hasMana() then
-            local v = Tried.ManaFromSpirit()
-            part(list, 5, v and floor(v * 5 + 1e-6))
+            local v = Tried.SpiritPart("REGEN")
+            part(list, 5, v and floor(v + 1e-6))
         end
         return list
     end,
-    -- out of a fight, standing, as the sheet takes it: three quarters of what the spirit gives
     HEALTH_REGEN = function()
         local list = {}
-        local v = Tried.HealthFromSpirit()
-        part(list, 5, v and floor(v * 0.75 * 5 + 1e-6))
+        local v = Tried.SpiritPart("HEALTH_REGEN")
+        part(list, 5, v and floor(v + 1e-6))
         return list
     end,
     -- the shield's own block, as its tooltip writes it (« Bloquer : 20 », SHIELD_BLOCK_TEMPLATE: the game's data has it
-    -- not), the strength's, one point in 20 as the sheet's strength tooltip says, and for a class that blocks the point
-    -- the game's figure has less than both, shield or none (Tried.BLOCKERS)
+    -- not), the strength's, one point in 20 as the sheet's strength tooltip says, and the point the game's figure has
+    -- less than both, shield or none; for a class that doesn't block, the game's one figure whatever its strength
+    -- (Rules.lua's BLOCKERS)
     BLOCKVALUE = function()
         local list = {}
+        if not Tried.BLOCKERS[select(2, UnitClass("player"))] then
+            list[1] = { name = L.STAT_BASE, points = ns.RULES.BLOCKERS.others }
+            return list
+        end
         local link = wornLink(17)
         local block = link and Stats.ShieldBlock(link)
         if block and block > 0 then
@@ -417,9 +443,8 @@ local PARTS = {
             end
         end
         -- (never below 0: a figure of 0 has none to lose; the gear's own block value counted in it, as the game does)
-        local _, classFile = UnitClass("player")
         local named = (block and block > 0 and block or 0) + (strength and floor(strength / STRENGTH_PER_BLOCK) or 0)
-        if Tried.BLOCKERS[classFile] and (named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0) then
+        if named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0 then
             list[#list + 1] = { name = L.STAT_BASE, points = -1, tip = { lines = { L.STAT_BLOCK_BASE_TIP } } }
         end
         return list
@@ -501,19 +526,27 @@ end
 
 -- What the next pieces of the sets worn would give of the value (Ikar 2026-11-19: "do 10, 1, 2 […], 4"): each set's
 -- nearest bonus not had yet that changes it, named as the game names a set with its pieces, « Tenue de bataille
--- (2/3) », the 3 the pieces that bonus takes. Not a source: a row of its own (`next`), worked out on a tally of its
--- own and counted in none of the value's sums.
+-- (2/3) », the 3 the pieces that bonus takes. Not a source: a row worked out on a tally of its own and kept apart from
+-- theirs, in the list's `nexts`, so that no sum can count it (the speed's had, then what is kept of the mana while
+-- casting, each till 2026-12-17).
 local function nextBonuses(t, sets, order)
+    if not order[1] then
+        return
+    end
+    -- (a rating not had yet: what the game makes of it, as for an item tried; nil where it says nothing of it)
+    local perPoint = 1
+    if t.spec.rating then
+        perPoint = ratingShare(t.spec.rating(t.channel), true)
+    end
     for _, set in ipairs(order) do
         local setName = C_Item and ns.Call(C_Item.GetItemSetInfo, set)
         local best
-        for pieces, spell in (ns.ITEM_SETS and ns.ITEM_SETS[set] or ""):gmatch("(%d+):(%d+)") do
+        for pieces, spell in (Tried.SetMet(set) and ns.ITEM_SETS and ns.ITEM_SETS[set] or ""):gmatch("(%d+):(%d+)") do
             pieces, spell = tonumber(pieces), tonumber(spell)
             if pieces > sets[set] and (not best or pieces <= best.pieces) and needsMet(spell) then
-                -- (a rating not had yet: what the game makes of it, as for an item tried)
                 local probe = { spec = t.spec, base = t.base, list = {}, flat = 0, whole = 1, ofBase = 0, open = false,
-                    shares = {}, seen = {}, gear = t.gear, channel = t.channel, perPoint = t.triedPerPoint,
-                    mode = t.mode, items = 0 }
+                    shares = {}, seen = {}, gear = t.gear, channel = t.channel, perPoint = perPoint,
+                    mode = t.mode, items = 0, basePoints = 0 }
                 addSpell(probe, spell, string.format(G("ITEM_SET_NAME", "%s (%d/%d)"),
                     type(setName) == "string" and setName or "?", sets[set], pieces), ownPoints)
                 local e = probe.list[1]
@@ -531,7 +564,8 @@ local function nextBonuses(t, sets, order)
             end
         end
         if best then
-            t.list[#t.list + 1] = best
+            t.list.nexts = t.list.nexts or {}
+            table.insert(t.list.nexts, best)
         end
     end
 end
@@ -585,6 +619,34 @@ local function speedOf(s, t)
         end
     end
 end
+-- What each share of a value's base comes to, `own` what they raise: one after the other, each of what those before it
+-- left, as they multiply.
+function Tried.BaseWorths(list, own)
+    for _, e in ipairs(list) do
+        if e.baseShare then
+            e.worth = own * e.baseShare
+            own = own + e.worth
+        end
+    end
+end
+-- Of a value whose changes don't all count (`spec.strongest`, the healing taken's): the strongest raise and the
+-- strongest reduction alone, the others said not stacking (`idle`), as a speed's.
+function Tried.Strongest(t)
+    local best, worst
+    for _, e in ipairs(t.list) do
+        local v = type(e.points) == "number" and e.points or 0
+        if v > 0 and v > (best and best.points or 0) then
+            best = e
+        elseif v < 0 and v < (worst and worst.points or 0) then
+            worst = e
+        end
+    end
+    for _, e in ipairs(t.list) do
+        if type(e.points) == "number" and e ~= best and e ~= worst then
+            e.points, e.idle = nil, true
+        end
+    end
+end
 
 -- What a value is made of, out of a fight. First what it stands on (PARTS), a base the game gives named after where
 -- it comes from (baseRow: the race's, the class's, the level's). Then what changes it: each item that
@@ -595,7 +657,7 @@ end
 -- of (`numbers`), what's left, "Others": that sum less what's named, what the shares come to set apart. None left when
 -- a source's points are unknown or a share can't be worked out (the armour's), and none of a point either way beside a
 -- share, the game's rounding. Nil when nothing is found. With `withNext` (the card's), what the next pieces of the sets
--- worn would give too (nextBonuses), rows that are no source. With `full`, all of it tallied though the game says
+-- worn would give too (nextBonuses), apart in its `nexts`. With `full`, all of it tallied though the game says
 -- nothing changes the value, and the tally itself returned third: what would be is compared with it. While Tried.would
 -- is set, what the game's sums leave over (the base, « Autres ») is left out: they are the value's as it is.
 -- (how many readings, for the tests: hud/tools/lua/scenarios/kept.lua)

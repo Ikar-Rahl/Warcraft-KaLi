@@ -817,6 +817,35 @@ do
     labels, chips = page()
     expect(chips:find("|-" .. GetMoneyString(70, true) .. "|" .. AUCTIONATOR_L_PROFIT_WARNING_MISSING .. "|", 1, true),
         "no price for what it makes: the cost as a loss, and why: " .. chips)
+    -- Blizzard's corrections (Ikar 2026-12-15: "you said there was updates for kali receipe ?"): the page's amounts and
+    -- cost are the game's own; what it doesn't say whole, or asks for beside plain items, leaves the data's; an
+    -- optional slot isn't a reagent
+    do
+        local auctionOf = auction[2888]
+        local function corrected(list)
+            F.corrected[2795] = list
+            ns.book.infos[2795] = nil
+            ns.book:Invalidate()
+            return select(2, page())
+        end
+        local three = corrected({ { 2886, 3 }, { 2894, 1 }, { 4306, 1, kind = 0 } })
+        local unread = corrected({ { 2886, 3 }, { nil, 1 } })
+        local special = corrected({ { 2886, 3 }, { 4306, 1, kind = 0, required = true } })
+        F.corrected[2795] = { { 2886, 3 }, { 2894, 1 } }
+        local looked, wrong, note = ns.SelfCheck.Schematics()
+        F.corrected[2795] = { { 2886, 3 }, { nil, 1 } }
+        local _, unreadWrong = ns.SelfCheck.Schematics()
+        local plain = corrected(nil)
+        expect(three:find("/3 ", 1, true) and three:find("|" .. GetMoneyString(130, true) .. "|", 1, true)
+            and select(2, three:gsub("%d+/%d+ ", "")) == 2, "a corrected recipe's amounts and cost aren't the game's: " .. three)
+        expect(unread == plain and special == plain and plain:find("|" .. GetMoneyString(70, true) .. "|", 1, true),
+            "reagents the game doesn't say whole aren't the data's: " .. unread .. " / " .. special)
+        expect(looked > 0 and #wrong == 0 and note:find("1 corrected since the data", 1, true),
+            "a correction of Blizzard's is said wrong by the API check, or not noted: " .. tostring(wrong[1]) .. " / " .. note)
+        expect(#unreadWrong == 1 and unreadWrong[1]:find("2795", 1, true),
+            "reagents that can't be read aren't said by the API check: " .. tostring(unreadWrong[1]))
+        auction[2888] = auctionOf
+    end
     local kabob = ns.Detail.CraftPrices(ns.book:Info(2549))
     auction[1015], auction[2678], auction[1017], age[1017] = 10, 5, 20, 1
     local cost, gains = ns.Detail.CraftPrices(ns.book:Info(2549))

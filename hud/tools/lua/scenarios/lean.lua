@@ -8,8 +8,13 @@
 local F = FakeWoW
 login()
 -- a character as worn in game: some twenty-five buffs and twenty talents (the game's data's own spells, every
--- twentieth known), where the fake's has hardly any
+-- twentieth known), and gear of which four pieces have an « Équipé : » of their own (the attack power's, nothing of the
+-- other values'), where the fake's has hardly any
 do
+    ns.EFFECTS[999020] = "1,1;99:0:0:0:10"
+    for slot = 1, 4 do
+        ns.ITEM_SPELLS[1000 + slot] = "999020"
+    end
     local spells = {}
     for spell in pairs(ns.EFFECTS) do
         spells[#spells + 1] = spell
@@ -88,6 +93,12 @@ end)
 UnitStat = unitStat
 F.Fire("UNIT_STATS", "player")
 F.RunTimers()
+-- the game's figures held against what the cards name, a second after a value last moved, out of a fight
+-- (UI/Hub/Infos/Stats/Measure.lua): each line's tally read once, two readings kept turn about
+ns.Measure.Check()
+local judged = allocated(function()
+    ns.Measure.Check()
+end)
 -- the attributes' folder shut and opened again, laid out with the bar (each folder 500 KB then, two tables a member
 -- and one an item of the bar at each layout): the layouts' records kept
 local relaid = allocated(function()
@@ -180,6 +191,20 @@ local tried = allocated(function()
     hover()
     gone()
 end)
+-- (its lines worked out a few a frame, then drawn together: the folder laid out once as it comes and once as it goes)
+do
+    local layout, laid = ns.Folders.Layout, 0
+    ns.Folders.Layout = function(...)
+        laid = laid + 1
+        return layout(...)
+    end
+    hover()
+    local came = laid
+    gone()
+    ns.Folders.Layout = layout
+    expect(came == 1 and laid == 2, "an item under the pointer lays the folder out " .. came .. " times, then "
+        .. laid - came)
+end
 hover()
 local again = allocated(hover)
 gone()
@@ -223,13 +248,14 @@ local function within(kb, budget, what)
 end
 -- (the health's regeneration with its figures since 2026-11-27, as the game gives them, where the fake had given none:
 -- its line's gains read once, its card's rows on a hover, some 8 KB and 13 KB more)
-within(read, 254, "every line read again, all of the character anew")
+within(read, 258, "every line read again, all of the character anew")
 -- (nothing made but the next frame's timer, 16 bytes in the fake: the game's)
 expect(quiet * 1024 <= 32, string.format("an event that changes nothing makes %.0f bytes, the next frame's timer alone",
     quiet * 1024))
 within(auras, 16, "an aura's event that changes nothing")
 within(renewed, 2, "an aura's event that says a buff was renewed")
 within(strengthened, 91, "a value that changes, its folder open,")
+within(judged, 128, "the game's figures held against the cards")
 within(fought, 2, "a fight begun and ended")
 within(menu, 13, "the bar's menu opened")
 within(roster, 2, "a big guild's roster event")

@@ -100,6 +100,29 @@ local function passive()
             tostring(r.categoryID)) or r)
         note("closed window", "spellbook " .. spell, call(C_SpellBook and C_SpellBook.IsSpellKnown, spell))
     end
+    -- What the game corrected since the data, over every recipe noted (Ikar 2026-12-15): the amounts it says itself.
+    local ns = KaLiRecipeDev and KaLiRecipeDev.ns
+    if ns and ns.book then
+        local asked, answered, differ = 0, 0, 0
+        for _, spell in ipairs(seen()) do
+            local info = ns.book:Info(spell)
+            if info then
+                asked = asked + 1
+                local game = ns.Game.World:Reagents(spell)
+                answered = answered + (game and 1 or 0)
+                if game and not ns.SelfCheck.SameReagents(game, info.reagents) then
+                    differ = differ + 1
+                    local list = {}
+                    for _, r in ipairs(game) do
+                        list[#list + 1] = r[1] .. "x" .. r[2]
+                    end
+                    note("corrected", tostring(spell), table.concat(list, " "))
+                end
+            end
+        end
+        note("closed window", "reagents",
+            string.format("%d recipes, %d answered, %d not the data's", asked, answered, differ))
+    end
     report.when = date("%Y-%m-%d %H:%M:%S")
 end
 

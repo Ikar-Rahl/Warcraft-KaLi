@@ -26,6 +26,27 @@ T.Add("Model", "a recipe item gives its recipe, and the recipe its data", functi
     T.Eq(m:Info(1245250).req, 1, "Forever's « Élixir de Force mineure », taught with Alchemy: rank 1")
 end)
 
+T.Add("Model", "what a craft takes: the game's own answer, the data's till it gives one", function()
+    local m, _, game = T.NewBook()
+    m:Note(R.ribs, T.Vendor(), 1)
+    T.Eq(#m:Reagents(R.ribs), 2, "no answer: the data's")
+    m:Reagents(R.ribs)
+    T.Eq(game.asked, 1, "asked once")
+    game.reagents[R.ribs] = { { I.boarMeat, 3 } }
+    T.Eq(#m:Reagents(R.ribs), 2, "not asked again by itself")
+    m:Invalidate()
+    T.Eq(m:Reagents(R.ribs)[1][2], 3, "after a change, the game's")
+    game.counts[I.boarMeat] = 2
+    T.Eq(m:Makeable(R.ribs), false, "two of the three it takes")
+    game.counts[I.boarMeat] = 3
+    T.True(m:Makeable(R.ribs), "three, and no beer any more")
+    m:Invalidate()
+    m:Reagents(R.ribs)
+    T.Eq(game.asked, 2, "kept for the session once answered")
+    T.Eq(#m:Info(R.ribs).reagents, 2, "the data's own untouched")
+    T.Eq(#m:Reagents(123456789), 0, "not a recipe: nothing")
+end)
+
 T.Add("Model", "a sighting is noted once per place, with its first and last dates", function()
     local m, db = T.NewBook()
     T.True(m:Note(R.ribs, T.Vendor(), 100), "new")

@@ -234,6 +234,7 @@ def data_problems():
     problems += [f"data: recipe item {i} teaches {s}, not in RECIPES" for i, s in items.items() if s not in recipes]
     problems += [f"data: recipe {s} names category {r[4]}, not in CATEGORIES" for s, r in recipes.items() if r[4] and r[4] not in cats]
     problems += [f"data: recipe {s} has an odd reagent list" for s, r in recipes.items() if (len(r) - 6) % 2]
+    problems += [f"data: recipe {s} takes none of a reagent it lists" for s, r in recipes.items() if 0 in r[7::2]]
     return problems, len(recipes), len(items)
 
 

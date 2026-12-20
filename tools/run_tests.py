@@ -1,8 +1,10 @@
 """Every offline check of the KaLi family, before every commit: the shared code's copies match their source and the
 addons' locales hold every string it uses, every deliberate break still applies to the code as it is and its link can
-run (tools/breaks.py runs them; --link finds a missing link), then each addon's own runner
-(quest/tools/run_tests.py, recipe/tools/run_tests.py, hud/tools/run_tests.py), whose checks are listed at their top.
-The three runners run side by side, each said whole in its turn: the run takes the longest one's time, KaLi HUD's.
+run (tools/breaks.py runs them; --link finds a missing link), every mistake kept has its cause and a guard that is
+there (MISTAKES.md, tools/kali/mistakes.py), then each addon's own runner (quest/tools/run_tests.py,
+recipe/tools/run_tests.py, hud/tools/run_tests.py), whose checks are listed at their top. The three runners run side
+by side, each said whole in its turn: the run takes the longest one's time, KaLi HUD's. Said too, and failing nothing:
+what the addons are made of that is behind the game on this machine (tools/kali/fresh.py).
 
 Run with: python -I tools/run_tests.py [quest|recipe|hud] [--write-needs] [--only <part> [--at <what>]]
 Every option goes to each runner as it is, with its value. Ends with ALL PASS, or FAIL and what failed (exit 1).
@@ -15,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import breaks  # noqa: E402
-from kali import shared  # noqa: E402
+from kali import fresh, mistakes, shared  # noqa: E402
 from kali.paths import HUD, QUEST, RECIPE  # noqa: E402
 
 RUNNERS = {"quest": ("KaLi Quest", QUEST / "tools/run_tests.py"), "recipe": ("KaLi Recipe", RECIPE / "tools/run_tests.py"),
@@ -53,6 +55,13 @@ def main():
         print("Links kept for nothing: python -I tools/breaks.py tools/breaks/<file>.py --link drops them")
     if stale:
         failed.append("deliberate breaks")
+    print("\n== mistakes ==")
+    wrong, said = mistakes.problems()
+    print("\n".join([*wrong, said]))
+    if wrong:
+        failed.append("mistakes")
+    print("\n== the game's own build ==")
+    print("\n".join(fresh.report()))
     for key, (process, out) in running.items():
         title = RUNNERS[key][0]
         process.wait()

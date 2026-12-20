@@ -3653,10 +3653,6 @@ do
     local hit = " (32 - 56" .. ns.Infos.Color(" +4", GOOD) .. ns.Infos.Color(" x" .. ns.Format.Percent(1.25), GOOD) .. ")"
     expect(tip("KaLiHUD_Attr_MAINHAND_DAMAGE"):find(hit, 1, true), "a weapon's hover hasn't the sheet's base damage: "
         .. tip("KaLiHUD_Attr_MAINHAND_DAMAGE"))
-    -- the card as wide as its head needs (the review of 2026-11-19): a weapon's damage and its changes, longer than a
-    -- column, don't run into its name
-    expect(KaLiHUDStatCard:GetWidth() >= #table.concat((ns.StatCard.Lines()), "", 1, 3) * 6,
-        "a weapon's card is narrower than its name, its damage and its changes: " .. tostring(KaLiHUDStatCard:GetWidth()))
     UnitDamage = unitDamage
     -- A value's base, named after where it comes from (UI/Hub/Infos/Stats/Base.lua's baseName and levelAP; Ikar
     -- 2026-11-21: "each base need to be explained", "lvl can be a source on it own, like intel"): the fake's level-23
@@ -4107,17 +4103,17 @@ do
         ok, t = has("ARMOR", setLine)
         expect(not ok, "a set's bonus is named with fewer pieces than it takes: " .. t)
         F.items[1001] = nil
-        -- a talent at its rank (13712: dodge, 2 % a rank, here 2 of 3) and a passive spell of the race the character
+        -- a talent at its rank (13712: dodge, 1 % a rank, here 2 of 5) and a passive spell of the race the character
         -- knows (20582: dodge +1 %), beside the agility's 4 %
-        F.talents = { { spell = 13712, rank = 2, ranks = 3 } }
+        F.talents = { { spell = 13712, rank = 2, ranks = 5 } }
         F.spellNames[13712], F.spellNames[20582] = "Esquive", "Vivacité"
         F.known[20582] = true
         changed()
-        local rank = string.format(ns.G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), 2, 3)
+        local rank = string.format(ns.G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), 2, 5)
         local passive = ns.G("PASSIVE_PARENS", "(Passive)")
-        ok, t = has("DODGE", "Esquive (" .. rank .. ")", Color("+" .. ns.Format.Percent(0.04), GOOD),
+        ok, t = has("DODGE", "Esquive (" .. rank .. ")", Color("+" .. ns.Format.Percent(0.02), GOOD),
             "Vivacité " .. passive, Color("+" .. ns.Format.Percent(0.01), GOOD), stat(2))
-        expect(ns.TALENT_POINTS[13712] == "0:0:2,4,6" and ns.EFFECTS[20582]:find(";49:0:0:0:1;", 1, true) and ok,
+        expect(ns.TALENT_POINTS[13712] == "0:0:1,2,3,4,5" and ns.EFFECTS[20582]:find(";49:0:0:0:1;", 1, true) and ok,
             "a talent at its rank or a known passive spell isn't named: " .. t)
         -- the talent's spell an aura on the character too: named once, as the aura
         F.auras.HELPFUL[1] = { name = "Esquive (aura)", spellId = 13712, points = { 4 } }
@@ -4131,12 +4127,13 @@ do
         expect(not ok, "a passive spell the character doesn't know is named: " .. t)
         -- an effect of 0 points changes nothing and is no source: Berserker Stance's attack power (7381, 166 at 0),
         -- which had been read as a figure missing, a question mark and nothing left said (the audit of 2026-11-19)
-        F.known[7381], F.spellNames[7381] = true, "Posture berserker (passif)"
+        -- (in that stance, form 19, which the spell asks)
+        F.known[7381], F.spellNames[7381], F.form = true, "Posture berserker (passif)", 19
         changed()
         ok, t = has("ATTACK_AP", (F.BASE.levelName .. " (x3)"))
         expect(ns.EFFECTS[7381]:find(";166:0:3:3:0", 1, true) and ok and not t:find("Posture berserker", 1, true)
             and not t:find(ns.Stats.UNKNOWN, 1, true), "an effect of 0 points is named, marked as unknown: " .. t)
-        F.known[7381], F.spellNames[7381] = nil, nil
+        F.known[7381], F.spellNames[7381], F.form = nil, nil, nil
         changed()
         -- a talent that needs a melee weapon (12320: critical strikes, 1 % a rank): not with a bow, with an axe
         F.talents = { { spell = 12320, rank = 5, ranks = 5 } }
@@ -4195,38 +4192,25 @@ do
             F.Fire("SPELLS_CHANGED")
         end
         local unitStat = UnitStat
-        -- Blessing of Kings (10 %) and an item's +10 on a strength of 100: 121 whichever way the game splits it, the
-        -- original server's bonus 11 (its whole share times the bonus alone, the base 110)
-        -- or 21; « Base 100 » either way, nothing left (it had said « Base 110 » and
-        -- « Autres -10 »)
+        -- Blessing of Kings (10 %) and an item's +10 on a strength of 100: 121, the base 100 as the game has it (the kept
+        -- states of a mage at 10 and a shaman at 28, the scenario `measured`), nothing left
         F.itemStats[1], F.itemQuality[1] = { ITEM_MOD_STRENGTH_SHORT = 10 }, 2
         F.auras.HELPFUL[1] = { name = "Bénédiction des rois", spellId = 20217, points = { 10 } }
-        local kings = {}
-        for _, bonus in ipairs({ 11, 21 }) do
-            UnitStat = function(unit, i)
-                if i == 1 then
-                    return 121, 121, bonus, 0
-                end
-                return unitStat(unit, i)
+        UnitStat = function(unit, i)
+            if i == 1 then
+                return 121, 121, 21, 0
             end
+            return unitStat(unit, i)
+        end
+        do
             local t = card("STRENGTH")
-            kings[bonus] = t
             -- (its base split by the original table: the human's 20, the warrior's 3 at level 1, the levels', and
             -- what the game's isn't the table's, « Forever »; Ikar 2026-11-23: "split to race, class and level")
             expect(after("Humaine", Number(20)) and after(F.BASE.class, Number(3))
                 and t:find(F.BASE.levelName, 1, true) and t:find(L.STAT_FOREVER, 1, true)
                 and t:find(Color("+" .. ns.Format.Percent(0.1), GOOD) .. " (" .. Color("+11", GOOD) .. ")", 1, true)
-                and not t:find(L.STAT_OTHER, 1, true), "Kings, the game's bonus " .. bonus .. ", isn't a base of 100, "
-                .. "the item and its share: " .. t)
+                and not t:find(L.STAT_OTHER, 1, true), "Kings isn't a base of 100, the item and its share: " .. t)
         end
-        -- the same sources whichever way the game splits it (its own split, in the card's head, is its own): the base
-        -- is 100 either way, its share taken out (since the table splits the base, what's left of it is « Forever »,
-        -- which hid a base of 110 from the check above)
-        local function sources(t)
-            return t:sub((t:find("Humaine", 1, true) or 1))
-        end
-        expect(sources(kings[11]) == sources(kings[21]), "Kings: the card's sources aren't the same, the game's bonus 11 or 21: "
-            .. sources(kings[11]):gsub("\n", " | ") .. " / " .. sources(kings[21]):gsub("\n", " | "))
         -- the human's spirit without its racial's share (The Human Spirit, 10 % of it, named on its own), 20 as the
         -- original server's table has it, not the guides' 21 (the review of 2026-11-21)
         card("SPIRIT")
@@ -4363,9 +4347,10 @@ do
         expect(sword:find(string.format(WEAPON_SKILL_PAPERDOLLFRAME_FORMAT, "Épées") .. " "
             .. Color("120 (5)/150", "ffffffff"), 1, true), "the main hand's card doesn't give its weapon's skill: " .. sword)
         -- the attack power from a share of the intellect (415140, the shaman's Mental Dexterity at 2 of 3: 66 % of 30,
-        -- 20; 100 % before build 71037's data, whose ranks are 33, 66 and 100 %), melee and ranged (Ikar 2026-11-21:
-        -- "dexteriter mental seem not to be shown in attack power"), in the game's base, as Forever counts it; Cat
-        -- Form's of the agility (3025) not, the game's figure for the agility its own.
+        -- 20; 100 % before build 71037's data, whose ranks are 33, 66 and 100 %), the melee's (Ikar 2026-11-21:
+        -- "dexteriter mental seem not to be shown in attack power"), in the game's base, as Forever counts it; not the
+        -- ranged one, another aura's (580, the hunter's Careful Aim); Cat Form's of the agility (3025) not, the game's
+        -- figure for the agility its own.
         -- the level's part (49, 3 a level less 20), always (Ikar: "The base shoudl now always match"): with
         -- the game's base 289 = 49 + 220 + 20, nothing left; with 269, the card's 20 the game hasn't, « Erreur de
         -- l'addon » -20 in red, its foot saying it's to be reported ("show the difference, to be reported, in red")
@@ -4411,11 +4396,11 @@ do
         local talent = "Dextérité mentale (" .. string.format(TOOLTIP_TALENT_RANK or "Rank %d/%d", 2, 3) .. ")\n20\n"
         local mistake = L.STAT_ADDON_ERROR .. "\n" .. Color(Number(-20), BAD)
         -- (Cat Form's own attack power by level, +46, named; its agility's 80 not, on either)
-        expect(melee:find(talent, 1, true) and ranged:find(talent, 1, true)
+        expect(melee:find(talent, 1, true) and not ranged:find("Dextérité mentale", 1, true)
             and melee:find(L.STAT_BASE .. "\n" .. Number(-20) .. "\n" .. (F.BASE.levelName .. " (x3)") .. "\n" .. Number(69) .. "\n", 1, true) and levelColor
             and levelColor[1] == 1
             and ranged:find(L.STAT_BASE .. "\n" .. Number(-10) .. "\n" .. (F.BASE.levelName .. " (x1)") .. "\n" .. Number(23) .. "\n", 1, true)
-            and melee:find(mistake, 1, true) and ranged:find(mistake, 1, true)
+            and melee:find(mistake, 1, true) and not ranged:find(L.STAT_ADDON_ERROR, 1, true)
             and meleeFoot:find(L.STAT_ADDON_ERROR_TIP, 1, true)
             and melee:find("Forme de félin (Passive)\n" .. Color("+46", GOOD), 1, true)
             and not ranged:find("Forme de félin", 1, true)
@@ -5398,28 +5383,28 @@ do
             expect(lines[2] == Color(ns.Format.PercentOf(5.6, 2), BLUE) .. " " .. ns.Stats.Arrow(1), "the dodge isn't worked out with an item's "
                 .. "agility: " .. t)
             gone()
-            -- a talent (13712: 2 % of dodge a rank) at its next rank: 2 of 3 would be 3 of 3; nothing at its last; one
+            -- a talent (13712: 1 % of dodge a rank) at its next rank: 2 of 5 would be 3 of 5; nothing at its last; one
             -- not bought, at its first
             local function rank(n)
-                return "Esquive (" .. string.format(ns.G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), n, 3) .. ")"
+                return "Esquive (" .. string.format(ns.G("TOOLTIP_TALENT_RANK", "Rank %d/%d"), n, 5) .. ")"
             end
             local function percents(n)
                 return "+" .. ns.Format.Percent(n / 100)
             end
             F.spellNames[13712] = "Esquive"
-            F.talents = { { spell = 13712, rank = 2, ranks = 3 } }
+            F.talents = { { spell = 13712, rank = 2, ranks = 5 } }
             talentsChanged()
             t = hover("Spell", { id = 13712 })
-            expect(after(rank(3), Color(percents(6), BLUE)) and after(rank(2), became(percents(4), "0")),
+            expect(after(rank(3), Color(percents(3), BLUE)) and after(rank(2), became(percents(2), "0")),
                 "a talent under the pointer isn't tried at its next rank: " .. t)
-            F.talents = { { spell = 13712, rank = 3, ranks = 3 } }
+            F.talents = { { spell = 13712, rank = 5, ranks = 5 } }
             talentsChanged()
             t = hover("Spell", { id = 13712 })
             expect(not t:find(ARROW, 1, true), "a talent at its last rank is tried at one more: " .. t)
-            F.talents = { { spell = 13712, rank = 0, ranks = 3 } }
+            F.talents = { { spell = 13712, rank = 0, ranks = 5 } }
             talentsChanged()
             t = hover("Spell", { id = 13712 })
-            expect(after(rank(1), Color(percents(2), BLUE)), "a talent not bought isn't tried at its first rank: " .. t)
+            expect(after(rank(1), Color(percents(1), BLUE)), "a talent not bought isn't tried at its first rank: " .. t)
             F.talents, F.spellNames[13712] = {}, nil
             talentsChanged()
             gone()
@@ -9870,52 +9855,6 @@ do
         and shots.spellCritN == 2 and shots.spellCritKept == 2 and shots["school 16"] == 2 and frostSpell.n == 1
         and shadowTick.n == 1,
         "the probe doesn't count a wand's shots apart: " .. dumped(c))
-
-    -- an aura come alone, what it changed kept by its spell; gone, the same; two at once, nothing kept
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    KaLiHUDProbeDB.effects = nil
-    local strength = F.attributes[1]
-    F.auras.HELPFUL[#F.auras.HELPFUL + 1] = { name = "Force de sonde", spellId = 990099, points = { 5 },
-        auraInstanceID = 99099 }
-    F.attributes[1] = strength + 5
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    F.auras.HELPFUL[#F.auras.HELPFUL] = nil
-    F.attributes[1] = strength
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    local n = #F.auras.HELPFUL
-    F.auras.HELPFUL[n + 1] = { name = "Une", spellId = 990101, points = {}, auraInstanceID = 99101 }
-    F.auras.HELPFUL[n + 2] = { name = "Deux", spellId = 990102, points = {}, auraInstanceID = 99102 }
-    F.attributes[1] = strength + 7
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    F.auras.HELPFUL[n + 1], F.auras.HELPFUL[n + 2], F.attributes[1] = nil, nil, strength
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    -- an aura whose strength the game sends late (its values' own event): taken as the baseline, never charged to the
-    -- next aura, which keeps its own alone
-    F.auras.HELPFUL[n + 1] = { name = "Tardive", spellId = 990103, points = {}, auraInstanceID = 99103 }
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    F.attributes[1] = strength + 5
-    F.Fire("UNIT_STATS", "player")
-    F.RunTimers()
-    F.auras.HELPFUL[n + 2] = { name = "Suivante", spellId = 990104, points = {}, auraInstanceID = 99104 }
-    F.attributes[1] = strength + 8
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    F.auras.HELPFUL[n + 1], F.auras.HELPFUL[n + 2], F.attributes[1] = nil, nil, strength
-    F.Fire("UNIT_AURA", "player")
-    F.RunTimers()
-    local auras = KaLiHUDProbeDB.effects and KaLiHUDProbeDB.effects.aura or {}
-    local probe = auras["990099"] or {}
-    local later = auras["990104"] or {}
-    expect(probe.n == 2 and probe.sum and probe.sum.strength == 10 and probe.last and probe.last.strength == 5
-        and not auras["990101"] and not auras["990102"] and later.last and later.last.strength == 3,
-        "the probe doesn't keep what an aura alone changes, keeps two at once, or charges a late value to the next: "
-        .. dumped(auras))
 
     -- what the character is at a level gained: its block value against its strength and its gear's own (an off hand's
     -- 7 here), its class's shares, its bases

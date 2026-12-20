@@ -7,7 +7,8 @@ What the HUD keeps between sessions: the format, its versions, the rules that pr
 | Variable | File | Holds |
 | --- | --- | --- |
 | `KaLiHUDDB` | `WTF\Account\<account>\SavedVariables\KaLiHUD.lua` | The settings, what the bar holds, and each character's own settings and gold, for every character of the account |
-| `KaLiHUDDevDB` | The same file | Debug log, errors, the last repair. Not part of the settings |
+| `KaLiHUDDevDB` | The same file | Debug log, errors, the last repair, what the attributes saw of the game ([below](#what-is-kept-of-the-game)). Not part of the settings |
+| `KaLiHUDProbeDB` | `KaLiHUD_Probe.lua`, beside it | The probe's records, for development: never on a player's machine |
 
 The game writes the file at logout, `/reload` and quit, never during play, and not on a crash. It keeps the previous one as `KaLiHUD.lua.bak`.
 
@@ -46,6 +47,18 @@ A folder as a text (UI/Hub/FolderShare.lua, under `KaLiHUDFolder:1:`) carries `{
 5. **Options hold only changes.** The defaults are read through a metatable. At logout an option back at its default is taken out, so a default changed later reaches every player who never touched it.
 6. **No number the file can't hold.** At logout, nan and inf are taken out, everywhere: written as such, they would make the whole file unreadable.
 7. **A released step never changes.** Step n turns format n − 1 into n: the file's options, each character's own and each kept set's alike. A step reads nothing that may change later (`DEFAULTS`, `CHOICES`): what it needs is written in it. A new format adds a step, a fixture in [Test_DB.lua](../addon/KaLiHUD_Tests/Test_DB.lua) that is never edited afterwards, and a line in the history below.
+
+## What is kept of the game
+
+Not settings, so in no format: each reader takes what has the shape it expects and makes the rest anew. `/kh clear` empties the first two with the errors, and the bug report gives them.
+
+| Key | What |
+| --- | --- |
+| `KaLiHUDDevDB.statChecks` | The attributes' cards that couldn't account for the whole of the game's figure, and those of the last `/kh stats` ([StatCheck.lua](../addon/KaLiHUD/UI/Hub/Infos/Stats/StatCheck.lua)): `cards`, at most 40, each with the mark of the state it was read in; `states`, by their mark |
+| `KaLiHUDDevDB.measures` | What the game did as one thing alone came or went, otherwise than the cards said ([Measure.lua](../addon/KaLiHUD/UI/Hub/Infos/Stats/Measure.lua)): `things`, at most 60, `{ ["aura 22888"] = { name, class, level, build, version, lines = { [a line's key] = { own, gave, n, base } } } }`, with `own` the data's figure when it was measured, `gave` the game's, `n` how many times running it was seen so and `base`, of the attack powers alone, whether the game has it in its own base or in its bonus; `swaps`, at most 20, one item or rank in another's place; `agreed`, how many times the cards were right. A measure counts only while the data's own figure is still `own`: a table put right since is heard first |
+| `KaLiHUDProbeDB.changes` | Every such change, right or wrong, with the whole character before and after ([Probe.lua](../addon/KaLiHUD_Probe/Probe.lua)): `list`, at most 60, and `states`, each with the figures two damage spells of each school state then (`schoolWords`). `python -I hud/tools/measures.py` judges them with today's addon, and `--keep` adds them to the tests' cases ([corpus.lua](../tools/lua/corpus.lua)) |
+
+**A state** is all a card is worked out from (`Stats.ReadState`, [State.lua](../addon/KaLiHUD/UI/Hub/Infos/Stats/State.lua)), so that it can be read again without the game: level, race, class, form, power, attributes, auras, gear, enchantments, talents, passives and ratings, and since 2026-12-15 also the game's own answers to each of its calls (`calls`), the weapons' and the sets' skills (`skills`), the shield's block (`shield`), the quiver (`quiver`), the kind of place and its difficulty (`place`, `difficulty`), whether one is indoors where a bonus asks it (`indoors`), and the figures of the game's descriptions that aren't the data's (`words`). Never a character's or a realm's name.
 
 ## History
 

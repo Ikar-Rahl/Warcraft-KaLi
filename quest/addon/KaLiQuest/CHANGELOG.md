@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Three instances new to the game (build 71427) are filed with the dungeons and raids: Hyjal Summit, The Barrow Deeps and Archimonde's Fall. Their quests went under the world's zones.
+
 ## 0.9.4 (2026-12-07)
 
 - Safer while the game hides values from addons (in a fight, an encounter, a Mythic+ key, a PvP match): the events that carry hidden values reach the addon without them, where one could raise an error, as one did for a player as a fight started (KaLi's shared core).

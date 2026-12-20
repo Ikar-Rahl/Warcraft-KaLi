@@ -202,6 +202,11 @@
    "part": "smoke"
   }
  },
+ "attack tables: the enemy's spells on you missed as yours at its level": {
+  "hud": {
+   "part": "rows"
+  }
+ },
  "bar menu: no bug report in it": {
   "hud": {
    "at": "the bar's menu has no Options then Report a bug, above undo and redo",
@@ -389,13 +394,7 @@
  },
  "card: a column with nothing to say kept": {
   "hud": {
-   "part": "pins"
-  }
- },
- "card: a head longer than a column runs into itself": {
-  "hud": {
-   "at": "a weapon's card is narrower than its name, its damage and its changes: 278.55",
-   "part": "smoke"
+   "part": "rows"
   }
  },
  "card: a line without a figure lost with its paragraph's figures": {
@@ -654,6 +653,56 @@
   "hud": {
    "at": "the editor of a macro in an open list isn't beside the list, level with its button: CENTER 0 80",
    "part": "smoke"
+  }
+ },
+ "effects: a block value of one's strength for a class that blocks nothing": {
+  "hud": {
+   "part": "cards"
+  }
+ },
+ "effects: a fishing pole's skill unread": {
+  "hud": {
+   "part": "measured"
+  }
+ },
+ "effects: a mage's base health ten short": {
+  "hud": {
+   "part": "measured"
+  }
+ },
+ "effects: a world buff's hidden spell not read": {
+  "hud": {
+   "part": "measured"
+  }
+ },
+ "effects: an armour by a share of an attribute unread": {
+  "hud": {
+   "part": "model"
+  }
+ },
+ "effects: an enchantment's points of a skill unread": {
+  "hud": {
+   "part": "model"
+  }
+ },
+ "effects: an enchantment's resistance pierced of one school unread": {
+  "hud": {
+   "part": "model"
+  }
+ },
+ "effects: the main hand's talent asked of the off hand": {
+  "hud": {
+   "part": "conditions"
+  }
+ },
+ "effects: the newer spells' mana by points unread": {
+  "hud": {
+   "part": "model"
+  }
+ },
+ "effects: the ranged attack power's share of an attribute the melee's": {
+  "hud": {
+   "part": "model"
   }
  },
  "element delete: no way to take one of ours off the HUD": {
@@ -2258,6 +2307,16 @@
    "part": "smoke"
   }
  },
+ "probe: a change the cards explain kept as one they don't": {
+  "hud": {
+   "part": "probe"
+  }
+ },
+ "probe: a change's state before it not kept": {
+  "hud": {
+   "part": "probe"
+  }
+ },
  "probe: a fight's secrets not counted": {
   "hud": {
    "at": "the probe doesn't count which values a fight keeps secret",
@@ -2288,10 +2347,9 @@
    "part": "smoke"
   }
  },
- "probe: an aura gone kept as if it came": {
+ "probe: a thing gone kept as the thing come": {
   "hud": {
-   "at": "the probe doesn't keep what an aura alone changes, or keeps two at once:",
-   "part": "smoke"
+   "part": "probe"
   }
  },
  "probe: blows in a group counted as yours": {
@@ -2306,21 +2364,14 @@
    "part": "smoke"
   }
  },
- "probe: the character not read at a level gained": {
+ "probe: the judge not listened to": {
   "hud": {
-   "at": "the probe doesn't keep what the character is at a level gained",
-   "part": "smoke"
+   "part": "probe"
   }
  },
  "probe: the regen measure never sits down": {
   "hud": {
    "at": "the probe doesn't measure the health regained standing then sitting:",
-   "part": "smoke"
-  }
- },
- "probe: two changes at once kept as one's": {
-  "hud": {
-   "at": "the probe doesn't keep what an aura alone changes, or keeps two at once:",
    "part": "smoke"
   }
  },
@@ -2879,6 +2930,12 @@
    "part": "smoke"
   }
  },
+ "rules: a rule of two figures never asked": {
+  "hud": {
+   "at": "the attack tables: a white hit's roll isn't the game's by level:",
+   "part": "smoke"
+  }
+ },
  "saved data: a folder's boxes for its values kept whatever they are": {
   "hud": {
    "at": "a separator's or a folder's saved fields aren't put right",
@@ -3178,12 +3235,6 @@
    "part": "smoke"
   }
  },
- "sources: an effect of 0 points named, marked as unknown": {
-  "hud": {
-   "at": "local Color = ns.Infos.Color",
-   "part": "smoke"
-  }
- },
  "sources: an item's name not in its quality's colour": {
   "hud": {
    "at": "a buffed attribute's hover doesn't name its item and its buff, or names what doesn't change it: STRE",
@@ -3239,7 +3290,18 @@
  },
  "spells: a line for a warrior or a rogue": {
   "hud": {
-   "part": "follow"
+   "at": "the attributes' folder:",
+   "part": "smoke"
+  }
+ },
+ "state: the game's own answers not kept": {
+  "hud": {
+   "part": "probe"
+  }
+ },
+ "state: the place not kept": {
+  "hud": {
+   "part": "columns"
   }
  },
  "status: the info bar read with the saved data refused": {
@@ -3447,12 +3509,6 @@
  "windows: the damage meter's window back at full strength, whatever it was": {
   "hud": {
    "at": "unfolded, the chat's skin or the damage meter's window isn't as see-through as it was: 0.6, 1",
-   "part": "smoke"
-  }
- },
- "would be: a card kept open worked out with the lines' readings, an aura come since left out": {
-  "hud": {
-   "at": "a consumable whose buff is on is said to add it again:",
    "part": "smoke"
   }
  },

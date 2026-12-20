@@ -79,11 +79,19 @@ local function skillSpec(skill)
     local spec = skillSpecs[skill]
     if not spec then
         local word = SKILL_WORDS[skill]
+        -- (an enchantment's points, the game's own stat of it: « Dépeçage avancé », ENCHANTS' SKINNING)
         spec = { gear = {}, flat = SKILL_AURAS, misc = function(misc) return misc == skill end,
-            itemLine = word and skillLine(word) or nil }
+            itemLine = word and skillLine(word) or nil, enchanted = word and "ITEM_MOD_" .. word .. "_SHORT" or nil }
         skillSpecs[skill] = spec
     end
     return spec
+end
+
+-- A skill's bonus as an attribute's line is: its sources, its figures (its `rank`, then with its `bonus`).
+function Stats.SkillLine(skill, rank, bonus)
+    return { key = "SKILL" .. tostring(skill), sources = skillSpec(skill), numbers = function()
+        return rank, rank + bonus, max(bonus, 0), min(bonus, 0)
+    end }
 end
 
 -- Under a skill's tooltip, where its bonus comes from, each source a line as an attribute's: `rank` its rank before
@@ -94,12 +102,9 @@ function Stats.ShowSkillSources(tooltip, skill, rank, bonus)
     if type(bonus) ~= "number" or bonus == 0 or type(rank) ~= "number" or brokenSkills[skill] then
         return
     end
-    local s = { key = "SKILL" .. tostring(skill), sources = skillSpec(skill), numbers = function()
-        return rank, rank + bonus, max(bonus, 0), min(bonus, 0)
-    end }
     -- (a tooltip drawn anew read anew: a pass of its own, Tried.Kept)
     Tried.NewPass()
-    if not ns.SafeCall(showSources, tooltip, s) then
+    if not ns.SafeCall(showSources, tooltip, Stats.SkillLine(skill, rank, bonus)) then
         brokenSkills[skill] = true
     end
 end

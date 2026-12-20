@@ -6,7 +6,7 @@ local Infos, L, floor, max, min, Stats = Shared.Infos, Shared.L, Shared.floor, S
 local G, speedRole, RATING_AURA, Tried = Shared.G, Shared.speedRole, Shared.RATING_AURA, Shared.Tried
 local attribute, wornLink, iconed, spellIcon = Shared.attribute, Shared.wornLink, Shared.iconed, Shared.spellIcon
 local levelPoints, fixedPoints, pointOf = Shared.levelPoints, Shared.fixedPoints, Shared.pointOf
-local schoolsOf, wayOf = Shared.schoolsOf, Shared.wayOf
+local schoolsOf, wayOf, Words = Shared.schoolsOf, Shared.wayOf, Shared.Words
 
 -- ---------- The sources that aren't auras (Ikar 2026-11-17: "Can we extend to include all sources?") ----------
 -- Each from the game's own calls, what each gives from its data (Data/Effects.lua, hud/tools/make_effects.py): the
@@ -46,26 +46,45 @@ end
 
 -- The weapons' slots, Enum.WeaponSlot's (main hand, off hand, ranged) by the inventory's (INVSLOT_MAINHAND...).
 local WEAPONS = { { 0, 16 }, { 1, 17 }, { 2, 18 } }
+local MAIN_HAND = 16
 
--- Whether a spell that isn't an aura the game applies counts now (Data/Effects.lua's EFFECT_NEEDS): an item of its kind
--- in a weapon's slot or the off hand (a weapon's specialisation, a shield's talent; the off hand's alone for one of its
--- inventory types: Furious Precision), its form or none of those it leaves out (a druid's bear, a warrior's stance), a
--- form by its number less one in the masks (GetShapeshiftFormID); no pet (Lone Wolf). One that has « a » never does: it
--- is on the character when the game has it among its auras, read as one (a talent one casts, Mortal Strike, Death Wish,
--- Shadowform; an item's bonus in some zones alone; Ikar 2026-12-15, "any other mistake like that ?").
-local function needsMet(spell)
-    local needs = ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell]
+-- Whether each of the needs a text of Data/Effects.lua's says is met now: an item of its kind in a weapon's slot or the
+-- off hand (a weapon's specialisation, a shield's talent; one hand's alone by its inventory types, HAND_OF: the off
+-- hand's Furious Precision, the main hand's Master of Arms), its form or none of those it leaves out (a druid's bear, a
+-- warrior's stance), a form by its number less one in the masks (GetShapeshiftFormID); no pet (Lone Wolf) or one there
+-- (Focused Fire); not in a raid instance (the world buffs), not in a battleground (« En selle »), outdoors (a set's
+-- speed in a druid's forms); a skill at a rank (SET_NEEDS': the Bloodvine's three pieces, a tailor's of 300). One that
+-- has « a » never is: its spell is on the character when the game has it among its auras, read as one (a talent one
+-- casts, Mortal Strike, Death Wish, Shadowform; an item's bonus in some zones alone; Ikar 2026-12-15, "any other
+-- mistake like that ?").
+local HAND_OF = { [2097152] = 16, [4194304] = 17 }
+-- (`hand`: the one slot a weapon counts in, for a value of that hand's blows alone)
+function Tried.Met(needs, hand)
     for need in (needs or ""):gmatch("[^;]+") do
         local kind, a, b, c, d = need:match("^(%a):(%d+):(%d+):?(%d*):?(%d*)$")
         a, b, c, d = tonumber(a), tonumber(b), tonumber(c) or 0, tonumber(d) or 0
-        if kind == "a" or kind == "p" and UnitExists("pet") then
+        if kind == "a" or kind == "p" and UnitExists("pet") or kind == "h" and not UnitExists("pet")
+            or kind == "r" and select(2, ns.Plain(GetInstanceInfo())) == "raid"
+            or kind == "b" and select(2, ns.Plain(GetInstanceInfo())) == "pvp" then
             return false
+        elseif kind == "o" then
+            -- (kept as it was asked: Tried.UnderTheSky, State.lua)
+            Tried.outdoors = ns.Call(IsOutdoors)
+            if Tried.outdoors == false then
+                return false
+            end
+        elseif kind == "s" then
+            local line = C_SkillInfo and ns.Plain(ns.Call(C_SkillInfo.GetSkillLineInfoByID, a))
+            local rank = type(line) == "table" and ns.Plain(line.rank)
+            if type(rank) ~= "number" or rank < b then
+                return false
+            end
         elseif kind == "i" then
             local found = false
             for _, w in ipairs(WEAPONS) do
                 local link = wornLink(w[2])
                 local class, subclass = itemKind(link or "")
-                if link and class == a and (c == 0 or w[2] == 17)
+                if link and class == a and (c == 0 or w[2] == HAND_OF[c]) and (not hand or a ~= 2 or w[2] == hand)
                     and (b == 0 or (type(subclass) == "number" and hasBit(b, subclass))) then
                     found = true
                 end
@@ -85,20 +104,42 @@ local function needsMet(spell)
     end
     return true
 end
+-- Whether a spell that isn't an aura the game applies counts now (EFFECT_NEEDS), and one of its effects alone by its
+-- own needs (PART_NEEDS: a talent's that gives another thing with each weapon, in each form).
+local function needsMet(spell)
+    return Tried.Met(ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell])
+end
+-- Whether what a consumable would put on counts here: it would be an aura, whatever its spell asks to count without
+-- one; but a raid leaves nothing of a world buff's hidden spells (those of « Parchemin d'apprenti de puissance
+-- accablante »), as of one had.
+function Tried.UseMet(spell)
+    local needs = ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell]
+    return not (needs and needs:find("^r")) or Tried.Met(needs)
+end
+-- Whether a set's bonuses count for who wears it, its pieces aside (SET_NEEDS: four ask a trade's skill of 300).
+function Tried.SetMet(set)
+    return Tried.Met(ns.SET_NEEDS and ns.SET_NEEDS[set])
+end
+function Tried.PartNeeds(spell, index)
+    local parts = ns.PART_NEEDS and ns.PART_NEEDS[spell]
+    return parts and parts[index]
+end
 
--- The attacks a spell counts for by the weapon it needs: "r" a ranged weapon's shots (bows 2, guns 3, thrown 16,
--- crossbows 18, wands 19), worn all the time and no spell cast with it; "m" a melee weapon's blows, "ms" where any of
--- them will do (the paladin's Conviction, « all spells and attacks »); false for any. The mage's and the priest's Wand
--- Specialization, the hunter's Ranged Weapon Specialization: on every school in the data, their texts « with Wands »,
--- « with ranged weapons » (Ikar 2026-12-15: "I see +13% damage to all school spells, why ?"); a scope's chance to hit,
--- the same on the melee's. The game says each weapon's own (GetHitModifier, GetRangedHitModifier). Known once for each.
+-- The attacks a spell counts for (its effect `index`'s, for one with needs of its own) by the weapon it needs: "r" a
+-- ranged weapon's shots (bows 2, guns 3, thrown 16, crossbows 18, wands 19), worn all the time and no spell cast with
+-- it; "m" a melee weapon's blows, "ms" where any of them will do (the paladin's Conviction, « all spells and attacks
+-- »); false for any. The mage's and the priest's Wand Specialization, the hunter's Ranged Weapon Specialization: on
+-- every school in the data, their texts « with Wands », « with ranged weapons » (Ikar 2026-12-15: "I see +13% damage
+-- to all school spells, why ?"); a scope's chance to hit, the same on the melee's. The game says each weapon's own
+-- (GetHitModifier, GetRangedHitModifier). Known once for each text of needs.
 local RANGED_KINDS, ANY_MELEE = { 2, 3, 16, 18, 19 }, 173555
 local attacksOf = {}
-function Tried.AttacksOf(spell)
-    local v = attacksOf[spell]
+function Tried.AttacksOf(spell, index)
+    local needs = index and Tried.PartNeeds(spell, index) or ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell] or ""
+    local v = attacksOf[needs]
     if v == nil then
         v = false
-        local all = tonumber(((ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell]) or ""):match("^i:2:(%d+)")) or 0
+        local all = tonumber(needs:match("^i:2:(%d+)")) or 0
         local melee = all
         for _, kind in ipairs(RANGED_KINDS) do
             melee = hasBit(all, kind) and melee - 2 ^ kind or melee
@@ -108,18 +149,19 @@ function Tried.AttacksOf(spell)
         elseif all > 0 and melee == all then
             v = all == ANY_MELEE and "ms" or "m"
         end
-        attacksOf[spell] = v
+        attacksOf[needs] = v
     end
     return v
 end
--- Whether a spell counts for a kind of attack ("m", "r", "s").
-function Tried.CountsFor(spell, channel)
-    local v = Tried.AttacksOf(spell)
+-- Whether a spell (or one of its effects) counts for a kind of attack ("m", "r", "s").
+function Tried.CountsFor(spell, channel, index)
+    local v = Tried.AttacksOf(spell, index)
     return not v or v:find(channel, 1, true) ~= nil
 end
 
--- A talent's value for one of its spell's effects at its rank (Data/Effects.lua's TALENT_POINTS, the trait's own curve:
--- set, or the spell's points multiplied); the spell's own points for a talent of one rank without one; nil else.
+-- A talent's figure for one of its spell's effects at its rank (Data/Effects.lua's TALENT_POINTS, the trait's own
+-- curve: set, or the spell's points multiplied), and how it is meant (Tried.Meant); the spell's own points for a
+-- talent of one rank without one; nil else.
 local function talentPoint(spell, rank, ranks, index, fixed)
     local points = ns.TALENT_POINTS and ns.TALENT_POINTS[spell]
     for part in (points or ""):gmatch("[^;]+") do
@@ -134,7 +176,7 @@ local function talentPoint(spell, rank, ranks, index, fixed)
                 local own = fixedPoints(fixed)
                 return own and v and own * v
             end
-            return v
+            return v, operation
         end
     end
     if ranks <= 1 then
@@ -142,54 +184,47 @@ local function talentPoint(spell, rank, ranks, index, fixed)
     end
 end
 
--- The figures the game's own words for a learned talent state at its rank (C_TooltipInfo.GetTraitEntry, the talent
--- frame's tooltip), its « 3/5 » left out: { [figure] = true } and how many, or nil where it says none (its text not
--- loaded yet: asked again next time). Ikar 2026-11-21, "review all talent, all similar assumption, can't you test them
--- ?": the probe (/khprobe talents, hud/tools/check_talents.py) found Mental Dexterity's 33, 66 and 100 % in the game's
--- words, where the data's values by rank say 50, 100 and 150; the game counts the first (its base, to the point).
-local function talentSays(talent)
-    if talent.says == nil and talent.entryID and C_TooltipInfo then
-        local data = ns.Call(C_TooltipInfo.GetTraitEntry, talent.entryID, talent.rank)
-        local found, n = {}, 0
-        for _, line in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
-            local text = ns.Plain(line.leftText)
-            if type(text) == "string" then
-                for figure in (text:gsub("%d+%s*/%s*%d+", "")):gmatch("%d+[.,]?%d*") do
-                    local v = tonumber((figure:gsub(",", ".")))
-                    if v and not found[v] then
-                        found[v], n = true, n + 1
-                    end
-                end
-            end
-        end
-        if n > 0 then
-            talent.says, talent.saysCount = found, n
-        end
+-- What a scripted talent's figure comes to now, by what its words say of it (TALENT_POINTS' ways past the game's own,
+-- make_effects.py's HOW): "2" a percent of the level, cut to a whole as the server's (Predatory Strikes' attack power),
+-- "3" so much a level, "4" a hundredth of it a point of defence past five a level (Thick Hide's armour); as it is else.
+function Tried.Meant(v, how)
+    local level = UnitLevel("player") or 0
+    if v == nil then
+        return nil
+    elseif how == "2" then
+        return floor(v * level / 100)
+    elseif how == "3" then
+        return v * level
+    elseif how == "4" then
+        local defense = Tried.Defense()
+        return defense and v / 100 * max(0, defense - level * 5)
     end
-    return talent.says
+    return v
 end
 
--- A learned talent's value at its rank: the data's (talentPoint), held against the game's own words (talentSays). Kept
--- where they state it (or say nothing); else, for a talent of one effect whose words state one figure, that figure;
--- else unknown, the mark in its place rather than a figure the game doesn't give.
+-- A learned talent's value at its rank: the data's figure (talentPoint) held against the game's own words for it
+-- (Words.lua), then what it comes to (Tried.Meant). Where they state another: theirs, for a talent of one effect whose
+-- words state one figure; else unknown, the mark in its place rather than a figure the game doesn't give.
 local function talentValue(talent, index, fixed)
-    local v = talentPoint(talent.spell, talent.rank, talent.ranks, index, fixed)
-    local says = talentSays(talent)
-    if v == nil or not says or says[math.abs(v)] then
-        return v
-    end
-    local _, effects = (ns.EFFECTS[talent.spell] or ""):gsub("%d+:%-?%d+:%d+:%d+:", "")
-    if talent.saysCount == 1 and effects == 1 then
-        local only = next(says)
-        return v < 0 and -only or only
-    end
-    return nil
+    local v, how = talentPoint(talent.spell, talent.rank, talent.ranks, index, fixed)
+    -- (the words write the hundredths as they are meant: « 1.00 base Armor for each point »)
+    local written = how == "4" and 100 or 1
+    local p = Tried.EffectsOf(talent.spell)
+    v = v and Words.Held(v / written, Words.OfTalent(talent), p and #p == 1)
+    return Tried.Meant(v and v * written, how)
 end
 
 -- The spell's own points as the game's data has them, for a source the game gives none of (a set's, an enchantment's,
--- a passive spell's).
-local function ownPoints(_, _, _, _, fixed)
-    return fixedPoints(fixed)
+-- an item's, a passive spell's, what would be drunk), held against its description the same way; not one whose words
+-- never stated it, or otherwise than it is written (Data/Effects.lua's UNSTATED). And why one is unknown.
+local function ownPoints(_, _, _, _, fixed, _, spell)
+    local v = fixedPoints(fixed)
+    if not v or v == 0 or not spell or ns.UNSTATED and ns.UNSTATED[spell] then
+        return v
+    end
+    local held = Words.Held(v, Words.OfSpell(spell), Tried.EffectsOf(spell).alone, fixed:find("@", 1, true))
+    Words.Note(spell, v, held)
+    return held, L.STAT_WHY_WORDS
 end
 
 -- The talents that raise an enchantment's spell's points by a share (Data/Effects.lua's SPELL_SHARES: Elemental Weapons
@@ -205,8 +240,9 @@ end
 -- The character's talents whose spell changes one of the sheet's values, { spell, rank, ranks, name }: Forever's
 -- talents are trait nodes (Blizzard_PlayerSpells' Camelot ClassTalents), read as its talent frame reads them, the
 -- active configuration's trees, each node's active rank and entry, its definition's spell. Read once, again when they
--- change.
-local talentList
+-- change; with them all those taken (`takenList`), the data knowing nothing of some (Measure.lua's: what the game does
+-- as one comes).
+local talentList, takenList
 local function talents()
     if Tried.would and Tried.would.talents then
         return Tried.would.talents
@@ -224,7 +260,7 @@ local function talents()
         -- (none to read yet: the same empty list each time, nothing made)
         return Tried.NONE
     end
-    local list = {}
+    local list, taken = {}, {}
     for _, tree in ipairs(type(info.treeIDs) == "table" and info.treeIDs or {}) do
         local nodes = ns.Call(C_Traits.GetTreeNodes, tree)
         for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
@@ -235,15 +271,23 @@ local function talents()
             local definition = type(entry) == "table" and entry.definitionID
                 and ns.Call(C_Traits.GetDefinitionInfo, entry.definitionID)
             local spell = type(definition) == "table" and definition.spellID
-            if spell and (ns.EFFECTS[spell] or Tried.RAISERS[spell]) then
-                list[#list + 1] = { spell = spell, rank = rank, ranks = tonumber(n.maxRanks) or rank, entryID = entryID,
+            if spell then
+                local talent = { spell = spell, rank = rank, ranks = tonumber(n.maxRanks) or rank, entryID = entryID,
                     name = type(definition.overrideName) == "string" and definition.overrideName ~= ""
                         and definition.overrideName or spellName(spell) }
+                taken[#taken + 1] = talent
+                if ns.EFFECTS[spell] or Tried.RAISERS[spell] then
+                    list[#list + 1] = talent
+                end
             end
         end
     end
-    talentList = list
+    talentList, takenList = list, taken
     return list
+end
+function Tried.Taken()
+    talents()
+    return takenList or Tried.NONE
 end
 
 -- The race's and the class's passive spells the character knows (Data/Effects.lua's PASSIVES), read once, again when
@@ -269,7 +313,7 @@ end
 for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_TALENT_UPDATE",
     "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED" }) do
     ns.On(event, function()
-        talentList, knownList = nil, nil
+        talentList, takenList, knownList = nil, nil, nil
     end)
 end
 -- The spells changed (one learnt or unlearnt; the game's event for others too, a form's, an icon's): the passives read
@@ -311,33 +355,61 @@ end
 
 -- A spell's effects as Data/Effects.lua writes them, read once (the profile of 2026-11-26: each reading of a value's
 -- sources parsed every spell met again, aura, talent, passive and item alike): its effects' count, its auras' count,
--- each effect { aura, misc, effect index, place among its auras, its points as written }; false for none.
-Tried.parsed = {}
+-- each effect { aura, misc, effect index, place among its auras, its points as written }, whether they are all it has
+-- and of one figure (`alone`: the one its words say is theirs); false for none. Those it has in an instance of this
+-- difficulty, where they are others (IN_DIFFICULTY: the healing taken of Gehennas' Curse, -100 % for a raid of forty
+-- where it is -75; Tried.NewWorld).
 function Tried.EffectsOf(spell)
     local p = Tried.parsed[spell]
     if p == nil then
         p = false
-        local count, auras, effects = (ns.EFFECTS and ns.EFFECTS[spell] or ""):match("^(%d+),(%d+);(.+)$")
+        local here = ns.IN_DIFFICULTY and ns.IN_DIFFICULTY[(Tried.difficulty or 0) .. ":" .. spell]
+        local count, auras, effects = (here or ns.EFFECTS and ns.EFFECTS[spell] or ""):match("^(%d+),(%d+);(.+)$")
         if effects then
-            p = { count = tonumber(count), auras = tonumber(auras) }
+            p = { count = tonumber(count), auras = tonumber(auras), alone = true }
             for kind, misc, index, place, fixed in effects:gmatch("(%d+):(%-?%d+):(%d+):(%d+):([^;]*)") do
                 p[#p + 1] = { tonumber(kind), tonumber(misc), tonumber(index), tonumber(place), fixed }
+                p.alone = p.alone and fixed == p[1][5]
             end
+            p.alone = p.alone and #p == p.count
         end
         Tried.parsed[spell] = p
     end
     return p
 end
 
+-- The hidden spell a script of the server's gives a visible buff's effects by (Data/Effects.lua's SCRIPTED: the world
+-- buffs, Tiger's Fury, whose own effects say a figure and nothing of what it changes), read once: { spell, count and
+-- auras the visible one's, [the hidden one's effect index] = { the visible one's index, its place among its auras } };
+-- false for none. (Rallying Cry of the Dragonslayer, the probe of 2026-11-28: 10 % of critical strike, 140 attack power
+-- and 80 spell power on the sheet, and no line of the cards had named it.)
+Tried.scripts = {}
+function Tried.ScriptOf(spell)
+    local s = Tried.scripts[spell]
+    if s == nil then
+        s = false
+        local hidden, count, auras, parts = (ns.SCRIPTED and ns.SCRIPTED[spell] or ""):match(
+            "^(%d+);(%d+),(%d+);(.+)$")
+        if hidden then
+            s = { spell = tonumber(hidden), count = tonumber(count), auras = tonumber(auras) }
+            for index, of, place in parts:gmatch("(%d+):(%d+):(%d+)") do
+                s[tonumber(index)] = { tonumber(of), tonumber(place) }
+            end
+        end
+        Tried.scripts[spell] = s
+    end
+    return s
+end
+
 -- Whether one of a spell's effects can change the value read (`t`, sourcesOf's: its spec and its kind of attack),
 -- known once for each: most spells met change none of it, and nothing of them is made then (their row's name, its
--- tooltip, the function of their points). Kept on the spec, by kind of attack.
+-- tooltip, the function of their points). Kept on the spec, by kind of attack, in instances of one difficulty.
 function Tried.Touches(t, spell)
     local spec = t.spec
-    local byChannel = spec.touched
+    local byChannel = spec.touchedIn == Tried.difficulty and spec.touched
     if not byChannel then
         byChannel = {}
-        spec.touched = byChannel
+        spec.touched, spec.touchedIn = byChannel, Tried.difficulty
     end
     local channel = t.channel or ""
     local known = byChannel[channel]
@@ -363,7 +435,8 @@ end
 
 -- `why`: what a figure missing asks, with the source's name in it (L.STAT_WHY_CASTER unless given). `name` the row's,
 -- or what makes it, asked once one of the spell's effects changes the value (most change none of it: their names, an
--- icon and a game's call each, made for nothing): name(t, spell); valueOf(count, auras, index, place, fixed, t). What
+-- icon and a game's call each, made for nothing): name(t, spell); valueOf(count, auras, index, place, fixed, t, spell),
+-- and why where it is unknown, if it isn't `why`. What
 -- the tally is at (t.aura, t.part, t.talent: the aura, a camp's part of it, the talent) read there, no function made
 -- for each source met (the profile of 2026-11-27: two for each aura and talent that touched the value, a hover's
 -- hundred readings).
@@ -375,6 +448,11 @@ function Tried.AuraValue(count, auras, index, place, fixed, t)
 end
 function Tried.PartValue(count, auras, index, place, fixed, t)
     return t.part.points[index] or ownPoints(count, auras, index, place, fixed)
+end
+-- (a scripted buff's: its hidden spell's effects, their points the visible one's own)
+function Tried.ScriptValue(_, _, index, _, fixed, t)
+    local script = t.script
+    return pointOf(t.aura, script.count, script.auras, script[index][1], script[index][2], fixed)
 end
 function Tried.TalentName(t)
     local talent = t.talent
@@ -456,20 +534,34 @@ local function addSpell(t, spell, name, valueOf, into, why)
             way = nil
         end
         -- (a ranged weapon's or a melee one's own, on the other's attacks or the spells': none of them)
-        if way and spec.channel and not Tried.CountsFor(spell, t.channel) then
+        if way and spec.channel and not Tried.CountsFor(spell, t.channel, index) then
+            way = nil
+        end
+        -- (of the main hand's blows alone, the weapon it asks in the off hand)
+        if way and spec.mainHand and t.channel == "m" and not (t.aura or t.use)
+            and not Tried.Met(ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell], MAIN_HAND) then
+            way = nil
+        end
+        -- (an effect with needs of its own, in this form or with this weapon alone; an aura's the game's to say)
+        local needs = way and not (t.aura or t.use) and Tried.PartNeeds(spell, index)
+        if needs and not Tried.Met(needs) then
             way = nil
         end
         -- a speed's kind of how the character moves now alone (speedRole: running, mounted, swimming)
         if way and spec.speed and not speedRole(kind, t.mode) then
             way = nil
         end
-        local v = way and valueOf(p.count, p.auras, index, place, fixed, t)
-        local asks = why
+        local v, asks
+        if way then
+            v, asks = valueOf(p.count, p.auras, index, place, fixed, t, spell)
+        end
         if v and scale == nil then
             -- a rating the game says nothing of now (ratingShare): what it gives unknown
             v, asks = nil, L.STAT_WHY_RATING
         elseif v then
-            v = v * scale * (spec.negate and -1 or 1)
+            -- (of points alone: a share of the armour ignored is said as it is, Serrated Blades' 9 %, red and « -9 % »
+            -- till 2026-12-16)
+            v = v * scale * (spec.negate and way == "flat" and -1 or 1)
         end
         -- a share of an attribute, as points: what it gives now (Spiritual Guidance, a share of the spirit)
         local ofStat = way == "ofStat"
@@ -484,7 +576,7 @@ local function addSpell(t, spell, name, valueOf, into, why)
             -- (what its row shows on hover on a card kept open, StatCard.lua's: the aura's or the talent's the caller
             -- is at, else the item in the slot read, else the spell's own: Tried.TipFor)
             entry = entry or { name = type(name) == "function" and name(t, spell) or name, kind = t.kind,
-                slot = t.slot, tip = Tried.TipFor(t, spell) }
+                slot = t.slot, tip = Tried.TipFor(t, spell), key = t.key }
             -- (the schools of a flat change alone: a share's misc is none, Blood Fury's)
             if (spec.schools or spec.schoolKinds and spec.schoolKinds[kind]) and not entry.schools and way == "flat"
                 and not ofStat then
@@ -495,10 +587,19 @@ local function addSpell(t, spell, name, valueOf, into, why)
                 -- one of its effects without an amount: what the others come to isn't the whole of it, and the row
                 -- says why (Ikar 2026-11-19: "the description should give an answer")
                 t.open, entry.unsure = true, true
-                entry.why = entry.why or string.format(asks or L.STAT_WHY_CASTER, nameOf(entry.name))
-            elseif way == "flat" then
+                entry.why = entry.why or string.format(asks or why or L.STAT_WHY_CASTER, nameOf(entry.name))
+            elseif way == "flat" or way == "base" then
                 entry.points = (entry.points or 0) + v
                 t.flat = t.flat + v
+                if t.rated and kind == RATING_AURA then
+                    t.rated = t.rated + v
+                elseif t.product then
+                    t.product = t.product * (1 + v / 100)
+                end
+                if way == "base" then
+                    -- (raised with the items' own by the shares of them: sourcesOf)
+                    t.basePoints = t.basePoints + v
+                end
                 if ofStat then
                     -- (what such shares come to, which the game may count in its base: sourcesOf)
                     entry.ofStat, t.ofStat = true, (t.ofStat or 0) + v
@@ -514,13 +615,16 @@ local function addSpell(t, spell, name, valueOf, into, why)
                 entry.keep = (entry.keep or 0) + v / 100
             else
                 entry.share = (entry.share or 0) + v / 100
+                -- (no share takes more than all of it: a debuff's stacks past -100 %)
+                local left = max(0, 1 + v / 100)
                 if way == "share" then
-                    t.whole = t.whole * (1 + v / 100)
+                    t.whole = t.whole * left
                     t.shares[#t.shares + 1] = entry
                 elseif way == "baseShare" then
-                    -- (what it comes to, once the base is known: sourcesOf)
-                    t.ofBase = t.ofBase + v / 100
-                    entry.baseShare = (entry.baseShare or 0) + v / 100
+                    -- (multiplied, as the original's servers do; what it comes to once the base is known:
+                    -- Tried.BaseWorths)
+                    t.ofBase = (1 + t.ofBase) * left - 1
+                    entry.baseShare = (1 + (entry.baseShare or 0)) * left - 1
                 else
                     t.open = true
                 end
@@ -611,13 +715,16 @@ function Tried.AddShares(t, spell)
 end
 
 -- What an enchantment gives of the value (Data/Effects.lua's ENCHANTS), as a source named `name`: its stats as the
--- gear's are, its spells' as theirs; one whose amount follows the item's level, named without it.
+-- gear's are (and a skill's points, `enchanted`, which an item's own are read of its line: SkillBonus.lua), its spells'
+-- as theirs; one whose amount follows the item's level, named without it. A resistance pierced of one school alone
+-- (Baleflame's, the fire's) named with it, as an aura's of some schools: the game's figure is of them all.
+local PIERCED = { HOLY = 2, FIRE = 4, NATURE = 8, FROST = 16, SHADOW = 32, ARCANE = 64 }
 local function addEnchant(t, enchant, name)
     local gives = ns.ENCHANTS and ns.ENCHANTS[enchant]
     if not gives then
         return
     end
-    local v, unknown = 0, nil
+    local v, unknown, ofSchools = 0, nil, nil
     for part in gives:gmatch("[^;]+") do
         local key, amount = part:match("^([^:]+):(.*)$")
         if key == "s" then
@@ -628,7 +735,9 @@ local function addEnchant(t, enchant, name)
             end
         elseif key then
             local stat = key:find("^RESISTANCE") and (key .. "_NAME") or ("ITEM_MOD_" .. key .. "_SHORT")
-            if t.gear[stat] then
+            local school = t.spec.pierces and PIERCED[key:match("^(%u+)_PENETRATION$")]
+            ofSchools = school and schoolsOf(school) or ofSchools
+            if t.gear[stat] or t.spec.enchanted == stat or school then
                 local n = tonumber(amount)
                 if n and t.perPoint then
                     v = v + n * t.perPoint
@@ -642,9 +751,13 @@ local function addEnchant(t, enchant, name)
         end
     end
     if v ~= 0 or unknown then
-        t.list[#t.list + 1] = { name = name, points = v ~= 0 and v or nil, unsure = unknown and true or nil,
-            kind = t.kind, slot = t.slot, why = unknown and string.format(unknown, nameOf(name)) or nil }
+        t.list[#t.list + 1] = { name = ofSchools and name .. " (" .. ofSchools .. ")" or name, schools = ofSchools,
+            points = v ~= 0 and v or nil, unsure = unknown and true or nil, kind = t.kind, slot = t.slot,
+            why = unknown and string.format(unknown, nameOf(name)) or nil, key = t.key }
         t.flat = t.flat + v
+        if t.rated then
+            t.rated = t.rated + v
+        end
         t.open = t.open or unknown ~= nil
     end
 end
@@ -672,4 +785,4 @@ Stats.Enchanted = enchanted
 Shared.addSpell, Shared.itemKind, Shared.needsMet, Shared.ownPoints = addSpell, itemKind, needsMet, ownPoints
 Shared.PERMANENT, Shared.WEAPONS, Shared.addEnchant, Shared.enchanted = PERMANENT, WEAPONS, addEnchant, enchanted
 Shared.knownPassives, Shared.nameOf, Shared.talents, Shared.spellName = knownPassives, nameOf, talents, spellName
-Shared.hasBit, Shared.talentSays = hasBit, talentSays
+Shared.hasBit = hasBit

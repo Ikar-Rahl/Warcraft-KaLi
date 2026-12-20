@@ -113,6 +113,11 @@ function StatCheck.Literal(v)
     return table.concat(out)
 end
 
+-- A state's short mark (KaLiHUD_Probe's too).
+function StatCheck.Mark(state)
+    return mark(StatCheck.Literal(state))
+end
+
 -- A card's rows as kept: their names plain, their figures, what each is (`keep`: a regeneration's share kept while
 -- casting or in a fight, Regen.lua's RegenTable).
 function StatCheck.Rows(list)
@@ -120,7 +125,7 @@ function StatCheck.Rows(list)
     for i, e in ipairs(list) do
         rows[i] = { name = plain(e.name), points = e.points, share = e.share, keep = e.keep, percent = e.percent or nil,
             base = e.base or nil, other = e.other or nil, origin = e.origin or nil, mistake = e.mistake or nil,
-            unsure = e.unsure or nil, next = e.next or nil, item = e.item or nil }
+            unsure = e.unsure or nil, item = e.item or nil }
     end
     return rows
 end
@@ -180,7 +185,8 @@ function StatCheck.Note(s, list, channel, asked, state, again)
         return nil
     end
     local rows, gaps = StatCheck.Rows(list), StatCheck.Gaps(list)
-    if #gaps == 0 and not asked then
+    -- (nor what a buff that the game hides gives, left over: Tried.AurasHidden)
+    if not asked and (#gaps == 0 or ns.StatsShared.Tried.AurasHidden()) then
         return nil
     end
     local signature = { s.key, tostring(ns.Plain(UnitLevel("player"))) }
@@ -197,7 +203,7 @@ function StatCheck.Note(s, list, channel, asked, state, again)
         end
     end
     state = state or ns.Stats.ReadState()
-    local id = mark(StatCheck.Literal(state))
+    local id = StatCheck.Mark(state)
     kept.states[id] = kept.states[id] or state
     local when = now()
     local entry = { key = key, stat = s.key, title = plain(s.name and s.name()), count = 1, first = when, last = when,

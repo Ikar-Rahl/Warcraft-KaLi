@@ -205,10 +205,10 @@ F.itemIDs[16], F.items[990103] = main, nil
 F.items[main or 0] = mainItem
 F.Fire("PLAYER_EQUIPMENT_CHANGED", 16, false)
 
--- « while you do not have an active pet » (the hunter's Lone Wolf, +20 % of all damage): gone as the pet comes
+-- « while you do not have an active pet » (the hunter's Lone Wolf, +15 % of all damage): gone as the pet comes
 learn(415370, 1, 1, "Loup solitaire")
-expect(value("SPELLPOWER_FIRE"):find("+" .. P(0.2), 1, true),
-    "Lone Wolf without a pet isn't +20 %: " .. value("SPELLPOWER_FIRE"))
+expect(value("SPELLPOWER_FIRE"):find("+" .. P(0.15), 1, true),
+    "Lone Wolf without a pet isn't +15 %: " .. value("SPELLPOWER_FIRE"))
 F.pet = true
 refresh("UNIT_PET")
 expect(value("SPELLPOWER_FIRE") == none.SPELLPOWER_FIRE, "Lone Wolf counts with a pet: " .. value("SPELLPOWER_FIRE"))

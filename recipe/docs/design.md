@@ -184,7 +184,7 @@ Ikar's go-ahead on 2026-11-10: "full implementation of the first version", follo
 | --- | --- |
 | Every function, event, atlas, template and game string the addon names exists | The needs list, at login |
 | `Enum.ItemClass.Recipe` is 9; tooltip data types are Item 0 and Spell 1 | "game numbers" |
-| The data's product and reagents are the game's own (`GetRecipeSchematic`); also how many recipes it answers for, learned or not | "schematics", on 25 noted recipes |
+| The data's product is the game's own (`GetRecipeSchematic`), and its reagents can be read; also how many recipes it answers for, learned or not, and how many amounts it corrected since the data (not a fault) | "schematics", on 25 noted recipes |
 | A recipe item's required rank is the data's (`ITEM_MIN_SKILL` in its tooltip) | "required ranks" |
 | Every recipe item met is in the data | "recipe items" |
 | `GetProfessionInfo` gives the base professions' numbers | "skill lines" |
@@ -451,3 +451,24 @@ and « Gains : ». The page shows the same two lines, under « Composants : », 
   - Held: the smoke (a reagent's price failing, a price that isn't a number, its ages gone, a word gone, its check
     naming each; its sentence said once, never the game's, the bug report's section; nothing looked at without it)
     and eleven more breaks, all caught.
+
+**What a craft takes, from the game, 2026-12-15.** Blizzard cut many crafting costs in December: the data, of build
+71139, had 221 recipes' reagents wrong, and with them « Coût » and « Gains ». Ikar, after KaLi HUD 0.9.10: "you said
+there was updates for kali receipe ?". The tables of build 71427 correct 195 of them; the other 26 (flasks, Major Mana
+Potion...) Blizzard corrected live, in the client's hotfixes alone, which no table holds.
+- **The data** made again from 71427: 195 recipes corrected, six new (1277779 to 1277784, one a profession, their
+  recipe items 266132 to 266137).
+- **The game first:** the page's amounts, its « Coût » and « Gains » and the filter on what can be made read
+  `C_TradeSkillUI.GetRecipeSchematic` (`Game.World:Reagents`, `M:Reagents`), asked for a recipe shown or filtered
+  alone and kept for the session; the data's where the game gives nothing, says a reagent by half, or requires
+  something else than plain items. The search and « Utilisé dans » stay on the data: a call for each recipe otherwise.
+- **The API check** no longer says a corrected amount is a fault: it counts them, and says reagents it can't read.
+- Held: a model test, a smoke block's checks, ten breaks « corrections: ».
+- **In play, 2026-12-16** (the probe, at login): the game answered for all 1,289 recipes noted, learned or not, and said
+  54 otherwise than the data: 24 of the 26 corrected live, each at the corrected amounts (the two others weren't noted),
+  and 30 tailoring recipes that the build no longer asks an essence for (11082, 11175). The table keeps the essence with
+  a count of 0, and the data listed it, so « Utilisé dans » named them on it. Left out since, never published: the data
+  is the game's but for the 26.
+- **Build 71542, 2026-12-20** (Ikar: "Check the latest game update, anything we need to update on our side in any of
+  the 3 addons ?"): its tables hold the 26, each record as the servers had sent it, so the data made again from it is
+  the game's for all 221. It also moves one Leatherworking recipe (23703) to another category.

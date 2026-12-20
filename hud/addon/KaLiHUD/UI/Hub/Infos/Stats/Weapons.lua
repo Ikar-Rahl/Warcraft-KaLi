@@ -537,7 +537,7 @@ function Tried.Physical(what, shots)
         for _, e in ipairs((tallyWith(s, with))) do
             if type(e.points) == "number" then
                 share, points = share * (1 + e.points / 100), points + e.points
-            elseif not e.next then
+            else
                 unknown = unknown + 1
             end
         end

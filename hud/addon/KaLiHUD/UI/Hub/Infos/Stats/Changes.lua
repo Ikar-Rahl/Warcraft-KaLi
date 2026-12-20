@@ -3,7 +3,7 @@
 local _, ns = ...
 local Shared = ns.StatsShared
 local Format, Infos, L, ceil, floor = Shared.Format, Shared.Infos, Shared.L, Shared.ceil, Shared.floor
-local Stats, G, SOURCES = Shared.Stats, Shared.G, Shared.SOURCES
+local Stats, G, SOURCES, Words = Shared.Stats, Shared.G, Shared.SOURCES, Shared.Words
 
 -- ---------- Where a value's changes come from ----------
 
@@ -11,8 +11,6 @@ local Stats, G, SOURCES = Shared.Stats, Shared.G, Shared.SOURCES
 -- INVSLOT_LAST_EQUIPPED another game mode's own).
 local FIRST_SLOT, LAST_SLOT = 1, 19
 local FILTERS = { "HELPFUL", "HARMFUL" }
--- The figures an aura's own tooltip states, by its auraInstanceID (auraSays, below): read anew with the auras.
-local auraWords = {}
 
 -- What is tried on the values, in one table, every file of the attributes' own: `would`, what would be, the card kept
 -- open trying what is under the pointer (wouldBe, far below) by reading a value's sources a second time with it set,
@@ -48,8 +46,10 @@ end
 -- changing none of it. `make(key)` gives what is kept; nil kept as false. While what is tried is read (Tried.would),
 -- the world's is read, what it hasn't kept for the pass alone (an item tried, the gear with it).
 Tried.pass, Tried.world, Tried.stale, Tried.generation = {}, {}, {}, 0
+-- (what each spell does, read once: Tried.EffectsOf)
+Tried.parsed = {}
 -- The classes whose block value is the strength's 20th less 1, with a shield or without, the whole cut (Rules.lua's
--- BLOCKERS); the strength's point whole for the other classes.
+-- BLOCKERS); a figure of their own for the other classes.
 Tried.BLOCKERS = ns.RULES.BLOCKERS.classes
 -- A class's own share of a chance, what the game's figure leaves once all else is named (the game gives it not apart:
 -- baseRows asks it), seen the same at every level read: named without its question where the leftover is it, to the
@@ -111,8 +111,15 @@ function Tried.Rethreshold()
     Tried.thresholds = Tried.thresholds + 1
     Tried.Changed()
 end
--- The gear changed, or what the game says of a worn item (its info arrived), or the world entered: all of it let go.
+-- The gear changed, or what the game says of a worn item (its info arrived), or the world entered: all of it let go;
+-- and where this instance's difficulty is another than the last's, what each spell does (Tried.EffectsOf: some have
+-- figures of their own in a raid of forty).
 function Tried.NewWorld()
+    local difficulty = select(3, ns.Plain(GetInstanceInfo())) or 0
+    if difficulty ~= Tried.difficulty then
+        Tried.difficulty = difficulty
+        wipe(Tried.parsed)
+    end
     wipe(Tried.world)
     wipe(Tried.stale)
     wipe(Tried.updated)
@@ -166,6 +173,16 @@ ns.On("UPDATE_SHAPESHIFT_FORM", Tried.FormChanged)
 Infos.OnPlayer("UNIT_LEVEL", Tried.Rethreshold)
 -- (a pet called or gone: Lone Wolf's, « p », OtherSources.lua)
 Infos.OnPlayer("UNIT_PET", Tried.Changed)
+-- (a house entered or left, where something worn counts outdoors alone: « o », Tried.Met, which says it was asked)
+function Tried.UnderTheSky()
+    if Tried.outdoors ~= nil and ns.Call(IsOutdoors) ~= Tried.outdoors then
+        Tried.outdoors = nil
+        Tried.Changed()
+    end
+end
+for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
+    ns.On(event, Tried.UnderTheSky)
+end
 -- (an aura's event: the auras it says were updated, its updateInfo's (UnitConstantsDocumentation's
 -- UnitAuraUpdateInfo), compared alone, Tried.Check: a buff's time renewed reads that buff alone, as the game's own
 -- aura frames read them (Blizzard_ManagedAuraContainer's ProcessUnitAuraUpdate); all of them where it says one came or
@@ -352,16 +369,21 @@ function Tried.PlayerAuras(filter, i)
         hidden = hidden + 1
     end
 end
--- The character's buffs then its debuffs, as the game gives them, kept for the pass; how many buffs, `helpful`.
+-- Whether the game hides them all now, out of a fight too (an encounter, a battleground's match: its
+-- RestrictedActions documentation): one hidden reads as one gone, so nothing is held against the cards meanwhile
+-- (Measure.lua, StatCheck.lua).
+function Tried.AurasHidden()
+    return ns.Plain(ns.Call(C_Secrets and C_Secrets.ShouldAurasBeSecret)) == true
+end
+-- The character's buffs then its debuffs, as the game gives them, kept for the pass.
 Tried.NONE = {}
 function Tried.ReadAuras()
-    auraWords = {}
+    Words.NewAuras()
     local list = {}
     for _, filter in ipairs(FILTERS) do
         for _, aura in Tried.PlayerAuras, filter, 0 do
             list[#list + 1] = aura
         end
-        list.helpful = list.helpful or #list
     end
     return list
 end
@@ -446,61 +468,27 @@ local function fixedPoints(fixed)
 end
 Stats.FixedPoints = fixedPoints
 
--- The figures an aura's own tooltip states, its text's line, as the game words it: { [figure] = true } and how many;
--- nil where the game gives none of it (its text hidden in a fight). A debuff's by the game's call for debuffs.
-local function auraSays(aura)
-    local instance = ns.Plain(aura.auraInstanceID)
-    if not instance or not C_TooltipInfo then
-        return nil
-    end
-    local said = auraWords[instance]
-    if said == nil then
-        local data
-        if ns.Plain(aura.isHarmful) then
-            data = ns.Plain(ns.Call(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, "player", instance))
-        else
-            data = ns.Plain(ns.Call(C_TooltipInfo.GetUnitBuffByAuraInstanceID, "player", instance))
-        end
-        local lines = type(data) == "table" and ns.Plain(data.lines)
-        local line = type(lines) == "table" and ns.Plain(lines[2])
-        local text = type(line) == "table" and ns.Plain(line.leftText)
-        if type(text) ~= "string" then
-            return nil
-        end
-        local found, n = {}, 0
-        for figure in text:gmatch("%d+[.,]?%d*") do
-            local v = tonumber((figure:gsub(",", ".")))
-            if v and not found[v] then
-                found[v], n = true, n + 1
-            end
-        end
-        said = { found = found, n = n }
-        auraWords[instance] = said
-    end
-    return said
-end
-
 -- An aura cast by another whose figure grows with its caster's level, the game giving none of it (Ikar 2026-12-02,
 -- in game: « Blessure infectée », 3 and a quarter a level, said +6 at his level 30 where its tooltip says « augmentés
 -- de 10 »): the caster's level isn't the character's. The data's figure at the character's level where its words state
--- it; else, for a spell of one effect whose words state one figure, that figure, as a talent's (talentValue); else
--- unknown, the mark in its place.
-local function heldAgainstWords(aura, v, count)
-    local said = auraSays(aura)
-    if said and said.found[math.abs(v)] then
-        return v
-    elseif said and said.n == 1 and count == 1 then
-        local only = next(said.found)
-        return v < 0 and -only or only
+-- it; else, for a spell of one effect whose words state one figure, that figure, as a talent's; else unknown, the mark
+-- in its place, and where its words are hidden (Words.lua).
+-- (one that adds up: what its stacks come to where they state it, or one stack's, `one`; never the only figure they
+-- state else, one stack's or all of them not known)
+local function heldAgainstWords(aura, v, count, one)
+    local said = Words.OfAura(aura)
+    if not said then
+        return nil
     end
-    -- (else unknown: the mark in its place)
-    return nil
+    return Words.Held(v, said, count == 1 and not one) or one and Words.Held(one, said) and v or nil
 end
 
 -- An aura's value for one of its spell's effects: AuraData's points, numbered by the spell's effects or by its auras
--- alone, which their count tells; when it gives none (or 0), the spell's own as the game's data has them, where they
--- are whoever casts it (an elixir's, a scroll's), held against the aura's own words where they grow with the level of
--- a caster the game says isn't the character (heldAgainstWords); nil else.
+-- alone, which their count tells; when it gives none (or 0: most auras, SpellMisc's Attributes_8 0x1000 alone sends
+-- them, the research of 2026-12-16), the spell's own as the game's data has them, where they are whoever casts it (an
+-- elixir's, a scroll's), times its stacks for one that adds up (Data/Effects.lua's STACKS: Sunder Armor's five had
+-- counted once till then), held against the aura's own words where they grow with the level of a caster the game says
+-- isn't the character (heldAgainstWords); nil else.
 local function pointOf(aura, count, auras, index, place, fixed)
     local points = ns.Plain(aura.points)
     local v
@@ -513,10 +501,12 @@ local function pointOf(aura, count, auras, index, place, fixed)
         v = ns.Plain(v)
     end
     if type(v) ~= "number" or v == 0 then
-        v = fixedPoints(fixed)
+        local one = fixedPoints(fixed)
+        local stacks = one and ns.STACKS and ns.STACKS[ns.Plain(aura.spellId)] and ns.Plain(aura.applications) or 1
+        v = one and one * (stacks > 1 and stacks or 1)
         if v and type(fixed) == "string" and fixed:find("@", 1, true)
             and ns.Plain(aura.isFromPlayerOrPlayerPet) == false then
-            v = heldAgainstWords(aura, v, count)
+            v = heldAgainstWords(aura, v, count, v ~= one and one or nil)
         end
     end
     return v
@@ -554,11 +544,14 @@ local function schoolsOf(mask)
 end
 
 -- How an aura's effect of this kind changes the value, if it does: one of a kind of attack's (melee, ranged, spells)
--- only the value of that kind, `channel` the one shown.
+-- only the value of that kind, `channel` the one shown; "base" by points of what the shares of the base raise (the
+-- items' own armour's).
 local function wayOf(spec, kind, channel)
     local flat = spec.flat and spec.flat[kind]
     if flat then
         return (flat == true or (channel ~= nil and flat:find(channel, 1, true) ~= nil)) and "flat" or nil
+    elseif spec.basePoints and spec.basePoints[kind] then
+        return "base"
     elseif spec.share and spec.share[kind] then
         return "share"
     elseif spec.baseShare and spec.baseShare[kind] then

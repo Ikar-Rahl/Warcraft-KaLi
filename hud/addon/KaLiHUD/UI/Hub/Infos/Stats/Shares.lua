@@ -22,9 +22,9 @@ local mergeRows = Shared.mergeRows
 function Tried.Tally(holder, what)
     local share, points, unknown = 1, 0, 0
     for _, e in ipairs((tallyWith(holder, what))) do
-        if type(e.points) == "number" and not e.next and not e.idle then
+        if type(e.points) == "number" and not e.idle then
             share, points = share * (1 + e.points / 100), points + e.points
-        elseif not e.next and not e.idle and not e.other then
+        elseif not e.idle and not e.other then
             unknown = unknown + 1
         end
     end
@@ -174,11 +174,7 @@ function Tried.DualCard(data, s, tried)
             if what then
                 for _, e in ipairs((tallyWith(holder, nil))) do
                     if e.other then
-                        -- (the reading kept, copied before adding to it: tallyWith)
-                        if not list.copied then
-                            list = { unpack(list) }
-                            list.copied = true
-                        end
+                        list = Tried.Copied(list)
                         list[#list + 1] = e
                     end
                 end

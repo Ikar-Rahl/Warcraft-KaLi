@@ -185,10 +185,13 @@ UnitPowerMax, GetManaRegen, GetManaRegenFromSpirit = powerMax, manaRegen, manaSp
 F.itemStats[1] = nil
 
 -- the health's: the spirit's 15 standing, 20 seated (asked), 0 in a fight; Demon Skin's +5 in each; eating's 17
--- seated alone; Renew's 41 every 3 s (68) in each, its rhythm under it; nothing left; the totals 88, 110 and 73
+-- seated alone, in the game's figure, which is the seated one then (20, 5 and 17 in 5 s: the probe's measures of
+-- « Nourriture »), so not under what it doesn't count; Renew's 41 every 3 s (68) in each, there, its rhythm under it;
+-- nothing left; the totals 88, 110 and 73
 local healthRegen, healthSpirit = GetHealthRegen, GetHealthRegenFromSpirit
+local outside, within = 8.4, 1
 GetHealthRegen = function()
-    return 4, 1
+    return outside, within
 end
 GetHealthRegenFromSpirit = function()
     return 4, 0
@@ -203,17 +206,83 @@ local health = row(lines, L.STAT_COL_STANDING, L.STAT_COL_SEATED, L.STAT_COL_FIG
     and row(lines, "Rénovation", "+68", "+68", "+68") and row(lines, string.format(L.STAT_RHYTHM, "41", "3"))
     and row(lines, L.STAT_TOTAL, "88", "110", "73") and not t:find(L.STAT_OTHER, 1, true)
     and t:find(L.STAT_SEATED, 1, true) and t:find(string.format(L.STAT_GAME_FIGURE, "5 (20)"), 1, true)
-expect(health and line("HEALTH_REGEN"):find("73 (88)", 1, true),
+local eaten, beside = t:find("Nourriture", 1, true), t:find(L.STAT_EXTRA, 1, true)
+expect(health and eaten and beside and eaten < beside and line("HEALTH_REGEN"):find("73 (88)", 1, true),
     "the health's regeneration isn't a table of its states, eating seated alone, a HoT on its rhythm: " .. t .. " / "
     .. line("HEALTH_REGEN"))
--- the troll's Regeneration: 20 % more standing and seated, 20 % kept in a fight (3)
-F.auras.HELPFUL[1], F.auras.HELPFUL[2], F.auras.HELPFUL[3] = { name = "Régénération", spellId = 20555,
-    points = { 20, 20 } }, nil, nil
+-- (the figure the game gave, by what the character did when it last worked it out: the card the same, nothing left)
+local function stood(a, b, what)
+    outside, within = a, b
+    refresh()
+    local text, shown = hover("HEALTH_REGEN")
+    return expect(row(shown, spirit, "15", "20", "0") and row(shown, L.STAT_TOTAL, "20", "25", "5")
+        and not text:find(L.STAT_OTHER, 1, true) and not text:find(L.STAT_ADDON_ERROR, 1, true),
+        "the health's regeneration " .. what .. " isn't the standing one: " .. text)
+end
+F.auras.HELPFUL[2], F.auras.HELPFUL[3] = nil, nil
+stood(4, 1, "standing")
+stood(5, 1, "seated")
+stood(1, 1, "just out of a fight")
+-- (a meal begun standing, the game's figure worked out before one sits: what is eaten in it, the spirit's standing)
+F.auras.HELPFUL[2] = { name = "Nourriture", spellId = 433, points = { 17 } }
+outside = 7.4
 refresh()
 t, lines = hover("HEALTH_REGEN")
-expect(row(lines, "Régénération", "+" .. Percent(0.2), "+" .. Percent(0.2),
-    Percent(0.2) .. " (+3)"), "a share kept in a fight isn't in its column: " .. t)
-F.auras.HELPFUL[1] = nil
+expect(row(lines, spirit, "15", "20", "0") and row(lines, L.STAT_TOTAL, "20", "42", "5")
+    and not t:find(L.STAT_OTHER, 1, true) and not t:find(L.STAT_ADDON_ERROR, 1, true),
+    "a meal begun standing is taken for the spirit's: " .. t)
+F.auras.HELPFUL[2] = nil
+-- (what nothing explains is still said, and the question of which it is never hides it: 3 more standing, then seated)
+outside = 4.6
+refresh()
+local stands = hover("HEALTH_REGEN")
+outside = 5.6
+refresh()
+local sits = hover("HEALTH_REGEN")
+expect(stands:find(L.STAT_OTHER .. "\n+3", 1, true) and sits:find(L.STAT_OTHER .. "\n+3", 1, true),
+    "what nothing explains of the health's regeneration isn't said: " .. stands .. " / " .. sits)
+-- (a meal tried: its 21 seated alone, under what gives it, as the one being eaten)
+outside, within = 4, 1
+F.auras.HELPFUL[1] = { name = "Peau de démon", spellId = 696, points = { 120, 5 } }
+refresh()
+local health
+for _, s in ipairs(Stats.LIST) do
+    health = s.key == "HEALTH_REGEN" and s or health
+end
+local fasting = Stats.RegenTable(health, {}, nil)
+local meal = Stats.RegenTable(health, {}, { uses = { 433 }, name = "Pain" })
+expect(fasting and meal and meal.totals.seat == fasting.totals.seat + 21 and meal.totals.stand == fasting.totals.stand
+    and meal.totals.fight == fasting.totals.fight, "a meal tried isn't its health seated alone: "
+    .. tostring(fasting and fasting.totals.seat) .. " / " .. tostring(meal and meal.totals.seat))
+-- the troll's Regeneration: 20 % more standing and seated (18 and 24), 20 % kept in a fight (3)
+F.auras.HELPFUL[1], F.auras.HELPFUL[2], F.auras.HELPFUL[3] = { name = "Régénération", spellId = 20555,
+    points = { 20, 20 } }, nil, nil
+for _, a in ipairs({ 3.6, 4.8 }) do
+    outside, within = a, 0.6
+    refresh()
+    t, lines = hover("HEALTH_REGEN")
+    expect(row(lines, "Régénération", "+" .. Percent(0.2), "+" .. Percent(0.2), Percent(0.2) .. " (+3)")
+        and row(lines, L.STAT_TOTAL, "18", "24", "3"), "a share kept in a fight isn't in its column: " .. t)
+end
+-- (beside a trinket's buff that keeps all of it: 15 and 3, the health's not held at 100 % as the mana's is)
+F.auras.HELPFUL[2] = { name = "Esprit", spellId = 1321504, points = { 25, 100 } }
+outside, within = 3.6, 3.6
+refresh()
+t, lines = hover("HEALTH_REGEN")
+expect(row(lines, "Régénération", "+" .. Percent(0.2), "+" .. Percent(0.2), Percent(0.2) .. " (+3)")
+    and row(lines, "Esprit", "–", "–", Percent(1) .. " (+15)") and row(lines, L.STAT_TOTAL, "18", "24", "18"),
+    "the shares of the health kept in a fight are held at all of it: " .. t)
+F.auras.HELPFUL[1], F.auras.HELPFUL[2] = nil, nil
+-- (one that slows and heals, the game's debuff: its 5,000 every 2 s as a buff's)
+do
+    local harmful = F.auras.HARMFUL[1]
+    F.auras.HARMFUL[1] = { name = "Appareil", spellId = 462467, points = { 5000, -90 }, isHarmful = true }
+    refresh()
+    t, lines = hover("HEALTH_REGEN")
+    F.auras.HARMFUL[1] = harmful
+    local every = "+" .. Number(12500)
+    expect(row(lines, "Appareil", every, every, every), "what a debuff heals every few seconds isn't said: " .. t)
+end
 GetHealthRegen, GetHealthRegenFromSpirit = healthRegen, healthSpirit
 refresh()
 

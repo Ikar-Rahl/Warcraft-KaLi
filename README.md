@@ -52,6 +52,11 @@ Needs Python 3.13, and Lua 5.1 through lupa, installed locally:
   the game blocked (`gameWarnings`) and the last in-game test run (`lastTests`); read them there. An answer the fake
   invented has hidden a defect each time: when the game's records or Blizzard's source say otherwise, the fake changes
   first, then the code.
+- **The game moves on:** `python -I tools/kali/fresh.py` says what the addons' data is behind: the game's build, the
+  servers' corrections since. Every whole run says it too, and `tools/release.py` prepares no release of an addon that
+  is behind without being told to.
+- **Mistakes are kept:** [MISTAKES.md](MISTAKES.md) has each one, why nothing said so, and the test that says so now;
+  the suite checks that the test is still there. What to do with the next is a recipe of [AGENTS.md](AGENTS.md).
 - **In the game:** `tools\link_addons.cmd` links the nine folders into `Interface\AddOns` (`unlink`, `relink`). Edits
   then show after `/reload`.
 

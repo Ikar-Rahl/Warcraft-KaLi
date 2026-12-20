@@ -174,6 +174,25 @@ function M:Info(spell)
     return info
 end
 
+-- What a craft takes, { { item, count } }: the game's own answer, kept for the session; the data's (info.reagents) till
+-- it gives one, asked again after a change. Read, not changed. What finds recipes (the search, « Utilisé dans ») reads
+-- the data's: a call of the game's for each recipe, at each search, for an item in twenty-six swapped.
+function M:Reagents(spell)
+    local info = self:Info(spell)
+    if not info then
+        return EMPTY
+    end
+    if info.live then
+        return info.live
+    end
+    local asked = store(self, "reagents")
+    if not asked[spell] then
+        asked[spell] = true
+        info.live = self.game:Reagents(spell)
+    end
+    return info.live or info.reagents
+end
+
 -- The recipe's name as the professions window gives it, or what it makes, or its number. One the game gave is kept
 -- (a list sorted by name asks for each name at each comparison); its number alone isn't, so a name that loads later
 -- is read then.
@@ -829,11 +848,11 @@ end
 
 -- Every reagent in the current character's bags and bank, as the game counts them.
 function M:Makeable(spell)
-    local info = self:Info(spell)
-    if not info or #info.reagents == 0 then
+    local reagents = self:Reagents(spell)
+    if #reagents == 0 then
         return false
     end
-    for _, r in ipairs(info.reagents) do
+    for _, r in ipairs(reagents) do
         if (self.game:ItemCount(r[1]) or 0) < r[2] then
             return false
         end

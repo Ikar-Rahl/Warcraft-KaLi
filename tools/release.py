@@ -13,6 +13,11 @@ the local reference copies, so they are run here before the tag, not on GitHub.
 
     python -I tools/release.py quest-0.9.1 --dry-run   all but the uploads, from the working tree, no tag needed:
                                                        the zip in a folder of its own, the changelog and the summary
+
+A dry run stops where the addon is behind the game on this machine (tools/kali/fresh.py: a newer build, a table not made
+again, corrections the servers sent), and says what is behind in the other two: told to Ikar first, who may want it in or
+not; --behind goes on with it known. (KaLi HUD 0.9.10 went out with the tables of the build before, and nobody said so
+until Ikar asked: MISTAKES.md, 2026-12-15.)
 """
 import json
 import os
@@ -228,6 +233,13 @@ def main():
     lines = [f"## {title}", "", f"- {count} files, `{archive.name}`, {kind}, Forever {', '.join(names)}"]
 
     if dry:
+        from kali import fresh  # (the game's own files: none where GitHub runs this)
+        behind = fresh.behind()
+        mine = [text for of, text in behind if of in (key, None)]
+        if mine and "--behind" not in sys.argv:
+            fail(f"{title} would go out behind the game:\n  " + "\n  ".join(mine)
+                 + "\nTo tell Ikar before the tag; --behind goes on with it known.")
+        lines += [f"- Behind the game{'' if of in (key, None) else ', not in this release'}: {text}" for of, text in behind]
         lines.append(f"- Dry run: nothing uploaded. The zip: `{archive}`")
         published = RELEASES / f"{addon}-{version}" / archive.name
         if published.exists():

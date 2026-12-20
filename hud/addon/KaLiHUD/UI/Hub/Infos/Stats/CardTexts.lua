@@ -56,11 +56,9 @@ end
 local MISTAKE = { 1, 0.125, 0.125 }
 local function sourceRows(s, list, lower)
     local rows, stands, gear, sets, rest, items = {}, {}, {}, {}, {}, 0
-    local nexts = {}
+    local nexts = list.nexts or Tried.NONE
     for _, e in ipairs(list) do
-        if e.next then
-            nexts[#nexts + 1] = e
-        elseif e.base and e.item then
+        if e.base and e.item then
             gear[#gear + 1] = e
             items = items + 1
         elseif e.base then

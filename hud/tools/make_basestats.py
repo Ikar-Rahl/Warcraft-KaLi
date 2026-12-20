@@ -41,6 +41,12 @@ OFFSETS = {1: (0, 0, 0, 0, 0), 2: (3, -3, 2, -3, 3), 3: (2, -4, 3, -1, -1), 4: (
 # the offsets read from Forever's sheets, not the original game's
 READ = (95, 96)
 LEVELS = 60
+# The classes whose base health isn't the original game's in Forever: 1 more at level 1, 10 more at each level after.
+# The mage's read by the probe at nine levels, 1 to 10 (32, 47, 52, 67, 82, 102, 117, 132, 137: the game's figure less
+# its stamina's); the priest's at 60 alone, in the logs wowsims/forever reads (1,397 for the table's 1,387; the mage's
+# 1,370 for its 1,360), its first levels' row the mage's: taken the same at each level. The seven others are the
+# table's at 60 in the same logs, the shaman's at 26 and 28 to 30 in the probe.
+MORE_HEALTH = {"MAGE": (1, 10), "PRIEST": (1, 10)}
 
 
 def curves():
@@ -65,10 +71,12 @@ def curves():
 
 def health():
     """Each class's base health at levels 1 to 60, the original game's own (MaNGOS Zero's `player_classlevelstats`,
-    kept beside the attributes' as basestats/player_classlevelstats.sql): a class's alone, no race's (Ikar 2026-11-24:
-    "why mana and health are not broken by race, class and profession like the rest"). Checked against Forever: a
-    level 26 dwarf shaman's 767 with 510 of its stamina leaves 257, the table's (Ikar's card of 2026-11-23). Forever's
-    data has the mana's own table (Data/Effects.lua's BASE_MANA), not the health's."""
+    kept beside the attributes' as basestats/player_classlevelstats.sql), but where Forever says otherwise
+    (MORE_HEALTH): a class's alone, no race's (Ikar 2026-11-24: "why mana and health are not broken by race, class and
+    profession like the rest"). Checked against Forever: a level 26 dwarf shaman's 767 with 510 of its stamina leaves
+    257, the table's (Ikar's card of 2026-11-23); the probe's bases, hud/tools/measures.json. CMaNGOS's table is the
+    same: two references that agree were both wrong of the mage. Forever's data has the mana's own table
+    (Data/Effects.lua's BASE_MANA), not the health's."""
     rows = {}
     pattern = r"\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)"
     for m in re.finditer(pattern, HEALTH_SOURCE.read_text(encoding="utf-8")):
@@ -76,7 +84,11 @@ def health():
         rows.setdefault(CLASSES[cls], {})[level] = hp
     for cls, levels in rows.items():
         assert sorted(levels) == list(range(1, LEVELS + 1)), cls
-    return {cls: [levels[n] for n in range(1, LEVELS + 1)] for cls, levels in rows.items()}
+    out = {}
+    for cls, levels in rows.items():
+        first, after = MORE_HEALTH.get(cls, (0, 0))
+        out[cls] = [levels[n] + (first if n == 1 else after) for n in range(1, LEVELS + 1)]
+    return out
 
 
 def build():
@@ -99,7 +111,8 @@ def build():
     for cls in sorted(classes):
         text = ";".join(",".join(map(str, five)) for five in classes[cls])
         out.append(f'        {cls} = "{text}",')
-    out += ["    },", "    -- each class's base health at levels 1 to 60, the original game's (player_classlevelstats)",
+    out += ["    },", "    -- each class's base health at levels 1 to 60, the original game's (player_classlevelstats), the",
+            "    -- mage's and the priest's as Forever says them (1 more at level 1, 10 more after)",
             "    health = {"]
     for cls, levels in sorted(health().items()):
         out.append(f'        {cls} = "{",".join(map(str, levels))}",')

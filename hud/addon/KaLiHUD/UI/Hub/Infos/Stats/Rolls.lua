@@ -439,7 +439,7 @@ function Rolls.Taken(me, foe, into)
     local crushChance = 0
     local past = skill - min(have, most)
     if not foe.player and past >= R.ENEMY.crushFrom then
-        crushChance = chance(past * 2 - R.ENEMY.crushFrom)
+        crushChance = chance(past * R.ENEMY.crush[1] - R.ENEMY.crush[2])
     end
     local crush = min(crushChance, max(0, 100 - avoided - crit))
     local avoidFrom = over ~= 0 and "AVOID" or "SHEET"

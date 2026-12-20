@@ -21,6 +21,17 @@ local function flat(t)
     return (t:gsub("\n", " | "))
 end
 
+-- the card as wide as its head needs (the review of 2026-11-19: a weapon's damage and its changes, longer than a column,
+-- ran into its name; the smoke's card of it has more columns than that since): a head longer than its one column
+do
+    local title, value, detail = ("Main droite "):rep(5), ("41 - 64 "):rep(3), ("(32 - 56 +4) "):rep(4)
+    ns.StatCard.Show(UIParent, { title = title, value = value, detail = detail,
+        sources = { { left = "Objet 16", right = "32 - 56" } } })
+    local needs, width = (#title + #value + #detail) * 6, KaLiHUDStatCard:GetWidth()
+    ns.StatCard.Hide()
+    expect(width >= needs, "a card is narrower than its head: " .. width .. " for " .. needs)
+end
+
 -- the cards that had their « À savoir » on the left (Ikar 2026-11-27: "some stats don't follow the design with the a
 -- savoir in the middle, source on the left"): a weapon's damage and the damage a second, their sources first (the
 -- weapon's own, the attack power's), the thorns at 0 « Aucune »

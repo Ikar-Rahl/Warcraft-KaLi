@@ -83,26 +83,14 @@ local GIVES = {
         end
         return list
     end,
-    -- standing, as the sheet takes it: three quarters of the spirit's health; what the spirit tried would give of it an
-    -- estimate, the game's question after it (Tried.HealthFromSpirit; alone for a class the original server hasn't),
-    -- the mana's followed (Tried.ManaFromSpirit)
+    -- standing, as the sheet takes it: three quarters of the spirit's health; both with the spirit tried
+    -- (Tried.HealthFromSpirit, Tried.ManaFromSpirit)
     SPIRIT = function()
         local list = {}
-        -- both figures stand on the spirit, the mana's or not: a change of it that can't be said is their question
-        -- (the review of 2026-11-26: a class without mana had its health said as it is under such a buff)
-        if Tried.leaned then
-            Tried.leaned[5] = true
-        end
         local health = Tried.HealthFromSpirit()
-        local caption = G("ITEM_MOD_HEALTH_REGEN_SHORT", "Health per 5 sec.")
         -- (cut to a whole as the sheet's « %d » writes them, the regenerations' cards the same)
-        local figure, guess = whole(health and floor(health * 0.75 * 5 + 1e-6)), Tried.SpiritGuess(Tried.would)
-        if guess == "unknown" or (guess and not figure) then
-            figure = ask(L.STAT_WHY_SPIRIT)
-        elseif guess then
-            figure = figure .. " " .. ask(L.STAT_WHY_SPIRIT)
-        end
-        tile(list, figure, caption)
+        tile(list, whole(health and floor(health * 0.75 * 5 + 1e-6)),
+            G("ITEM_MOD_HEALTH_REGEN_SHORT", "Health per 5 sec."))
         if hasMana() then
             local manaOf = Tried.ManaFromSpirit()
             tile(list, whole(manaOf and floor(manaOf * 5 + 1e-6)), G("MANA_REGEN", "Mana Regen"))

@@ -113,6 +113,8 @@ BREAKS = [
      'PLACE_WAYPOINT = "Poner una marca de mapa",'),
     ("languages: a German profession's name left out", "recipe/addon/KaLiRecipe/Data/Recipes.lua",
      '        [185] = "Kochkunst",\n', ""),
+    ("data: a reagent taken out of a recipe, kept with none of it", "recipe/addon/KaLiRecipe/Data/Recipes.lua",
+     "249409, 4, 3182, 8, 2842, 2 },\n", "249409, 4, 3182, 8, 2842, 2, 11082, 0 },\n", "test:static@data"),
     # Quest rewards as the rest (Ikar, 2026-11-15: "same behaviour as the rest, sound, log line, harden the logic ... an
     # icon ... with quest giver, and zone")
     ("quest: an offer's recipe without its line and sound", SCAN,
@@ -292,4 +294,15 @@ BREAKS = [
     ("used in: what a profession leaves out not said under it", TOOLTIPS,
      "        if #list > give[skill] then\n", "        if false then\n", "test:tests"),
     ("used in: the lines left after one round never given", TOOLTIPS, "                more = true\n", "", "test:tests"),
+    # What a craft takes, the game's own answer (2026-12-15: Blizzard's corrections of December, some in no table)
+    ("corrections: the page's reagents the data's", DETAIL, "    local reagents = m:Reagents(spell)\n", "    local reagents = info.reagents\n", "test:restart"),
+    ("corrections: the cost the data's", DETAIL, "    local reagents = ns.book:Reagents(info.spell)\n", "    local reagents = info.reagents\n", "test:restart"),
+    ("corrections: « makeable » by the data's", MODEL, "    local reagents = self:Reagents(spell)\n", "    local reagents = self:Info(spell).reagents\n", "test:tests"),
+    ("corrections: never asked again", MODEL, '    local asked = store(self, "reagents")\n', "    self.askedOnce = self.askedOnce or {}\n    local asked = self.askedOnce\n", "test:tests"),
+    ("corrections: asked at each reading", MODEL, "        asked[spell] = true\n", "", "test:tests"),
+    ("corrections: an answer not whole taken", GAME, "            if not (ns.DB.IsID(item) and ns.Finite(count) and count > 0) then\n                return nil\n            end\n            out[#out + 1] = { item, count }\n", "            if item then\n                out[#out + 1] = { item, count }\n            end\n", "test:restart"),
+    ("corrections: a required slot of another kind left out unsaid", GAME, "        elseif slot.required then\n            return nil\n", "", "test:restart"),
+    ("corrections: an optional slot a reagent", GAME, "        if slot.reagentType == Enum.CraftingReagentType.Basic then\n", "        if slot.reagentType then\n", "test:restart"),
+    ("corrections: one said wrong by the API check", CHECK, "                corrected = corrected + (SelfCheck.SameReagents(game, info.reagents) and 0 or 1)\n", "                wrong[#wrong + 1] = not SelfCheck.SameReagents(game, info.reagents) and tostring(spell) or nil\n", "test:restart"),
+    ("corrections: reagents it can't read not said by the API check", CHECK, "            elseif #info.reagents > 0 and #(s.reagentSlotSchematics or {}) > 0 then\n", "            elseif false then\n", "test:restart"),
 ]

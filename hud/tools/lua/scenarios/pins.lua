@@ -71,14 +71,13 @@ for _, s in ipairs(ns.Stats.LIST) do
         click(s.key)
     end
 end
-local leftmost = a and a[1] or 0
+-- (wholly: a wide card's own place can begin left of the first's without a column there)
+local toTheLeft = false
 for _, s in ipairs(ns.Stats.LIST) do
     local e = at(s.key)
-    if e then
-        leftmost = math.min(leftmost, e[1])
-    end
+    toTheLeft = toTheLeft or (a and e and e[3] <= a[1]) or false
 end
-expect(a and leftmost < a[1], "with the right full, no card kept open goes to the left of the first")
+expect(toTheLeft, "with the right full, no card kept open goes to the left of the first")
 Card.Unpin()
 expect(not Card.Pinned(), "the cards kept open aren't all shut by Unpin")
 
@@ -111,7 +110,7 @@ end
 expect(not lit, "the hover's card has rows to hover")
 -- a talent's row, its own tooltip at its rank
 F.spellNames[13712] = "Esquive"
-F.talents = { { spell = 13712, rank = 2, ranks = 3 } }
+F.talents = { { spell = 13712, rank = 2, ranks = 5 } }
 F.Fire("TRAIT_CONFIG_UPDATED", 1)
 F.RunTimers()
 click("DODGE")

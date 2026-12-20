@@ -1,0 +1,960 @@
+{
+ "build": 71542,
+ "push": 115195,
+ "reads": {
+  "CurvePoint": [
+   "ID",
+   "CurveID",
+   "Pos_0",
+   "Pos_1"
+  ],
+  "ItemEffect": [
+   "ID",
+   "SpellID",
+   "TriggerType"
+  ],
+  "ItemSet": [
+   "ID",
+   "RequiredSkill",
+   "RequiredSkillRank"
+  ],
+  "ItemSetSpell": [
+   "ID",
+   "SpellID",
+   "ItemSetID",
+   "Threshold"
+  ],
+  "ItemXItemEffect": [
+   "ID",
+   "ItemEffectID",
+   "ItemID"
+  ],
+  "PlayerExpectedStat": [
+   "ID",
+   "ClassID",
+   "ContentSetID",
+   "Level",
+   "BaseMana"
+  ],
+  "SkillLine": [
+   "ID",
+   "DisplayName_lang"
+  ],
+  "SkillLineAbility": [
+   "ID",
+   "Spell"
+  ],
+  "Spell": [
+   "ID",
+   "Description_lang",
+   "AuraDescription_lang"
+  ],
+  "SpellAuraOptions": [
+   "ID",
+   "SpellID",
+   "DifficultyID",
+   "CumulativeAura"
+  ],
+  "SpellAuraRestrictions": [
+   "ID",
+   "SpellID",
+   "DifficultyID",
+   "CasterAuraState",
+   "CasterAuraSpell",
+   "CasterAuraType",
+   "TargetAuraState",
+   "TargetAuraSpell",
+   "TargetAuraType",
+   "ExcludeCasterAuraState",
+   "ExcludeCasterAuraSpell",
+   "ExcludeCasterAuraType",
+   "ExcludeTargetAuraState",
+   "ExcludeTargetAuraSpell",
+   "ExcludeTargetAuraType"
+  ],
+  "SpellCastingRequirements": [
+   "ID",
+   "SpellID",
+   "RequiredAreasID"
+  ],
+  "SpellClassOptions": [
+   "ID",
+   "SpellID",
+   "SpellClassSet",
+   "SpellClassMask_0",
+   "SpellClassMask_1",
+   "SpellClassMask_2",
+   "SpellClassMask_3"
+  ],
+  "SpellEffect": [
+   "ID",
+   "SpellID",
+   "DifficultyID",
+   "EffectIndex",
+   "EffectAura",
+   "EffectMiscValue_0",
+   "EffectMiscValue_1",
+   "EffectBasePointsF",
+   "EffectRealPointsPerLevel",
+   "ScalingClass",
+   "Coefficient",
+   "EffectSpellClassMask_0",
+   "EffectSpellClassMask_1",
+   "EffectSpellClassMask_2",
+   "EffectSpellClassMask_3",
+   "ImplicitTarget_0",
+   "ImplicitTarget_1",
+   "EffectTriggerSpell",
+   "EffectAuraPeriod",
+   "EffectPointsPerResource",
+   "Variance",
+   "EffectAttributes"
+  ],
+  "SpellEquippedItems": [
+   "ID",
+   "SpellID",
+   "EquippedItemClass",
+   "EquippedItemSubclass",
+   "EquippedItemInvTypes"
+  ],
+  "SpellItemEnchantment": [
+   "ID",
+   "Name_lang",
+   "Effect_0",
+   "Effect_1",
+   "Effect_2",
+   "EffectArg_0",
+   "EffectArg_1",
+   "EffectArg_2",
+   "EffectPointsMin_0",
+   "EffectPointsMin_1",
+   "EffectPointsMin_2"
+  ],
+  "SpellLevels": [
+   "ID",
+   "SpellID",
+   "DifficultyID",
+   "SpellLevel",
+   "BaseLevel",
+   "MaxLevel"
+  ],
+  "SpellMisc": [
+   "ID",
+   "SpellID",
+   "DifficultyID",
+   "Attributes_0",
+   "Attributes_1",
+   "Attributes_2",
+   "Attributes_3",
+   "Attributes_4",
+   "Attributes_5",
+   "Attributes_6",
+   "Attributes_7",
+   "Attributes_8",
+   "Attributes_9",
+   "Attributes_10",
+   "Attributes_11",
+   "Attributes_12",
+   "Attributes_13",
+   "Attributes_14",
+   "Attributes_15",
+   "Attributes_16"
+  ],
+  "SpellName": [
+   "ID",
+   "Name_lang"
+  ],
+  "SpellShapeshift": [
+   "ID",
+   "SpellID",
+   "ShapeshiftMask_0",
+   "ShapeshiftMask_1",
+   "ShapeshiftExclude_0",
+   "ShapeshiftExclude_1"
+  ],
+  "TraitDefinition": [
+   "ID",
+   "SpellID"
+  ],
+  "TraitDefinitionEffectPoints": [
+   "ID",
+   "TraitDefinitionID",
+   "EffectIndex",
+   "CurveID",
+   "OperationType"
+  ],
+  "TraitNode": [
+   "ID"
+  ],
+  "TraitNodeEntry": [
+   "ID",
+   "TraitDefinitionID"
+  ],
+  "TraitNodeXTraitNodeEntry": [
+   "ID",
+   "TraitNodeID",
+   "TraitNodeEntryID"
+  ]
+ },
+ "tables": {
+  "CurvePoint": {
+   "gone": [],
+   "set": {
+    "364811": {
+     "Pos_1": "-5"
+    },
+    "364812": {
+     "Pos_1": "-10"
+    },
+    "375959": {
+     "Pos_1": "-15"
+    },
+    "376231": {
+     "CurveID": "129628",
+     "ID": "376231",
+     "Pos_0": "1",
+     "Pos_1": "-5"
+    },
+    "376232": {
+     "CurveID": "129628",
+     "ID": "376232",
+     "Pos_0": "2",
+     "Pos_1": "-10"
+    },
+    "376233": {
+     "CurveID": "129628",
+     "ID": "376233",
+     "Pos_0": "3",
+     "Pos_1": "-15"
+    }
+   }
+  },
+  "Spell": {
+   "gone": [],
+   "set": {
+    "1336600": {
+     "AuraDescription_lang": "",
+     "Description_lang": "",
+     "ID": "1336600"
+    },
+    "1336640": {
+     "AuraDescription_lang": "",
+     "Description_lang": "",
+     "ID": "1336640"
+    }
+   }
+  },
+  "SpellAuraOptions": {
+   "gone": [
+    133932,
+    133940
+   ],
+   "set": {}
+  },
+  "SpellAuraRestrictions": {
+   "gone": [
+    24758
+   ],
+   "set": {}
+  },
+  "SpellEffect": {
+   "gone": [],
+   "set": {
+    "1254476": {
+     "EffectBasePointsF": "67.5"
+    },
+    "1254602": {
+     "EffectBasePointsF": "144.5"
+    },
+    "1267807": {
+     "EffectBasePointsF": "4.8"
+    },
+    "1267809": {
+     "EffectAuraPeriod": "2000"
+    },
+    "1269077": {
+     "EffectSpellClassMask_1": "36864"
+    },
+    "1269078": {
+     "EffectSpellClassMask_1": "36864"
+    },
+    "1273645": {
+     "EffectBasePointsF": "4.48"
+    },
+    "1273646": {
+     "EffectBasePointsF": "25.2"
+    },
+    "1273702": {
+     "EffectBasePointsF": "189"
+    },
+    "1273703": {
+     "EffectBasePointsF": "20"
+    },
+    "1280851": {
+     "EffectBasePointsF": "3.672"
+    },
+    "1281381": {
+     "EffectBasePointsF": "100"
+    },
+    "1281524": {
+     "EffectBasePointsF": "24"
+    },
+    "1281526": {
+     "EffectBasePointsF": "195"
+    },
+    "1281561": {
+     "EffectBasePointsF": "32"
+    },
+    "1282181": {
+     "EffectBasePointsF": "4.8"
+    },
+    "1282183": {
+     "EffectBasePointsF": "51"
+    },
+    "1282932": {
+     "EffectBasePointsF": "65"
+    },
+    "1283198": {
+     "EffectBasePointsF": "80"
+    },
+    "1283484": {
+     "EffectBasePointsF": "80"
+    },
+    "1283642": {
+     "EffectBasePointsF": "35"
+    },
+    "1284010": {
+     "EffectBasePointsF": "35"
+    },
+    "1284848": {
+     "EffectBasePointsF": "40.5"
+    },
+    "1284872": {
+     "EffectAuraPeriod": "3000"
+    },
+    "1286043": {
+     "EffectBasePointsF": "36"
+    },
+    "1286269": {
+     "EffectBasePointsF": "39"
+    },
+    "1286297": {
+     "EffectBasePointsF": "52.5"
+    },
+    "1286318": {
+     "EffectAuraPeriod": "15000"
+    },
+    "1293403": {
+     "EffectBasePointsF": "93.75"
+    },
+    "1305820": {
+     "EffectBasePointsF": "56.25"
+    },
+    "1305834": {
+     "EffectBasePointsF": "24.5"
+    },
+    "1306457": {
+     "EffectBasePointsF": "31.5"
+    },
+    "1307245": {
+     "EffectBasePointsF": "35"
+    },
+    "1307350": {
+     "EffectAuraPeriod": "3000",
+     "EffectBasePointsF": "27"
+    },
+    "1307351": {
+     "EffectBasePointsF": "-25"
+    },
+    "1307355": {
+     "EffectBasePointsF": "30.5"
+    },
+    "1307364": {
+     "EffectAuraPeriod": "3000"
+    },
+    "1307370": {
+     "EffectBasePointsF": "243"
+    },
+    "1307371": {
+     "EffectBasePointsF": "5"
+    },
+    "1308695": {
+     "EffectBasePointsF": "75"
+    },
+    "1310271": {
+     "EffectBasePointsF": "100"
+    },
+    "1310354": {
+     "EffectBasePointsF": "60000"
+    },
+    "1310358": {
+     "EffectBasePointsF": "60"
+    },
+    "1312306": {
+     "EffectBasePointsF": "210"
+    },
+    "1312307": {
+     "EffectBasePointsF": "51.6375"
+    },
+    "1312311": {
+     "EffectBasePointsF": "7.65"
+    },
+    "1312433": {
+     "EffectBasePointsF": "68"
+    },
+    "1312451": {
+     "EffectBasePointsF": "49"
+    },
+    "1312541": {
+     "EffectBasePointsF": "201.5"
+    },
+    "1313050": {
+     "EffectBasePointsF": "35.5"
+    },
+    "1313547": {
+     "EffectBasePointsF": "4.125"
+    },
+    "1313663": {
+     "EffectBasePointsF": "32"
+    },
+    "1314270": {
+     "EffectBasePointsF": "0.81"
+    },
+    "1314322": {
+     "EffectBasePointsF": "37.5"
+    },
+    "1315106": {
+     "EffectAuraPeriod": "1000"
+    },
+    "1316041": {
+     "EffectBasePointsF": "36"
+    },
+    "1316255": {
+     "EffectBasePointsF": "66.5"
+    },
+    "1316646": {
+     "EffectBasePointsF": "9.75"
+    },
+    "1317855": {
+     "EffectBasePointsF": "12"
+    },
+    "1321316": {
+     "EffectBasePointsF": "40"
+    },
+    "1322367": {
+     "EffectAuraPeriod": "2000"
+    },
+    "1325685": {
+     "EffectBasePointsF": "27"
+    },
+    "1326169": {
+     "EffectBasePointsF": "15"
+    },
+    "1327598": {
+     "EffectBasePointsF": "52"
+    },
+    "1328756": {
+     "EffectBasePointsF": "36"
+    },
+    "1332078": {
+     "EffectBasePointsF": "45"
+    },
+    "1333085": {
+     "EffectBasePointsF": "27"
+    },
+    "1333533": {
+     "EffectBasePointsF": "4"
+    },
+    "1333619": {
+     "EffectBasePointsF": "15"
+    },
+    "1337850": {
+     "EffectBasePointsF": "150"
+    },
+    "1337858": {
+     "EffectBasePointsF": "150"
+    },
+    "1342063": {
+     "EffectBasePointsF": "17"
+    },
+    "1347793": {
+     "EffectBasePointsF": "54"
+    },
+    "1358012": {
+     "EffectBasePointsF": "200"
+    },
+    "1371241": {
+     "EffectBasePointsF": "2.1675"
+    },
+    "1371278": {
+     "EffectBasePointsF": "174"
+    },
+    "1371559": {
+     "EffectBasePointsF": "24.49106"
+    },
+    "1371560": {
+     "EffectBasePointsF": "35.75797"
+    },
+    "1377868": {
+     "EffectBasePointsF": "-50"
+    },
+    "1377876": {
+     "EffectBasePointsF": "42"
+    },
+    "1379896": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "0",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "0",
+     "EffectIndex": "0",
+     "EffectMiscValue_0": "0",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1379896",
+     "ImplicitTarget_0": "22",
+     "ImplicitTarget_1": "15",
+     "ScalingClass": "0",
+     "SpellID": "1336600",
+     "Variance": "0"
+    },
+    "1379959": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "0",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "0",
+     "EffectIndex": "0",
+     "EffectMiscValue_0": "0",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1379959",
+     "ImplicitTarget_0": "25",
+     "ImplicitTarget_1": "17",
+     "ScalingClass": "0",
+     "SpellID": "1336640",
+     "Variance": "0"
+    },
+    "1380436": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "131",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "36",
+     "EffectIndex": "1",
+     "EffectMiscValue_0": "64",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1380436",
+     "ImplicitTarget_0": "1",
+     "ImplicitTarget_1": "0",
+     "ScalingClass": "0",
+     "SpellID": "1301095",
+     "Variance": "0"
+    },
+    "1380437": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "131",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "36",
+     "EffectIndex": "1",
+     "EffectMiscValue_0": "8",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1380437",
+     "ImplicitTarget_0": "1",
+     "ImplicitTarget_1": "0",
+     "ScalingClass": "0",
+     "SpellID": "1301090",
+     "Variance": "0"
+    },
+    "1380438": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "131",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "36",
+     "EffectIndex": "1",
+     "EffectMiscValue_0": "64",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1380438",
+     "ImplicitTarget_0": "1",
+     "ImplicitTarget_1": "0",
+     "ScalingClass": "0",
+     "SpellID": "1301088",
+     "Variance": "0"
+    },
+    "1380439": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "131",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "36",
+     "EffectIndex": "1",
+     "EffectMiscValue_0": "32",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1380439",
+     "ImplicitTarget_0": "1",
+     "ImplicitTarget_1": "0",
+     "ScalingClass": "0",
+     "SpellID": "1301084",
+     "Variance": "0"
+    },
+    "1380440": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "131",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "36",
+     "EffectIndex": "1",
+     "EffectMiscValue_0": "1",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1380440",
+     "ImplicitTarget_0": "1",
+     "ImplicitTarget_1": "0",
+     "ScalingClass": "0",
+     "SpellID": "1301078",
+     "Variance": "0"
+    },
+    "1380442": {
+     "Coefficient": "0",
+     "DifficultyID": "0",
+     "EffectAttributes": "0",
+     "EffectAura": "131",
+     "EffectAuraPeriod": "0",
+     "EffectBasePointsF": "36",
+     "EffectIndex": "1",
+     "EffectMiscValue_0": "4",
+     "EffectMiscValue_1": "0",
+     "EffectPointsPerResource": "0",
+     "EffectRealPointsPerLevel": "0",
+     "EffectSpellClassMask_0": "0",
+     "EffectSpellClassMask_1": "0",
+     "EffectSpellClassMask_2": "0",
+     "EffectSpellClassMask_3": "0",
+     "EffectTriggerSpell": "0",
+     "ID": "1380442",
+     "ImplicitTarget_0": "1",
+     "ImplicitTarget_1": "0",
+     "ScalingClass": "0",
+     "SpellID": "1301075",
+     "Variance": "0"
+    },
+    "688557": {
+     "EffectSpellClassMask_0": "539252736",
+     "EffectSpellClassMask_1": "32768"
+    },
+    "688625": {
+     "EffectSpellClassMask_0": "539246592"
+    },
+    "691290": {
+     "EffectMiscValue_0": "5"
+    }
+   }
+  },
+  "SpellMisc": {
+   "gone": [],
+   "set": {
+    "314143": {
+     "Attributes_2": "524544"
+    },
+    "314306": {
+     "Attributes_2": "524544"
+    },
+    "314469": {
+     "Attributes_2": "524544"
+    },
+    "314533": {
+     "Attributes_2": "524544"
+    },
+    "314678": {
+     "Attributes_2": "524544"
+    },
+    "316332": {
+     "Attributes_2": "256"
+    },
+    "317945": {
+     "Attributes_2": "256"
+    },
+    "319312": {
+     "Attributes_2": "524544"
+    },
+    "319373": {
+     "Attributes_2": "256"
+    },
+    "319690": {
+     "Attributes_2": "256"
+    },
+    "319743": {
+     "Attributes_2": "524544"
+    },
+    "319997": {
+     "Attributes_2": "256"
+    },
+    "320011": {
+     "Attributes_2": "256"
+    },
+    "320043": {
+     "Attributes_2": "256"
+    },
+    "320083": {
+     "Attributes_2": "256"
+    },
+    "320700": {
+     "Attributes_2": "524544"
+    },
+    "321166": {
+     "Attributes_2": "524544"
+    },
+    "321326": {
+     "Attributes_2": "524544"
+    },
+    "321581": {
+     "Attributes_2": "256"
+    },
+    "321602": {
+     "Attributes_2": "256"
+    },
+    "321657": {
+     "Attributes_2": "524544"
+    },
+    "322240": {
+     "Attributes_2": "524544"
+    },
+    "322595": {
+     "Attributes_2": "256"
+    },
+    "328764": {
+     "Attributes_2": "256"
+    },
+    "328874": {
+     "Attributes_2": "256"
+    },
+    "328880": {
+     "Attributes_2": "256"
+    },
+    "329082": {
+     "Attributes_2": "256"
+    },
+    "329147": {
+     "Attributes_2": "256"
+    },
+    "329469": {
+     "Attributes_2": "256"
+    },
+    "329521": {
+     "Attributes_2": "256"
+    },
+    "329685": {
+     "Attributes_2": "256"
+    },
+    "329802": {
+     "Attributes_2": "256"
+    },
+    "329829": {
+     "Attributes_2": "256"
+    },
+    "329846": {
+     "Attributes_2": "256"
+    },
+    "329851": {
+     "Attributes_2": "256"
+    },
+    "329862": {
+     "Attributes_2": "524544"
+    },
+    "330286": {
+     "Attributes_2": "524544"
+    },
+    "330354": {
+     "Attributes_2": "524544"
+    },
+    "331294": {
+     "Attributes_2": "256"
+    },
+    "331410": {
+     "Attributes_2": "524544"
+    },
+    "331619": {
+     "Attributes_2": "256"
+    },
+    "332051": {
+     "Attributes_2": "256"
+    },
+    "333168": {
+     "Attributes_2": "524544"
+    },
+    "333613": {
+     "Attributes_2": "256"
+    },
+    "333614": {
+     "Attributes_2": "256"
+    },
+    "333630": {
+     "Attributes_2": "256"
+    },
+    "333631": {
+     "Attributes_2": "256"
+    },
+    "333748": {
+     "Attributes_2": "256"
+    },
+    "334071": {
+     "Attributes_2": "256"
+    },
+    "334231": {
+     "Attributes_2": "524544"
+    },
+    "334662": {
+     "Attributes_2": "256"
+    },
+    "334876": {
+     "Attributes_2": "256"
+    },
+    "805060": {
+     "Attributes_2": "256"
+    },
+    "805062": {
+     "Attributes_2": "256"
+    },
+    "805070": {
+     "Attributes_2": "256"
+    },
+    "805073": {
+     "Attributes_2": "256"
+    },
+    "805082": {
+     "Attributes_2": "256"
+    },
+    "805086": {
+     "Attributes_2": "256"
+    },
+    "805114": {
+     "Attributes_2": "256"
+    },
+    "805128": {
+     "Attributes_2": "256"
+    },
+    "841164": {
+     "Attributes_2": "257"
+    },
+    "841165": {
+     "Attributes_2": "257"
+    },
+    "881480": {
+     "Attributes_0": "687866240",
+     "Attributes_1": "1056",
+     "Attributes_10": "71303168",
+     "Attributes_11": "0",
+     "Attributes_12": "0",
+     "Attributes_13": "0",
+     "Attributes_14": "0",
+     "Attributes_15": "8192",
+     "Attributes_16": "0",
+     "Attributes_2": "272646149",
+     "Attributes_3": "197120",
+     "Attributes_4": "8388736",
+     "Attributes_5": "393480",
+     "Attributes_6": "4096",
+     "Attributes_7": "0",
+     "Attributes_8": "32",
+     "Attributes_9": "1048576",
+     "DifficultyID": "0",
+     "ID": "881480",
+     "SpellID": "1336600"
+    },
+    "881524": {
+     "Attributes_0": "8388736",
+     "Attributes_1": "0",
+     "Attributes_10": "0",
+     "Attributes_11": "0",
+     "Attributes_12": "0",
+     "Attributes_13": "0",
+     "Attributes_14": "0",
+     "Attributes_15": "0",
+     "Attributes_16": "0",
+     "Attributes_2": "268435457",
+     "Attributes_3": "0",
+     "Attributes_4": "0",
+     "Attributes_5": "0",
+     "Attributes_6": "0",
+     "Attributes_7": "0",
+     "Attributes_8": "0",
+     "Attributes_9": "0",
+     "DifficultyID": "0",
+     "ID": "881524",
+     "SpellID": "1336640"
+    },
+    "881562": {
+     "Attributes_1": "268435488"
+    }
+   }
+  },
+  "TraitDefinitionEffectPoints": {
+   "gone": [],
+   "set": {
+    "25253": {
+     "CurveID": "129628",
+     "EffectIndex": "1",
+     "ID": "25253",
+     "OperationType": "0",
+     "TraitDefinitionID": "145864"
+    }
+   }
+  }
+ },
+ "taken": "2026-12-20"
+}

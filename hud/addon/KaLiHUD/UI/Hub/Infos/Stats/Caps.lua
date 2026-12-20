@@ -94,7 +94,7 @@ end
 -- The skill of the weapon in `slot` for the thresholds of the attacks made with it, which count the enemy's defence
 -- against it (Rolls.WeaponBase, the attack tables' own sums: a skill short of its most more to reach, one past it, a
 -- race's or an item's, less; Ikar 2026-11-30, of its being counted for nothing: "Yes, fix."): its value (its most
--- with no weapon of a skill there, a fishing pole, and unread), its most, its name, and whether it is read.
+-- with no weapon of a skill there, and unread), its most, its name, and whether it is read.
 local function skillFor(slot)
     local have, most, name = weaponSkill(slot)
     local cap = level() * 5

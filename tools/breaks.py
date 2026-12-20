@@ -1,12 +1,15 @@
 """Deliberate breaks: plant one fault at a time in a copy of the code, and see the tests fail. A fault they don't see
 is a gap in them; a fix proven this way stays proven.
 
-Run with: python -I tools/breaks.py <breaks file> [word...] [--link] [--jobs N] [--links-only] [--no-budget]
+Run with: python -I tools/breaks.py <breaks file> [word...] [--in <part of a path>] [--link] [--jobs N] [--links-only]
+                                    [--no-budget]
 The breaks file is Python and sets BREAKS = [(name, path, old, new, ...), ...]. path is the repository's, under
 quest/addon/, recipe/addon/, hud/addon/ or shared/; old must be found exactly once there, and becomes new. A break in
 shared/ goes into each addon's copy, and each addon's tests must catch it; a further item that is a tuple, such as
 ("quest",) or ("quest", "recipe"), limits it to the addons where it changes anything (a hook only one addon sets, a
-part only some use). With words, only the breaks whose name holds one of them run.
+part only some use). With words, only the breaks whose name holds one of them run; with --in, given once or more, only
+those planted in a file whose path holds one of these (every break of the files a change touched, MISTAKES.md's way of
+seeing that each guard still guards: --in Infos/Stats, the attributes' 837 in two and a half minutes).
 Each break runs on a copy in a temporary folder: the repository, linked into the game, is never touched.
 Exits 1 when a break goes unnoticed, or when one can't run as it should (aborted, named, before anything runs).
 
@@ -538,12 +541,20 @@ def main():
         at = args.index("--jobs")
         jobs = int(args[at + 1])
         del args[at:at + 2]
-    if not args:
+    within = []
+    while "--in" in args:
+        at = args.index("--in")
+        within += args[at + 1:at + 2] or [None]
+        del args[at:at + 2]
+    if not args or None in within:
         raise SystemExit(__doc__)
     stem = Path(args[0]).stem
     breaks = runpy.run_path(args[0])["BREAKS"]
     words = args[1:]
-    chosen = [b for b in breaks if not words or any(word in b[0] for word in words)]
+    chosen = [b for b in breaks if (not words or any(word in b[0] for word in words))
+              and (not within or any(part in b[1] for part in within))]
+    if not chosen:
+        raise SystemExit(f"no break of {args[0]} is so named, or in such a file: {words + within}")
     links = read_links(stem)
     began = time.time()
     # (break, addon key, file inside, old, new, link or None)
