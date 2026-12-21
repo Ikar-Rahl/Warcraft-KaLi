@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.12 (2026-12-21)
 
 - While the game restricts addons (an encounter, a PvP match, or the restrictions forced for testing), the zone, the coordinates, the zone's PvP state and its levels no longer open the world map: a line says to open it with its key. Opened from an addon then, the map made Blizzard's chat say that an addon's action had failed.
 - **Forget a character:** right-click the gold, then choose one of the other characters; it asks first. For a character deleted, or one the game renamed the realm of: its gold leaves the total, and the settings it had of its own are kept among your presets.

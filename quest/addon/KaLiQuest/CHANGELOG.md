@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.6 (2026-12-21)
 
 - A timed quest's time now shows in Blizzard's « Quest Timers » panel above the quests. Until now it showed only while something was tracked, such as a quest in one of your groups.
 - While the game restricts addons (an encounter, a PvP match, or the restrictions forced for testing), clicking a quest opens it in Blizzard's quest details rather than the map, unless the map is already open, and the quest's menu leaves out « Open Quest Map ». Opening the map from an addon then made Blizzard's chat say that an addon's action had failed.
