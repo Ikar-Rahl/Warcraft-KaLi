@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- While the game restricts addons (an encounter, a PvP match, or the restrictions forced for testing), the zone, the coordinates, the zone's PvP state and its levels no longer open the world map: a line says to open it with its key. Opened from an addon then, the map made Blizzard's chat say that an addon's action had failed.
+- **Forget a character:** right-click the gold, then choose one of the other characters; it asks first. For a character deleted, or one the game renamed the realm of: its gold leaves the total, and the settings it had of its own are kept among your presets.
+- Fixed: a character whose realm the game renamed (as it did in December) was counted a second time in the gold's total, and its plate, its trigger words and its own settings were no longer found. They follow the character itself now, at its next login. An entry kept before this version under the old name stays until you forget it.
+- Fixed: once a folder's list had been opened or shut during a fight, or mail had come, the clock, the coordinates and the bags' count stood still until the fight ended.
+- Fixed: the lists you keep open shut at every loading screen, when you died and when you lost control of your character. Only Escape shuts them now.
+- Fixed: the folded damage meter still took clicks where it stood. Unfolded, its window is as see-through as the game's setting says, where it came back opaque.
+- Fixed: the folded chat's count of unread lines counted your own lines, and lines no chat window shows.
+- Fixed: a macro or an action dragged just as a fight started did nothing until the fight ended.
+- Fixed: an element that once failed to draw kept its question mark until a reload; it is tried again.
+- Fixed: accented letters cut in half on a round button and in a macro's text; a folder's or a macro's name too long to save was refused without a word, and is now cut to what fits.
+- Fixed: the plate asked to hold your bars, chat and map while the whole interface was hidden (a cinematic, Alt+Z) never did afterwards.
+- Fixed: the bags' dividers stayed invisible after « Clean bar art » was switched off; the map's zoom buttons, shown « always », blinked off each time the pointer left the map; a list shut under the pointer standing on a list opened from it; two folders could both be asked to take what doesn't fit on the bar.
+- Attributes:
+  - Fixed: « Addon mistake -10 » on the health of a level 1 paladin.
+  - Fixed: « Others 1 » on the Block Value of a paladin, warrior or shaman with little strength and no shield. The game never counts less than 1.
+  - Ranged critical strike with nothing to shoot with: a paladin's is explained (the game counts a weapon skill of 1). For the other classes, and for the melee's with a fishing pole in hand, what is left is named as the class's share and that skill's together, with its asterisk, where it could read « Addon mistake ».
+  - What the live check had learned on these lines against the cards of 0.9.11 is dropped once, and it no longer judges anything with a fishing pole in hand.
+  - With an item or a buff under the pointer, a critical strike or a dodge chance the game holds at 0 shows an asterisk: nothing says how far below 0 it is, so neither whether it would come back.
+- Fixed: with its saved data refused, KaLi HUD raised an error at each fight's start; a damaged file whose debug records aren't a table stopped it at every event.
+
 ## 0.9.11 (2026-12-20)
 
 - **The attributes check themselves against the game as you play.** Each time one thing alone comes or goes on you outside a fight (a buff, an item, an enchantment, a talent, a form), KaLi HUD compares what your values did with what its cards say. Where the game did something else, the card shows what the game did, with an asterisk until it has been seen a second time. The bug report lists these differences, so that they get corrected for everyone.

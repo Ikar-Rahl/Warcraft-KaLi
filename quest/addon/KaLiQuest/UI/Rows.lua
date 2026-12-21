@@ -184,6 +184,18 @@ end
 
 -- Frames -----------------------------------------------------------------------------------------------------
 
+-- A quest's kind for the row's map button, asked of the game itself. Blizzard's button asks its cache of quest
+-- objects (QuestCache), which makes the quest's object the first time: made from an addon's code it is the addon's,
+-- and Blizzard's tracker and map, reading it later, run as the addon would (their protected calls refused in a
+-- fight). The answer is the same one: the object's own GetQuestClassification is this very call.
+local function poiClassification(self)
+    local id = self:GetQuestID()
+    if id and C_QuestInfoSystem and C_QuestInfoSystem.GetQuestClassification then
+        return C_QuestInfoSystem.GetQuestClassification(id)
+    end
+    return nil
+end
+
 function Rows.NewRow()
     local row = newFrame("Button", Tracker.frames.content)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -228,6 +240,7 @@ function Rows.NewRow()
     if templates and templates("ObjectiveTrackerPOIButtonTemplate") then
         row.POI = newFrame("Button", row, "ObjectiveTrackerPOIButtonTemplate")
         row.POI.kaliQuestOwn = true
+        row.POI.GetQuestClassification = poiClassification
     end
     if templates and templates("QuestObjectiveFindGroupButtonTemplate") then
         row.Eye = newFrame("Button", row, "QuestObjectiveFindGroupButtonTemplate")
@@ -253,7 +266,7 @@ function Rows.NewRow()
     row.Share.Icon:SetPoint("CENTER")
     row.Share:SetScript("OnClick", guarded(function(self)
         local q = self:GetParent().line and self:GetParent().line.quest
-        if q and QuestUtil and QuestUtil.ShareQuest then
+        if q and QuestUtil and QuestUtil.ShareQuest and ns.Tracking.World:HasQuest(q.id) then
             QuestUtil.ShareQuest(q.id)
         end
     end))

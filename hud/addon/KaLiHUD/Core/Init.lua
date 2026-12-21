@@ -65,9 +65,16 @@ ns.FOLDER_SOUNDS = {
 }
 ns.FOLDER_SOUND_ORDER = { "submenu", "click", "tab", "button", "waypoint", "bag" }
 
--- This character's key in the saved data: its realm and name.
+-- This character's key in the saved data: its realm and name. The realm's name is the game's to change (it gave one,
+-- then none, in December 2026): what a character keeps follows it by its GUID (Core/DB.lua's Adopt).
 function ns.CharKey()
     return (GetRealmName() or "?") .. "-" .. (UnitName("player") or "?")
+end
+
+-- The character's name in such a key: what follows its last dash (a realm's name may hold some, a character's none).
+function ns.CharName(key)
+    key = tostring(key or "?")
+    return key:match("([^%-]+)$") or key
 end
 
 -- A question asked before something of the player's is reset, replaced or dropped (Ikar 2026-11-19: "User should

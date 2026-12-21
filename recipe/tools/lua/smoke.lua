@@ -547,6 +547,19 @@ expect(c.profs[185] == 56 and c.profs[333] == 18, "and taken up again, they're b
 for spell, v in pairs(knownBefore) do
     c.known[spell] = v
 end
+-- A rank gained in a profession, nothing else changed: read as a change (what the rank opens is drawn again); read
+-- again, nothing has (no test asked the answer, till the review of 2026-12-21)
+do
+    local enchanting = F.professions[1]
+    ns.Game.ReadProfessions(ns.db)
+    enchanting[3] = enchanting[3] + 1
+    local gained = ns.Game.ReadProfessions(ns.db)
+    local again = ns.Game.ReadProfessions(ns.db)
+    enchanting[3] = enchanting[3] - 1
+    ns.Game.ReadProfessions(ns.db)
+    expect(gained == true, "a profession's rank gained isn't read as a change")
+    expect(again == false, "the professions read again with nothing changed are said to have changed")
+end
 ns.book:Invalidate()
 local line = ProfessionsFrame.CraftingPage.RankBar
 local countLine
@@ -1423,7 +1436,8 @@ local function shownKeys()
     return table.concat(list, ",")
 end
 expect(window and window:IsShown() and window.Title:GetText() == ns.TITLE and #window.sections == 7
-    and window.sections[4].Text:GetText() == L.OPT_NOTEBOOK and shownKeys() == "style,follow,width,height,nbOwned,nbAlt",
+    and window.sections[4].Text:GetText() == L.OPT_NOTEBOOK
+    and shownKeys() == "style,follow,width,height,nbOwned,nbAlt," .. L.OPT_FORGET_CHAR_PICK,
     "the options window: the addon's name, seven sections, the notebook's open first: " .. shownKeys())
 -- In the notebook's « Épuré » look, whatever the notebook's style (Ikar, 2026-11-13): a game window, the notebook's own
 -- section headers, a − on the open one.
@@ -1563,6 +1577,70 @@ do
     expect(ns.db.options.follow == false and not ns.Follow.IsDocked(), "and unticked lets it go")
     ns.Notebook.Close()
     ProfessionsFrame:Hide()
+end
+-- A character the player no longer has, taken out of the notebook from the window's « Carnet » section (the review of
+-- 2026-12-21: one deleted stayed on the others' lists for good): the others in a menu, each asked first; yes takes out
+-- what it knows and visited, with a mark that keeps a copy of the notebook from bringing it back.
+do
+    local m, db = ns.book, ns.db
+    local ghost = "Player-1234-0A17"
+    local function elorah()
+        return { name = "Elorah", class = "MAGE", seen = 100, known = { [2795] = true }, bags = {}, bank = {},
+            profs = { [185] = 10 }, maxRanks = {} }
+    end
+    db.chars[ghost] = elorah()
+    db.visits[9002] = { [ghost] = 1 }
+    m:Invalidate()
+    local pick
+    for _, f in ipairs(window.rows) do
+        if f.row.kind == "button" and f.row.text == L.OPT_FORGET_CHAR_PICK then
+            pick = f
+        end
+    end
+    expect(pick and pick.Button:GetText() == L.OPT_FORGET_CHAR_PICK, "the options window has no button to forget a character")
+    local function menuEntry(text)
+        F.lastMenu = nil
+        if pick then
+            F.RunScript(pick.Button, "OnClick")
+        end
+        return F.MenuItem(text)
+    end
+    local entry = menuEntry("Elorah")
+    expect(entry and not F.MenuItem(m:CharName(m.me)) and not F.MenuItem(L.FORGET_CHAR_NONE),
+        "the menu to forget a character doesn't list the other characters, and them alone")
+    F.popup = nil
+    if entry then
+        entry.choose()
+    end
+    expect(F.popup and tostring(F.popup.text):find("Elorah", 1, true) and db.chars[ghost] ~= nil,
+        "forgetting a character isn't asked first, or it is gone before the answer")
+    -- no: it stays
+    F.popup = nil
+    expect(db.chars[ghost] ~= nil and db.forgottenChars[ghost] == nil, "a character is forgotten without a yes")
+    -- yes: out of the notebook, said in the chat
+    entry = menuEntry("Elorah")
+    if entry then
+        entry.choose()
+    end
+    F.printed = {}
+    if F.popup then
+        F.AcceptPopup()
+    end
+    F.RunTimers()
+    expect(db.chars[ghost] == nil and db.forgottenChars[ghost] ~= nil and db.visits[9002] == nil,
+        "a character forgotten is still in the notebook, or has no mark")
+    expect(tostring(F.printed[#F.printed]):find(string.format(L.FORGET_CHAR_DONE, "Elorah"), 1, true),
+        "nothing says the character is out of the notebook: " .. tostring(F.printed[#F.printed]))
+    -- another character's copy of the notebook still holds it: it stays out
+    local copy = ns.DB.Load({ version = ns.DB.VERSION, chars = { [ghost] = elorah() }, visits = { [9002] = { [ghost] = 1 } } },
+        time())
+    ns.DB.Merge(db, copy)
+    expect(db.chars[ghost] == nil and db.visits[9002] == nil, "a copy of the notebook brings back a character forgotten")
+    -- none left to forget: the menu says so, greyed
+    local none = menuEntry(L.FORGET_CHAR_NONE)
+    expect(none and not none:IsEnabled(), "no other character: the menu doesn't say so, greyed")
+    db.forgottenChars[ghost] = nil
+    m:Invalidate()
 end
 -- The notebook's own « Suivre » shows in the window.
 F.RunScript(window.sections[4], "OnClick")

@@ -64,6 +64,19 @@ function Tried.Confirm(rows, spec, channel, rest)
     if row and row.asks and type(v) == "number" and type(rest) == "number" and math.abs(rest - v) < 0.005 then
         row.asks = nil
         row.tip = { lines = { string.format(L.STAT_CLASS_PART_TIP, row.name, Format.PercentOf(v, 1)) } }
+        return
+    end
+    -- A skill the card can't say the share of (Tried.UnreadSkill; nothing to shoot with too, where the skill of 1
+    -- doesn't leave the class's own share): what's left is the class's share and that skill's together, named so, and
+    -- never the addon's mistake below 0 (`measured`; a paladin's ranged critical strike had been « Erreur de l'add-on
+    -- -1.26 » at level 10, its melee's -0.22 with a fishing pole in hand: the probe, 2026-12-20).
+    local unread = row and spec == SOURCES.CRITCHANCE
+        and (Tried.UnreadSkill(channel) or channel == "r" and Tried.SkillLineOf(18) == nil and "ranged")
+    if unread then
+        local pole = unread == "pole"
+        row.name = string.format(pole and L.STAT_CLASS_POLE or L.STAT_CLASS_NO_RANGED, row.name)
+        local why = string.format(pole and L.STAT_WHY_POLE or L.STAT_WHY_NO_RANGED, row.name)
+        row.asks, row.tip, row.measured = why, { lines = { why } }, true
     end
 end
 Tried.WORLD = { stats = true, link = true, kinds = true, auras = true, quiver = true, enchanted = true, gear = true,

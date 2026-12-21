@@ -137,12 +137,24 @@ o.chatShowYellNpc, o.chatShowYellWord = nil, nil
 -- Not a line of the player's own; not a kind none of the chat's windows shows, one docked with it counting
 message("CHAT_MSG_PARTY", "j'arrive", UnitGUID("player"))
 expect(not shown(), "a line of the player's own shows the folded chat")
+-- nor is it counted as one to read (the review of 2026-12-21: the count rose as the player wrote)
+expect(cart.title == ns.L.WIN_CHAT, "a line of the player's own is counted as unread: " .. tostring(cart.title))
 message("CHAT_MSG_PARTY", "attendez le mana")
 expect(shown(), "a party member's line doesn't show the folded chat")
 F.PassTime(15)
 ChatFrame1:UnregisterEvent("CHAT_MSG_PARTY")
 message("CHAT_MSG_PARTY", "attendez le mana")
 expect(not shown(), "a message of a kind none of the chat's windows shows shows the folded chat")
+expect(cart.title == ns.L.WIN_CHAT,
+    "a message of a kind none of the chat's windows shows is counted as unread: " .. tostring(cart.title))
+-- (another's, of a kind the chat shows but that doesn't show the folded chat: counted, as ever)
+o.chatShowParty = false
+ChatFrame1:RegisterEvent("CHAT_MSG_PARTY")
+message("CHAT_MSG_PARTY", "attendez le mana")
+expect(not shown() and cart.title == ns.L.WIN_CHAT .. " (1)",
+    "another's line that doesn't show the folded chat isn't counted as unread: " .. tostring(cart.title))
+o.chatShowParty = nil
+ChatFrame1:UnregisterEvent("CHAT_MSG_PARTY")
 ChatFrame2:RegisterEvent("CHAT_MSG_PARTY")
 message("CHAT_MSG_PARTY", "attendez le mana")
 expect(shown(), "a message shown by a window docked with the chat doesn't show the folded chat")
@@ -303,6 +315,30 @@ F.Advance(3)
 message("CHAT_MSG_PARTY", "attendez", F.SECRET)
 expect(shown(), "a line whose sender the game hides, long after the player sent one, doesn't show the folded chat")
 F.PassTime(15)
+-- (a sender that never came isn't one the game hid: its line, just after the player's, is another's; and a line
+-- with every value hidden, its kind asking no word, is shown without an error)
+do
+    F.RunScript(ChatFrame1EditBox, "OnEditFocusGained")
+    F.RunTimers()
+    F.RunScript(ChatFrame1EditBox, "OnEditFocusLost")
+    F.RunTimers()
+    F.Fire("CHAT_MSG_PARTY", "j'arrive", "Mira", "", "", "", "", 0, 0, "", 0, 1, nil, 0, false, false, false)
+    expect(shown(),
+        "a line with no sender's GUID at all, just after the player sent one, is taken for the player's own")
+    F.PassTime(15)
+    F.Advance(3)
+    local S = F.SECRET
+    F.Fire("CHAT_MSG_PARTY", S, S, S, S, S, S, S, S, S, S, S, S, S, S, S, S)
+    expect(shown() and errors() == 0, "a line with every value hidden isn't shown, or raises an error: "
+        .. select(2, errors()))
+    F.PassTime(15)
+    o.chatShowChannel, o.chatShowChannelWord = true, false
+    F.Fire("CHAT_MSG_CHANNEL", S, S, S, S, S, S, S, S, S, S, S, S, S, S, S, S)
+    expect(not shown() and errors() == 0,
+        "a channel's line with every value hidden, its channel unknown, is shown, or raises an error: "
+        .. select(2, errors()))
+    o.chatShowChannel, o.chatShowChannelWord = nil, nil
+end
 
 -- A line typed: not folded back under it, the chat shown while typing or not ("Discussion repliée à la saisie" off)
 o.chatPeekOnType = false

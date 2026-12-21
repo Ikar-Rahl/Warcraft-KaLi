@@ -50,3 +50,21 @@ guarded("a status bar's menu entry", ns.StatusBars, "Refresh", function()
     F.MenuItem(L.STATUS_TICKS).choose()
 end)
 ns.db.options.statusLeftTicks = nil
+
+-- What the game runs of the HUD's later, on a timer: these two went to the game's handler alone (the review of
+-- 2026-12-21): the plate's settling a few seconds after a loading screen, the map's zoom going back out.
+guarded("the plate's settling", ns.Frames, "MainBarUnder", function()
+    F.Fire("PLAYER_ENTERING_WORLD", false, false)
+    F.RunTimers()
+end)
+do
+    local was = ns.db.options.minimapAutoZoom
+    ns.db.options.minimapAutoZoom = 5
+    guarded("the map's zoom going back out", _G.Minimap, "SetZoom", function()
+        _G.Minimap.zoom = 2
+        F.Fire("MINIMAP_UPDATE_ZOOM")
+        F.RunTimers()
+    end)
+    ns.db.options.minimapAutoZoom = was
+    _G.Minimap.zoom = 0
+end

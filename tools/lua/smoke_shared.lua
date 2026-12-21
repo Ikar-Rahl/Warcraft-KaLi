@@ -335,6 +335,53 @@ expect(next(dev.errors) == nil and #dev.log == 0, ns.SLASH .. " clear keeps some
 dev.kaliSmokeNumber = 0 / 0
 ns.Fire("PLAYER_LOGOUT")
 expect(dev.kaliSmokeNumber == nil and type(dev.log) == "table", "at logout, a nan left in the debug table")
+-- Debug records a damaged file holds as anything but a table: no event stops on them (each is traced before its
+-- handlers run, the one that loads the saved data too), an error is still told, and Debug.Init makes them again (the
+-- review of 2026-12-21: a number there, and every event of the session failed). An entry or a count the file damaged
+-- is counted from, not failed on.
+do
+    local name = ADDON .. "DevDB"
+    local kept, heard = _G[name], 0
+    local function hear()
+        heard = heard + 1
+    end
+    ns.On("KALI_SMOKE_DAMAGED", hear)
+    local okAll = true
+    for _, damaged in ipairs({ 7, true, "x" }) do
+        _G[name] = damaged
+        okAll = pcall(ns.Fire, "KALI_SMOKE_DAMAGED") and pcall(ns.Debug.Error, "smoke_shared: with damaged records", "")
+            and okAll
+    end
+    ns.Off("KALI_SMOKE_DAMAGED", hear)
+    expect(okAll and heard == 3, "debug records that aren't a table stop an event or the error recorder")
+    _G[name] = 7
+    ns.Debug.Init()
+    expect(type(_G[name]) == "table" and type(_G[name].errors) == "table",
+        "debug records that aren't a table not made again")
+    _G[name] = kept
+    local key = "smoke_shared: a damaged entry"
+    kept.errors[key] = 7
+    local okEntry = pcall(ns.Debug.Error, key, "")
+    local e = kept.errors[key]
+    expect(okEntry and type(e) == "table" and e.count == 1, "an error's entry that isn't a table fails the recorder")
+    if type(e) == "table" then
+        e.count = "x"
+    end
+    expect(pcall(ns.Debug.Error, key, "") and type(kept.errors[key]) == "table" and kept.errors[key].count == 1,
+        "an error's count that isn't a number fails the recorder")
+    local wasErrors = kept.errors
+    kept.errors = 7
+    expect(pcall(ns.Debug.Error, key, "") and type(kept.errors) == "table" and kept.errors[key].count == 1,
+        "an error list that isn't a table fails the recorder")
+    kept.errors = wasErrors
+    kept.errors[key] = nil
+    for i = #F.errors, 1, -1 do
+        if tostring(F.errors[i]):find("smoke_shared: with damaged records", 1, true)
+            or tostring(F.errors[i]):find(key, 1, true) then
+            table.remove(F.errors, i)
+        end
+    end
+end
 -- An event's values go to the log while events are traced: one the game hides (a secret value: a chat line's text in
 -- a dungeon) is named there, never read, which would be an error for every handler of that event. Its handlers get
 -- nil in its place, the others as they came (ns.Payload).

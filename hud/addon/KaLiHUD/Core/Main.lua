@@ -2,6 +2,22 @@
 -- last event before the client writes the files.
 local ADDON, ns = ...
 
+-- This character's under an older key of its own comes under today's (DB.Adopt), before its own settings are entered:
+-- as the addon loads, where the game gives the character's GUID by then, else at the login, its gold, plate and words
+-- found at once and its own settings entered at the next login.
+local adopted = false
+local function adopt(data)
+    local guid = ns.Plain(UnitGUID("player"))
+    if adopted or type(guid) ~= "string" then
+        return
+    end
+    adopted = true
+    local olds = ns.DB.Adopt(data, ns.CharKey(), guid)
+    if #olds > 0 then
+        ns.Debug.Log("init", "this character's under %d other key(s) taken in", #olds)
+    end
+end
+
 local function onAddonLoaded(_, name)
     if name ~= ADDON then
         return
@@ -17,6 +33,7 @@ local function onAddonLoaded(_, name)
     end
     KaLiHUDDB = data
     ns.db = data
+    ns.SafeCall(adopt, data)
     -- a character who has settings of its own plays on them (Core/Sets.lua)
     ns.DB.Enter(data, ns.CharKey())
     -- the padlock shut at every connection and every reload, as Edit Mode never stays open across them (Ikar 2026-11-20:
@@ -79,6 +96,7 @@ ns.On("PLAYER_LOGIN", function()
     if not ns.db then
         return
     end
+    ns.SafeCall(adopt, ns.db)
     for _, step in ipairs(START) do
         run(step)
     end

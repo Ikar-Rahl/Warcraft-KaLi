@@ -472,3 +472,22 @@ Potion...) Blizzard corrected live, in the client's hotfixes alone, which no tab
 - **Build 71542, 2026-12-20** (Ikar: "Check the latest game update, anything we need to update on our side in any of
   the 3 addons ?"): its tables hold the 26, each record as the servers had sent it, so the data made again from it is
   the game's for all 221. It also moves one Leatherworking recipe (23703) to another category.
+
+**The review of 2026-12-21.** Ikar: "Do a full review of all 3 addons, how robust they are ? Bugged ? Stable ?", then
+"fix all". Three things were mended in KaLi Recipe.
+- **A character forgotten.** A deleted character's known recipes and bags stayed on the others' lists, with nothing to
+  take them off. The options' « Personnage supprimé » lists the other characters in a menu at the pointer, each asked
+  first (`UI/Options.lua`). What it knows, holds and visited goes (`Model:ForgetChar`), with its time in
+  `forgottenChars` so that no character's copy of the notebook brings it back ([saved-data.md](saved-data.md), rule
+  6). Logging in again, it is noted anew. Never the character playing.
+- **Memory kept for the session.** The scanner's deferred readers were kept by their function, and two callers gave
+  one made anew at each event: 230 bytes more at each skill point gained or spell learned (`Core/Scan.lua`). They are
+  kept by their key; the `lean` part holds it.
+- **Damaged debug records.** A `KaLiRecipeDevDB` holding anything but a table stopped every event before its handlers
+  ran, the one that loads the notebook too. One is made anew, and the recorder writes over what it can't use
+  (`shared/addon/Core.lua` and `Debug.lua`, the three addons').
+- Held: the saved data's and the model's tests, a smoke block, three checks of `lean`, the breaks « review 12-21 »
+  and « lean ».
+- In play, 2026-12-21 (Ikar: "done"): `/kr test` passes, 81 of 81 on build 71542; the API check's 290 with none
+  failing; no error kept. The probe at login: the game answered for all 1,289 recipes noted, none otherwise than the
+  data. Forgetting a character wasn't tried.

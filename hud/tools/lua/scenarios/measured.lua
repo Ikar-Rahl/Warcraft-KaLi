@@ -4,7 +4,8 @@
 -- - Each single change, played through the addon's own judge (UI/Hub/Infos/Stats/Measure.lua): one thing come, the cards
 --   must say what the game's figures did, every line of them.
 -- - Each state, what a character was with all the game said of it then: no card leaves anything over; and a class's own
---   share of the dodge and of the melee's critical strike (Rules.lua's CLASS_PART) is what is left there, named as known.
+--   share of the dodge and of the melee's critical strike (Rules.lua's CLASS_PART) is what is left there, named as known
+--   (the ranged's where it was read; none with a skill the card can't say the share of, a fishing pole's).
 -- - Each card kept in play: nothing left over on it.
 -- - What was read of a class or a level (`facts`): the spirit's rates, the block value, the fists, a share kept casting.
 -- - And one question, its answer said and nothing expected (`words`): whether the spells' own words follow the share of
@@ -141,9 +142,15 @@ for _, name in ipairs(names) do
     if state.calls then
         local off, asked = {}, {}
         local ok, err = inState(state, function()
-            for _, key in ipairs(ns.RULES.CLASS_PART.classes[state.class[2]] and { "DODGE", "MELEE_CRIT" } or {}) do
+            -- (the ranged's too where it was read, CLASS_PART's `r`; but with a skill the card can't say the share
+            -- of, left with the class's own: a fishing pole's, Tried.UnreadSkill)
+            local part = ns.RULES.CLASS_PART.classes[state.class[2]]
+            local keys = part and { "DODGE", "MELEE_CRIT" } or {}
+            keys[#keys + 1] = part and part.r and "RANGED_CRIT" or nil
+            for _, key in ipairs(keys) do
                 local rows = Stats.SourcesOf(stat(key), true) or {}
-                if not (rows[1] and rows[1].origin) or rows[1].asks then
+                local unread = Tried.UnreadSkill(key == "MELEE_CRIT" and "m" or key == "RANGED_CRIT" and "r")
+                if not unread and (not (rows[1] and rows[1].origin) or rows[1].asks) then
                     asked[key] = rows[1] and rows[1].points or 0
                 end
             end
@@ -161,6 +168,43 @@ for _, name in ipairs(names) do
     end
 end
 
+-- (a paladin with nothing to shoot with, as the probe read it at nine levels: its ranged critical strike's class share
+-- named without its question beside the skill counted, Rules.lua's NO_RANGED and CLASS_PART's `r`, held here whatever
+-- the rule says today; and where the game's figure isn't what they make, 2 less here, the leftover is named the
+-- class's and that skill's together, asked, never the addon's mistake: Tried.Confirm)
+do
+    local function card(state)
+        return inState(state, function()
+            local rows = Stats.SourcesOf(stat("RANGED_CRIT"), true) or {}
+            local skill = false
+            for _, e in ipairs(rows) do
+                skill = skill or tostring(e.name):find(ns.L.STAT_NO_RANGED, 1, true) ~= nil
+            end
+            return { own = rows[1] and rows[1].origin and true or false, asks = rows[1] and rows[1].asks,
+                skill = skill, left = left(rows) }
+        end)
+    end
+    local held, wrong = 0, {}
+    for _, name in ipairs(names) do
+        local state = stateOf(corpus, name)
+        local game = state.calls and state.calls.GetRangedCritChance
+        if game and state.class[2] == "PALADIN" and not (state.items or {})[18] then
+            held = held + 1
+            local ok, now = card(state)
+            local other = ns.DeepCopy(state)
+            other.calls.GetRangedCritChance = { game[1] - 2 }
+            local okLess, less = card(other)
+            if not (ok and now.own and not now.asks and now.skill and now.left == 0) then
+                wrong[#wrong + 1] = name .. ": its share asked, or the skill of nothing to shoot with not counted"
+            elseif not (okLess and less.own and less.asks and less.left == 0) then
+                wrong[#wrong + 1] = name .. ": 2 less of the game's, the leftover not asked, or the addon's mistake"
+            end
+        end
+    end
+    expect(held > 0 and #wrong == 0, "a paladin's ranged critical strike with nothing to shoot with (" .. held
+        .. " states): " .. table.concat(wrong, "; "))
+end
+
 -- the cards kept: from what each value's own calls gave, or, in a state that has the game's answers, from them
 for _, card in ipairs(corpus.cards or {}) do
     local state = stateOf(corpus, card.state)
@@ -170,6 +214,19 @@ for _, card in ipairs(corpus.cards or {}) do
         tostring(card.last), tostring(card.version)),
         ok and wrongOf(rest ~= 0 and { [card.stat] = rest } or {}, card.unexplained, "%s leaves %+.4g")
             or not ok and "an error: " .. tostring(rows))
+end
+-- (a card kept from 0.9.3 to 0.9.11 holds the point less among its own parts: read again from them, it isn't taken
+-- off a second time; Parts.lua's settle)
+do
+    local state = { level = 28, class = { "SHAMAN", "SHAMAN", 0 }, race = { "", "", 0 }, power = { 0, "MANA" },
+        stats = { { 62, 62, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 } },
+        auras = { HELPFUL = {}, HARMFUL = {} }, items = {}, enchants = {}, talents = {}, known = {}, ratings = {},
+        move = { 0, 7, 7, 4.72 }, moving = {} }
+    local ok, rows = replay({ stat = "BLOCKVALUE", state = state, value = { key = "BLOCKVALUE", total = 9,
+        parts = { { name = "Bouclier", points = 7 }, { name = "Force", points = 3 },
+            { name = ns.L.STAT_BASE, points = -1 } } } })
+    expect(ok and left(rows) == 0, "a kept card's own point less is taken off a second time: "
+        .. tostring(ok and left(rows) or rows))
 end
 
 -- the facts
@@ -209,19 +266,51 @@ for _, read in ipairs(facts.casting or {}) do
         math.abs(gave - read[4]) > 1e-4 and ("%s a second where it was %s"):format(gave, read[4]))
 end
 -- (the block value by the strength and the shield's own block)
-for _, read in ipairs(facts.blockValue or {}) do
-    local class, strength, shield, value = unpack(read)
+-- (what its card leaves of the game's `value`; `worn`: an item's own block value, on the head)
+local function blockLeft(class, strength, shield, value, worn)
+    local items = shield > 0 and { [17] = { item = "item:15207", name = "Bouclier", class = 4, subclass = 6,
+        stats = {} } } or {}
+    items[1] = worn and { item = "item:2901", name = "Heaume", class = 4, subclass = 3,
+        stats = { ITEM_MOD_BLOCK_VALUE_SHORT = worn } } or nil
     local state = { level = 30, class = { class, class, 0 }, race = { "", "", 0 }, power = { 0, "MANA" },
         stats = { { strength, strength, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 }, { 50, 50, 0, 0 } },
-        auras = { HELPFUL = {}, HARMFUL = {} }, items = shield > 0 and { [17] = { item = "item:15207", name = "Bouclier",
-            class = 4, subclass = 6, stats = {} } } or {}, enchants = {}, talents = {}, known = {}, ratings = {},
+        auras = { HELPFUL = {}, HARMFUL = {} }, items = items, enchants = {}, talents = {}, known = {}, ratings = {},
         move = { 0, 7, 7, 4.72 }, moving = {}, shield = shield > 0 and shield or nil,
         calls = { GetShieldBlock = { value } } }
-    local ok, rest = inState(state, function()
+    return inState(state, function()
         return left(Stats.SourcesOf(stat("BLOCKVALUE"), true) or {})
     end)
+end
+for _, read in ipairs(facts.blockValue or {}) do
+    local class, strength, shield, value = unpack(read)
+    local ok, rest = blockLeft(class, strength, shield, value)
     outcome("fact", ("the block value of %d strength, a shield of %d, %s"):format(strength, shield, class),
         rest ~= 0 and ("leaves %s of %s"):format(tostring(rest), tostring(value)) or not ok and tostring(rest))
+end
+-- (no reading of these two, the rule's own: a blocker with nothing named has the game's least, Rules.lua's BLOCKERS;
+-- an item's own block value is counted before the point less, a strength's one and an item's one making 1)
+do
+    local ok, rest = blockLeft("WARRIOR", 18, 0, 1)
+    expect(ok and rest == 0, "a blocker with nothing named isn't given the game's least: " .. tostring(rest))
+    ok, rest = blockLeft("WARRIOR", 25, 0, 1, 1)
+    expect(ok and rest == 0, "an item's own block value isn't counted before the point less: " .. tostring(rest))
+end
+-- (a class's base health at a level, the game's figure less its stamina's and its effects': Data/BaseStats.lua's
+-- table, the original game's but where these readings said otherwise)
+do
+    local byClass = {}
+    for _, read in ipairs(facts.baseHealth or {}) do
+        local class, level, value = unpack(read)
+        if not byClass[class] then
+            byClass[class] = {}
+            for v in ((ns.BASE_STATS.health or {})[class] or ""):gmatch("%d+") do
+                byClass[class][#byClass[class] + 1] = tonumber(v)
+            end
+        end
+        outcome("fact", ("the base health of a level %d %s"):format(level, class),
+            byClass[class][level] ~= value and ("%s in the table where the game's is %s"):format(
+                tostring(byClass[class][level]), tostring(value)))
+    end
 end
 -- (the fists' blow, its attack power's part a 14th of it a second)
 for _, read in ipairs(facts.fists or {}) do

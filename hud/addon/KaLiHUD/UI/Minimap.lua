@@ -196,6 +196,11 @@ end)
 
 local left = ns.Guarded(function()
     leaving = true
+    -- the game's own map has just hidden its zoom buttons (MinimapMixin:OnLeave): shown « always », they're back at
+    -- once, where they blinked off for the grace each time the pointer left the map (the review of 2026-12-21)
+    if ns.db.options.minimapZoom == "always" then
+        updateZoom(false)
+    end
     C_Timer.After(HOVER_GRACE, leftLate)
 end)
 
@@ -396,13 +401,14 @@ local function onZoomChanged()
     end
     local map = _G.Minimap
     if o.minimapAutoZoom > 0 and map:GetZoom() > 0 then
-        zoomTimer = C_Timer.NewTicker(o.minimapAutoZoom, function()
+        -- (under the handlers' guard, as every timer of the HUD's: the review of 2026-12-21)
+        zoomTimer = C_Timer.NewTicker(o.minimapAutoZoom, ns.Guarded(function()
             zoomTimer = nil
             -- ours still: another addon's map (a farming HUD's, taken meanwhile) keeps its zoom
             if owned and ns.db.options.minimap and ns.db.options.minimapAutoZoom > 0 then
                 map:SetZoom(0)
             end
-        end, 1)
+        end), 1)
     end
 end
 

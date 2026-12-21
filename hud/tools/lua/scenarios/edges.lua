@@ -146,6 +146,35 @@ do
     readAnew()
 end
 
+-- a chance everyone has, the game's 0 (a weapon's skill far under the level's, nothing to shoot with): from how far
+-- below it is held nobody says, so what would raise it is asked, by its own question; what would lower it leaves it
+-- at 0 and asks nothing; nor does a parry at 0, one that isn't had (the deal of 3,000 characters, 2026-12-21: a ranged
+-- critical strike said to stay at 0 with a bow tried, where it came to 0.55 %)
+do
+    local crit, dodge, parry = GetCritChance, GetDodgeChance, GetParryChance
+    GetCritChance, GetDodgeChance, GetParryChance = function() return 0 end, function() return 0 end,
+        function() return 0 end
+    local function asked(key, does)
+        tries = tries + 1
+        ns.EFFECTS[tries] = does
+        readAnew()
+        Tried.NewPass()
+        local what = { uses = { tries }, name = "Essai", icon = 136000 }
+        local w = Shared.wouldBe(stat(key), what, Tried.With(what))
+        return w and w.unsure or nil, w and w.value
+    end
+    local held = ns.L.STAT_WHY_HELD
+    local up, upTo = asked("MELEE_CRIT", "1,1;290:0:0:0:2")
+    expect(up == held and upTo == 0, "a critical strike held at 0, two points tried: " .. tostring(up) .. ", "
+        .. tostring(upTo))
+    expect(asked("MELEE_CRIT", "1,1;290:0:0:0:-2") == nil, "a critical strike held at 0, what lowers it is asked")
+    expect(asked("DODGE", "1,1;49:0:0:0:2") == held, "a dodge held at 0, two points tried, isn't asked")
+    expect(asked("PARRY", "1,1;47:0:0:0:5") == nil, "a parry one doesn't have asks what would raise it")
+    expect(ns.StatsShared.Tried.MORE[held] == ns.L.STAT_WHY_HELD_MORE, "the question of a chance held at 0 says no more")
+    GetCritChance, GetDodgeChance, GetParryChance = crit, dodge, parry
+    readAnew()
+end
+
 -- a spell power a curse holds at 0, beside a buff whose amount the game doesn't say: what would bring it back isn't
 -- known, and is asked; the buff gone, it is (100 of the 89 taken: 11)
 do
@@ -223,5 +252,24 @@ do
     end
     F.Fire("PLAYER_EQUIPMENT_CHANGED", 5, false)
     UnitPowerMax, UnitStat, GetManaRegen, GetManaRegenFromSpirit = power, unitStat, regen, spirit
+end
+
+-- a class that blocks, something tried on its block value: the point the game counts less, and its least, by what is
+-- tried's own sum (Parts.lua's settle; the deal of 3,000 characters, 2026-12-21: 236 said of a shield tried where it
+-- was 235). A strength of 25, the game's 1 with nothing taken off: five more of a buff tried make 5 of the 6 named.
+-- A strength of 15, the game's least: the same five make 4, the least gone
+do
+    local shieldBlock, strength = GetShieldBlock, F.attributes[1]
+    GetShieldBlock = function()
+        return 1
+    end
+    for _, at in ipairs({ { 25, 5 }, { 15, 4 } }) do
+        F.attributes[1] = at[1]
+        local value = would("BLOCKVALUE", "1,1;274:0:0:0:5")
+        expect(value == at[2], ("a blocker of %d strength, five of block value tried: it would be %s, not %d"):format(
+            at[1], tostring(value), at[2]))
+    end
+    GetShieldBlock, F.attributes[1] = shieldBlock, strength
+    readAnew()
 end
 expect(errors() == 0, "errors: " .. select(2, errors()))

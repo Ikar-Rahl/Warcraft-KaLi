@@ -1775,6 +1775,12 @@
    "part": "smoke"
   }
  },
+ "map: opened from the bar while the game restricts addons": {
+  "hud": {
+   "at": "the map opened from here while the game restricts addons, which refuses its opening and blames the a",
+   "part": "smoke"
+  }
+ },
  "map: the game's, whatever the player's key opens": {
   "hud": {
    "at": "the map opened isn't the one the player's key opens",
@@ -2446,6 +2452,12 @@
    "part": "smoke"
   }
  },
+ "review 12-21: what changes in a fight not drawn once a layout was asked in it": {
+  "hud": {
+   "at": "bar: a text changed in a fight not drawn once a layout was asked in it:",
+   "part": "smoke"
+  }
+ },
  "review D01: a login with a folder left open calls a function that isn't there yet": {
   "hud": {
    "part": "alone"
@@ -2639,12 +2651,6 @@
  "review D04: the zone, its name shorter, keeps the longer one's place, off the map's centre": {
   "hud": {
    "at": "the zone, its name shorter, keeps the longer one's place: its name no longer under the map's centre",
-   "part": "smoke"
-  }
- },
- "review D05: an element that failed to draw is tried again at each layout": {
-  "hud": {
-   "at": "an element that fails to draw isn't kept once with the question mark in its place: 4",
    "part": "smoke"
   }
  },

@@ -714,6 +714,27 @@ local function repair(saved, now, stepped)
             repairFolder(f, where, drop)
         end
     end
+    -- one folder at the most takes what doesn't fit on the bar (UI/Hub/Folders.lua's SetOverflow): « Suite » when it
+    -- is one of several, else the first by its id. Two were flagged where « Suite » was made while the player's own
+    -- stood hidden, and the hidden one kept being asked (the review of 2026-12-21)
+    local taking = {}
+    for id, f in pairs(saved.folders) do
+        if f.overflow then
+            taking[#taking + 1] = id
+        end
+    end
+    if #taking > 1 then
+        table.sort(taking, function(a, b)
+            local suiteA, suiteB = saved.folders[a].role == "overflow", saved.folders[b].role == "overflow"
+            if suiteA ~= suiteB then
+                return suiteA
+            end
+            return a < b
+        end)
+        for i = 2, #taking do
+            drop(saved.folders[taking[i]], "overflow", "folders." .. taking[i] .. ".overflow", "another folder's")
+        end
+    end
     for id, m in pairs(saved.macros) do
         local where = "macros." .. tostring(id)
         if badMacro(id, m) then
@@ -1009,6 +1030,70 @@ function DB.Enter(db, key)
     c.settings = nil
     db.live = key
     return true
+end
+
+-- What the file keeps under a character's key (Core/Init.lua's CharKey): its gold, its plate, its trigger words, its
+-- own settings.
+DB.BY_CHARACTER = { "gold", "plates", "chatWords", "chars" }
+
+local function ownSettings(c)
+    return type(c) == "table" and c.own == true and type(c.settings) == "table"
+end
+
+-- This character's under another key. The key holds the realm's name, and the game changed the one it gives (« CAMWOW
+-- EU4 Realm 2 PvP », then none, in December 2026): what was a character's stayed under the old key, its gold counted
+-- twice, its plate, its words and its own settings no longer found (the review of 2026-12-21). Since then its gold's
+-- entry carries its GUID, which no realm's name changes: an entry under another key with this character's GUID is its
+-- own, and what the file keeps under that key comes under today's, before its own settings are entered. Where today's
+-- key has its own already, that stays, and what was the player's under the other (its words, settings of its own) is
+-- set aside, never dropped (rule 3). An entry without a GUID is nobody's to take: the player forgets it (Core/Sets.lua).
+-- Returns the keys taken in, the one seen last first.
+function DB.Adopt(db, key, guid, now)
+    local olds = {}
+    if type(key) ~= "string" or type(guid) ~= "string" or guid == "" then
+        return olds
+    end
+    for old, entry in pairs(db.gold) do
+        if old ~= key and type(old) == "string" and type(entry) == "table" and entry.guid == guid then
+            olds[#olds + 1] = old
+        end
+    end
+    local function seen(old)
+        local t = db.gold[old].t
+        return finite(t) and t or 0
+    end
+    table.sort(olds, function(a, b)
+        local ta, tb = seen(a), seen(b)
+        if ta ~= tb then
+            return ta > tb
+        end
+        return a < b
+    end)
+    for _, old in ipairs(olds) do
+        for _, field in ipairs(DB.BY_CHARACTER) do
+            local was, mine = db[field][old], db[field][key]
+            db[field][old] = nil
+            if was ~= nil then
+                if mine == nil or field == "chars" and not ownSettings(mine) and ownSettings(was) then
+                    db[field][key] = was
+                elseif field == "chatWords" or field == "chars" and ownSettings(was) then
+                    db.setAside[#db.setAside + 1] = { t = now or time(), at = field .. "." .. old,
+                        why = "the character's, under another key", v = was }
+                end
+            end
+        end
+        -- what was set aside of its own settings follows it, to come back under today's key (rule 4)
+        local from, to = "chars." .. old .. ".", "chars." .. key .. "."
+        for _, e in ipairs(db.setAside) do
+            if type(e) == "table" and type(e.at) == "string" and e.at:sub(1, #from) == from then
+                e.at = to .. e.at:sub(#from + 1)
+            end
+        end
+    end
+    if #olds > 0 then
+        cap(db)
+    end
+    return olds
 end
 
 -- Before the game writes the file: options back at their default go, and no number it can't write back stays.

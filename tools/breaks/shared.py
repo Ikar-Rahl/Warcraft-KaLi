@@ -6,6 +6,18 @@ CORE, DEBUG, CHECK, REPORT, COMMANDS, DIALOG, PAGE = (f"shared/addon/{name}.lua"
     "Core", "Debug", "SelfCheck", "Report", "Commands", "Dialog", "Page"))
 
 BREAKS = [
+    # Debug records a damaged file holds as anything but a table (the review of 2026-12-21: the only break in 1,100
+    # saved files damaged at random, and it stopped every event of the session)
+    ("debug: saved records that aren't a table taken as they are", CORE,
+     '    return type(d) == "table" and d or nil\nend\n', "    return d\nend\n", "test:shared"),
+    ("debug: an error's entry that isn't a table fails the recorder", DEBUG,
+     '        local e = type(d.errors[key]) == "table" and d.errors[key] or nil\n        if not e then',
+     "        local e = d.errors[key]\n        if not e then", "test:shared"),
+    ("debug: an error's count that isn't a number fails the recorder", DEBUG,
+     "        e.count = (tonumber(e.count) or 0) + 1", "        e.count = e.count + 1", "test:shared"),
+    ("debug: an error list that isn't a table fails the recorder", DEBUG,
+     '        if type(d.errors) ~= "table" then\n            d.errors = {}\n        end\n        local key = msg',
+     "        local key = msg", "test:shared"),
     # Core
     ("events: a failing handler stops the ones after it", CORE,
      "            ns.SafeCall(fn, event, ...)", "            fn(event, ...)"),
@@ -36,7 +48,7 @@ BREAKS = [
      '        if type(v) == "number" and not finite(v) then'),
     # Debug
     ("debug: its saved data under another name", DEBUG, '        _G[ns.ADDON .. "DevDB"] = {}', '        _G[ns.ADDON .. "DebugDB"] = {}'),
-    ("debug: errors not counted", DEBUG, "        e.count = e.count + 1\n", ""),
+    ("debug: errors not counted", DEBUG, "        e.count = (tonumber(e.count) or 0) + 1\n", ""),
     ("debug: the log written with debug mode off", DEBUG,
      "    if not Debug.Enabled() then\n        return\n    end\n    local ok, msg", "    local ok, msg"),
     ("debug: Clear keeps the errors", DEBUG, "    d.log = {}\n    d.errors = {}\n", "    d.log = {}\n"),

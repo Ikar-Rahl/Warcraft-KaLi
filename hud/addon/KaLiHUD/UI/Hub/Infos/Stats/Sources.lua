@@ -357,6 +357,10 @@ local function sourcesOf(s, withNext, full)
             addSpell(t, spell, Tried.PassiveName, ownPoints)
         end
     end
+    -- (what a value's own rule makes of all that is named, once it is: the block value's point less, Parts.lua)
+    if spec.settle then
+        spec.settle(list, t)
+    end
     -- A value the game gives the base of (`numbers`): its base and its items' own stats, raised by the shares of the
     -- base, then its other flat changes and what's left, the whole by the shares of the whole (the original server's
     -- GetTotalStatValue: ((base + items) x base shares + the rest) x whole shares). The game's base is what the race,

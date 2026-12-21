@@ -27,19 +27,41 @@ ns.RULES = {
     -- shield of 7, the game's 9; 79, 68 and 74 with none, its 2. The other classes: `others`, the game's figure
     -- whatever the strength (a mage's 1 at 15, 16, 17 and 22 of it, issue #5's druid's 1 at 33; the strength's point
     -- whole till 2026-12-15, read on the druid alone: none of it for a mage, whose 1 was then « Autres »).
-    BLOCKERS = { classes = { WARRIOR = true, PALADIN = true, SHAMAN = true }, others = 1, known = "measured",
-        from = "Ikar's shaman's cards, 2026-11-23 to 27; the probe, 2026-11-28 to 12-15 (19 strengths of a shaman, "
-            .. "with a shield and without, 4 of a mage); issue #5" },
+    -- Never below 1 (`least`): the point less is taken where all that is named comes to 2 at least (the strength's,
+    -- the shield's, the gear's, the effects'). A dwarf paladin's 1 at a strength of 24 to 33 with no shield, 1 with a
+    -- shield of 1 at 31, 3 with one of 3 at 32 (the probe, 2026-12-20: the strength's one less the point had made 0,
+    -- the card « Autres 1 » at nine levels; the shaman's readings all stood at 2 or more). No blocker's below 20 of
+    -- strength was read: the least taken there too, as a mage's 1 at 15 of it.
+    BLOCKERS = { classes = { WARRIOR = true, PALADIN = true, SHAMAN = true }, others = 1, least = 1,
+        known = "measured",
+        from = "Ikar's shaman's cards, 2026-11-23 to 27; the probe, 2026-11-28 to 12-20 (19 strengths of a shaman, "
+            .. "with a shield and without, 4 of a mage, 9 of a paladin with two shields); issue #5" },
     -- A class's own share of a chance, what the game's figure leaves once all else is named, seen the same at every
     -- level read: named without its question where the leftover is it, to the hundredth, and asked where it isn't (so a
     -- figure of this table the game doesn't say is never shown). The dodge's and the melee critical strike's (`m` the
     -- melee's channel) the same, the original game's: the shaman's 1.7 % and the mage's 3.2 % read in play, the others'
-    -- till one is.
+    -- till one is. The ranged's (`r`) where it was read with nothing to shoot with (NO_RANGED): the paladin's, its
+    -- melee's own at nine levels.
     CLASS_PART = { classes = { SHAMAN = { DODGE = 1.7, m = 1.7 }, MAGE = { DODGE = 3.2, m = 3.2 },
         PRIEST = { DODGE = 3, m = 3 }, WARLOCK = { DODGE = 2, m = 2 }, DRUID = { DODGE = 0.9, m = 0.9 },
-        PALADIN = { DODGE = 0.7, m = 0.7 } }, known = "measured",
-        from = "Ikar's cards of a shaman at levels 26 to 28, 2026-11-23 to 27; the probe, the shaman at 28 to 30 and "
-            .. "the mage at 1 to 10; the others the original game's, wowsims/forever's ClassBaseDodge the same" },
+        PALADIN = { DODGE = 0.7, m = 0.7, r = 0.7 } }, known = "measured",
+        from = "Ikar's cards of a shaman at levels 26 to 28, 2026-11-23 to 27; the probe, the shaman at 28 to 30, "
+            .. "the mage at 1 to 10 and the paladin at 1 to 10; the others the original game's, wowsims/forever's "
+            .. "ClassBaseDodge the same" },
+    -- The ranged critical strike of a character with nothing to shoot with: the game counts a skill of 1 there against
+    -- the level's five a level, 0.04 % a point as any weapon's (a dwarf paladin's at levels 1 to 6 and 8 to 10, the
+    -- probe 2026-12-20: its figure less its agility's is 0.74 less 0.2 a level, where the card had said « Paladin
+    -- 0.54 ? » at level 1 and « Erreur de l'add-on » from level 4). Named for the classes whose own share was read with
+    -- it (CLASS_PART's `r`) alone: a shaman's at 30, a totem in the slot, answers a skill of 82, which nothing read
+    -- explains (its fists' skill wasn't kept: a state keeps it since, State.lua); the others' is left with their share.
+    NO_RANGED = { skill = 1, known = "measured", from = "the probe, 2026-12-20: a paladin's nine levels" },
+    -- A fishing pole in the main hand: the melee's critical strike follows the fishing skill late and in part (the
+    -- same paladin at 10, the probe 2026-12-20: a figure that answered a skill of 34 at 34, of 26 once a lure added 25
+    -- to it, of 52 at 52 and still at 75, of 34 again as a world buff came at 52). What is measured is that it
+    -- doesn't follow it, no rule of how: the skill's share isn't said apart from the class's (Tried.UnreadSkill), and
+    -- no change is judged with one in hand (Measure.lua). Its figure: the skill line of the poles.
+    POLE_SKILL = { 356, known = "measured",
+        from = "the probe, 2026-12-20: five readings of a paladin's, none following its fishing skill to the point" },
     -- What the spirit gives a second, at two rates a point: one up to 50 points (`upTo`), one past them.
     -- The mana's, every class's: a quarter a point, an eighth past 50. (6.25 + spirit / 8 for all of it till
     -- 2026-12-15: read on one shaman above 50, half what a point gives under 50.)

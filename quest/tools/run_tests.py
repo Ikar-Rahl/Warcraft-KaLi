@@ -112,7 +112,7 @@ def part_smoke(at):
     lua, _, problems, blocks = checks.smoke_part(checks.runtime, ADDON, SMOKE, at)
     if blocks is not None:
         return problems
-    return problems + checks.after_smoke(lua, ADDON, DIALOG)
+    return problems + checks.after_smoke(lua, ADDON, DIALOG, checks.runtime)
 
 
 def main():

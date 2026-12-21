@@ -504,10 +504,20 @@ end
 
 -- The frames as they show now, frozen: the plate is drawn from them until Edit Mode, and they're saved for this
 -- character, so the next session draws the same plate.
+-- Not while the whole interface is out of sight (a cinematic, a movie, the player hiding it): nothing shows then, and
+-- the freeze held no frame at all. Saved for the character, and fitting the screen, it was never made again: the
+-- plate took no bar, chat nor map, session after session (the review of 2026-12-21). It waits, and is made as the
+-- interface shows again (Plate.Start).
+local awaited = false
 function Plate.Freeze()
     if not ns.db then
         return
     end
+    if not UIParent:IsVisible() then
+        awaited = true
+        return
+    end
+    awaited = false
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
     local frames = {}
     Frames.FindBars()
@@ -1015,6 +1025,12 @@ function Plate.Start()
     frame:SetAllPoints(UIParent)
     frame:EnableMouse(false)
     Plate.frame = frame
+    -- the interface back in sight: the freeze that waited for it (Plate.Freeze)
+    frame:SetScript("OnShow", ns.Guarded(function()
+        if awaited then
+            freezeLater()
+        end
+    end))
     -- this character's last freeze, when made at this screen's size; else one as soon as the world has settled, and
     -- again then when it was made with other bars (otherBars, goneBars), without the map that's Blizzard's again
     -- (mapBack), or left stale
@@ -1040,13 +1056,15 @@ function Plate.Start()
         local fresh = isLogin or isReload
         if not settling then
             settling = true
-            C_Timer.After(SETTLE, function()
+            -- (under the handlers' guard: an error there, goneBars walking every frame, went to the game's own
+            -- handler alone, never to the addon's records: the review of 2026-12-21)
+            C_Timer.After(SETTLE, ns.Guarded(function()
                 settling = false
                 if not frozen or frozen.stale or otherBars(frozen) or mapBack(frozen)
                     or fresh and goneBars(frozen) then
                     freezeLater()
                 end
-            end)
+            end))
         end
         Plate.Request()
     end)

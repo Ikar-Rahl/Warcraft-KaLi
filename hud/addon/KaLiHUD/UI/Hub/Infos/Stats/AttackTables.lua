@@ -44,7 +44,7 @@ end
 -- What more each of the cards' own questions says, wherever it is asked (ask): by its title, or by its form for one
 -- whose title holds a name (a buff's, a talent's, a rating's: STAT_WHY_CASTER's « %s : son montant… »).
 Tried.MORE_NAMES = { "STAT_WHY_HIT_IGNORED", "STAT_WHY_BOSS_PARRY", "STAT_WHY_AVOID_LEVEL",
-    "STAT_WHY_RESIST", "STAT_WHY_HAND", "STAT_WHY_FIGHT_SHARE", "STAT_WHY_WOULD", "STAT_WHY_SHARE",
+    "STAT_WHY_RESIST", "STAT_WHY_HAND", "STAT_WHY_FIGHT_SHARE", "STAT_WHY_WOULD", "STAT_WHY_SHARE", "STAT_WHY_HELD",
     "STAT_WHY_SKILL_UNREAD", "STAT_WHY_WHITE_CAP", "STAT_ADDON_ERROR_TIP", "STAT_ADDON_ERROR_LESS", "STAT_WHY_LEFT",
     "STAT_WHY_CASTER", "STAT_WHY_TALENT", "STAT_WHY_WORDS", "STAT_WHY_MEASURED", "STAT_WHY_ITEM_LEVEL",
     "STAT_WHY_RATING" }

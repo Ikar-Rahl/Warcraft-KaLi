@@ -240,6 +240,17 @@ local function notePlace()
     watcher:SetShown(next(byQuest) ~= nil)
 end
 
+-- An item shown whose link the game hasn't yet, its data still on its way: its button, with no item to use, does
+-- nothing under a click, and nothing drew the rows again once the data came (the review of 2026-12-21). The data
+-- come, they are drawn again, and the button takes its item at that layout, out of a fight.
+local linkAwaited = false
+ns.On("GET_ITEM_INFO_RECEIVED", function()
+    if linkAwaited then
+        linkAwaited = false
+        ns.RequestRefresh()
+    end
+end)
+
 -- The quest's item, if its row shows one, as Blizzard's: QuestShowsItemByIndex, else an item not done with. In into
 -- when given (each row's own, written again at each layout), else a table of its own.
 function Items.Of(q, into)
@@ -258,6 +269,9 @@ function Items.Of(q, into)
     end
     if not shows then
         return nil
+    end
+    if not link then
+        linkAwaited = true
     end
     local item = into or {}
     item.id, item.link, item.icon, item.charges, item.logIndex = q.id, link, icon, charges, q.logIndex

@@ -176,10 +176,13 @@ function Hub.DeleteCopy(id)
     Hub.Changed()
 end
 
--- A name the player typed for a folder or a macro: the blanks round it gone; nil for none, or one too long to save.
+-- A name the player typed for a folder or a macro: the blanks round it gone, cut to what is saved (DB.NAME_BYTES) at
+-- a letter's start; nil for none. One longer was refused without a word, the default name in its place: the game's
+-- box takes forty letters, of four bytes each for some (the review of 2026-12-21).
 function Hub.CleanName(text)
     local name = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" or #name > ns.DB.NAME_BYTES then
+    name = ns.Format.Bytes(name, ns.DB.NAME_BYTES):gsub("%s+$", "")
+    if name == "" then
         return nil
     end
     return name

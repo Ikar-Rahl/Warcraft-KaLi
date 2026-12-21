@@ -261,9 +261,9 @@ do
         end
         return list[level]
     end
-    -- A class's base health at a level, the original game's table, the mage's and the priest's as Forever says them
-    -- (Data/BaseStats.lua's health): Forever's data has none, and a level 26 dwarf shaman's is the table's to the point
-    -- (Ikar's card of 2026-11-23: 767, 510 of it the stamina's, 257 the table's)
+    -- A class's base health at a level, the original game's table, the mage's, the priest's and the paladin's first
+    -- level as Forever says them (Data/BaseStats.lua's health): Forever's data has none, and a level 26 dwarf shaman's
+    -- is the table's to the point (Ikar's card of 2026-11-23: 767, 510 of it the stamina's, 257 the table's)
     local healthByLevel = {}
     local function baseHealth(class, level)
         local list = healthByLevel[class]
@@ -453,6 +453,10 @@ for key, of in pairs({ HEALTH = "classLevel", CRITCHANCE = "class", DODGE = "cla
     DEFENSE = "skill" }) do
     SOURCES[key].baseOf = of
 end
+-- A chance everyone has, the dodge's and a critical strike's: at 0 the game holds it there (a weapon's skill far under
+-- the level's, nothing to shoot with), from how far below nobody says; a parry or a block at 0 is one that isn't had
+-- (changeOf's question of what would raise one).
+SOURCES.CRITCHANCE.held, SOURCES.DODGE.held = true, true
 SOURCES.POWER.baseOf = function()
     return manaShown() and "classLevel" or "class"
 end

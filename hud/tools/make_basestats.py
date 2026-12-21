@@ -41,12 +41,15 @@ OFFSETS = {1: (0, 0, 0, 0, 0), 2: (3, -3, 2, -3, 3), 3: (2, -4, 3, -1, -1), 4: (
 # the offsets read from Forever's sheets, not the original game's
 READ = (95, 96)
 LEVELS = 60
-# The classes whose base health isn't the original game's in Forever: 1 more at level 1, 10 more at each level after.
-# The mage's read by the probe at nine levels, 1 to 10 (32, 47, 52, 67, 82, 102, 117, 132, 137: the game's figure less
-# its stamina's); the priest's at 60 alone, in the logs wowsims/forever reads (1,397 for the table's 1,387; the mage's
-# 1,370 for its 1,360), its first levels' row the mage's: taken the same at each level. The seven others are the
-# table's at 60 in the same logs, the shaman's at 26 and 28 to 30 in the probe.
-MORE_HEALTH = {"MAGE": (1, 10), "PRIEST": (1, 10)}
+# The classes whose base health isn't the original game's in Forever: what is added at level 1, and at each level after.
+# The mage's 1 and 10, read by the probe at nine levels, 1 to 10 (32, 47, 52, 67, 82, 102, 117, 132, 137: the game's
+# figure less its stamina's); the priest's at 60 alone, in the logs wowsims/forever reads (1,397 for the table's 1,387;
+# the mage's 1,370 for its 1,360), its first levels' row the mage's: taken the same at each level. The paladin's first
+# level alone, 10 less: the table's 28 there stands above its own 26 at level 2, and the probe read 18, 26, 34, 42, 50
+# and 58 at levels 1 to 6, 84, 92 and 100 at 8 to 10 (2026-12-20: a level 1 card had said « Erreur de l'add-on -10 »).
+# The seven classes but the mage and the priest are the table's at 60 in the same logs, the shaman's at 26 and 28 to
+# 30 in the probe.
+MORE_HEALTH = {"MAGE": (1, 10), "PRIEST": (1, 10), "PALADIN": (-10, 0)}
 
 
 def curves():
@@ -112,7 +115,8 @@ def build():
         text = ";".join(",".join(map(str, five)) for five in classes[cls])
         out.append(f'        {cls} = "{text}",')
     out += ["    },", "    -- each class's base health at levels 1 to 60, the original game's (player_classlevelstats), the",
-            "    -- mage's and the priest's as Forever says them (1 more at level 1, 10 more after)",
+            "    -- mage's and the priest's as Forever says them (1 more at level 1, 10 more after), the paladin's",
+            "    -- first level too (10 less)",
             "    health = {"]
     for cls, levels in sorted(health().items()):
         out.append(f'        {cls} = "{",".join(map(str, levels))}",')

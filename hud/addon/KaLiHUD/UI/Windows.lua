@@ -254,6 +254,59 @@ local function hideFrame(st, f, hide)
     end
 end
 
+-- The damage meter's rows are buttons, each a frame of its own, as are its menus, its grip and its scrollbar: the
+-- window see-through and deaf, they still took the mouse where they stood, over the world (the review of 2026-12-21).
+-- Every frame under the window is made deaf with it, what each heard kept to give back. Blizzard makes new rows as a
+-- fight's list grows, each given the mouse once (its SetupEntry), so the frames are gone through again every second
+-- while the window is hidden: nothing made when none is new. Nothing of Blizzard's own is written: its window's
+-- « non interactive » mode is a field its own code reads, and the numbers it shows are the game's hidden ones.
+local deaf, deafTicker = {}, nil
+local function deafen(...)
+    for i = 1, select("#", ...) do
+        local f = select(i, ...)
+        if type(f) == "table" and not (f.IsForbidden and f:IsForbidden()) then
+            local mouse = f.IsMouseEnabled and f:IsMouseEnabled() or false
+            local wheel = f.IsMouseWheelEnabled and f:IsMouseWheelEnabled() or false
+            if deaf[f] == nil and (mouse or wheel) and not (InCombatLockdown() and f.IsProtected and f:IsProtected()) then
+                deaf[f] = { mouse, wheel }
+                if mouse then
+                    f:EnableMouse(false)
+                end
+                if wheel then
+                    f:EnableMouseWheel(false)
+                end
+            end
+            if f.GetChildren then
+                deafen(f:GetChildren())
+            end
+        end
+    end
+end
+local function deafenMeter()
+    local w = _G.DamageMeterSessionWindow1
+    if type(w) == "table" and w.GetChildren then
+        deafen(w:GetChildren())
+    end
+end
+local function hearAgain()
+    if deafTicker then
+        deafTicker:Cancel()
+        deafTicker = nil
+    end
+    for f, was in pairs(deaf) do
+        if not (InCombatLockdown() and f.IsProtected and f:IsProtected()) then
+            if was[1] then
+                f:EnableMouse(true)
+            end
+            if was[2] then
+                f:EnableMouseWheel(true)
+            end
+        end
+    end
+    wipe(deaf)
+end
+Windows.Deaf = deaf
+
 local keep = {}
 local function setHiddenVisual(name, hide)
     if type(_G[name]) ~= "table" then
@@ -262,6 +315,14 @@ local function setHiddenVisual(name, hide)
     local st = state[name] or {}
     state[name] = st
     st.was = st.was or {}
+    -- The damage meter's window too, a frame under it: the game writes it the alpha of the player's own setting
+    -- (Blizzard's SetupSessionWindow, OnWindowAlphaChanged), at a login after the first fold. Kept once as it folded,
+    -- it came back at full strength for the session; hidden as the frames above are, what the game asks meanwhile is
+    -- what it gets back (the review of 2026-12-21).
+    local w = name == "DamageMeter" and _G.DamageMeterSessionWindow1
+    if type(w) ~= "table" then
+        w = nil
+    end
     if hide then
         wipe(keep)
         for _, part in ipairs(partsOf(name)) do
@@ -271,6 +332,10 @@ local function setHiddenVisual(name, hide)
         for _, f in ipairs(companionsOf(name)) do
             keep[f] = true
             hideFrame(st, f, true)
+        end
+        if w then
+            keep[w] = true
+            hideFrame(st, w, true)
         end
         -- one no longer among them shown again: the typing box as a line is begun, a window undocked
         for f in pairs(st.was) do
@@ -287,31 +352,16 @@ local function setHiddenVisual(name, hide)
         return
     end
     st.hidden = hide
-    local w = name == "DamageMeter" and _G.DamageMeterSessionWindow1
-    if not w then
+    if name ~= "DamageMeter" then
         return
     end
     if hide then
-        -- as see-through as it was, to give back (it came back at full strength whatever it had been)
-        local alpha = w.GetAlpha and w:GetAlpha() or 1
-        st.winAlpha = alpha > 0 and alpha or 1
-        st.winMouse = w.IsMouseEnabled and w:IsMouseEnabled()
-        st.winWheel = w.IsMouseWheelEnabled and w:IsMouseWheelEnabled()
-        zero(w)
-        if w.EnableMouse then
-            w:EnableMouse(false)
-        end
-        if w.EnableMouseWheel then
-            w:EnableMouseWheel(false)
+        ns.SafeCall(deafenMeter)
+        if not deafTicker and C_Timer and C_Timer.NewTicker then
+            deafTicker = C_Timer.NewTicker(1, ns.Guarded(deafenMeter))
         end
     else
-        w:SetAlpha(st.winAlpha or 1)
-        if st.winMouse ~= nil and w.EnableMouse then
-            w:EnableMouse(st.winMouse)
-        end
-        if st.winWheel ~= nil and w.EnableMouseWheel then
-            w:EnableMouseWheel(st.winWheel)
-        end
+        ns.SafeCall(hearAgain)
     end
 end
 
@@ -912,10 +962,24 @@ end
 -- How long after the player sent a line a message of the player's whose sender the game hides is taken for it.
 local SENT_GRACE = 2
 
+-- A player's line that is the character's own: its sender's GUID the character's.
+local function ownLine(guid, hiddenSender)
+    if guid ~= nil and guid == ns.Plain(UnitGUID("player")) then
+        return true
+    end
+    -- the sender hidden by the game (a fight's lockdown): nothing tells the player's own line from another's, so
+    -- one come just after the player sent a line is taken for it; a sender that never came isn't a hidden one
+    if hiddenSender and GetTime() - sentAt < SENT_GRACE then
+        return true
+    end
+    return false
+end
+
 -- A message shows the folded chat: its kind on, a creature's where the kind takes them and no line of the player's
 -- own, shown by one of the chat's windows (not one the game keeps out of the chat, for the black bars of a scene),
 -- and holding a trigger word where the kind asks for one, an emote aimed at the character where it asks for that.
-local function opens(event, text, sender, zone, channel, guid, target, letterbox)
+-- Its values are plain ones (heard), nil where the game hid one; hiddenSender, whether it hid the sender's GUID.
+local function opens(event, text, sender, zone, channel, guid, target, letterbox, hiddenSender)
     local o, kind = ns.db.options, KIND_OF[event]
     if not kind or not o[kind.show] or letterbox == true then
         return false
@@ -924,16 +988,8 @@ local function opens(event, text, sender, zone, channel, guid, target, letterbox
         if not o[kind.showNpc] then
             return false
         end
-    else
-        local known = ns.Plain(guid)
-        if known ~= nil and known == ns.Plain(UnitGUID("player")) then
-            return false
-        end
-        -- the sender hidden by the game (a fight's lockdown): nothing tells the player's own line from another's, so
-        -- one come just after the player sent a line is taken for it
-        if guid ~= nil and known == nil and GetTime() - sentAt < SENT_GRACE then
-            return false
-        end
+    elseif ownLine(guid, hiddenSender) then
+        return false
     end
     if not listens(event, zone, channel) then
         return false
@@ -945,6 +1001,16 @@ local function opens(event, text, sender, zone, channel, guid, target, letterbox
         return aimedAtYou(target) or event == "CHAT_MSG_TEXT_EMOTE" and saysAtYou(text, sender)
     end
     return holdsWord(text)
+end
+
+-- A line the folded chat counts as unread: another's, and one the chat shows. None of the player's own, none the
+-- game keeps out of the chat, none of a kind no window of the chat shows: each was counted, the count rising as the
+-- player wrote and for lines shown nowhere (the review of 2026-12-21).
+local function unreadLine(event, zone, channel, guid, letterbox, hiddenSender)
+    if letterbox == true or not FROM_CREATURE[event] and ownLine(guid, hiddenSender) then
+        return false
+    end
+    return listens(event, zone, channel)
 end
 
 -- The pointer on the chat, any window docked with it: it is being read.
@@ -994,15 +1060,22 @@ end
 
 -- A message come: the folded chat shown for it, or counted (a message's values: its text, its sender's name, two
 -- others, its second name, another, its zone channel, its channel's number and name, two more, its sender's GUID,
--- three more, whether the game keeps it for a scene's black bars).
+-- three more, whether the game keeps it for a scene's black bars). They come as the game sent them (ns.OnRaw), any
+-- of them hidden: whether the sender is, is asked first, then every one is made plain, nil in place of a hidden one,
+-- before anything else reads it. A hidden value compared, even with nil or true, is an error in game, and the
+-- offline game can't raise it (its Lua asks no value how it compares with nil): the static check `raw` holds this.
 local function heard(event, text, sender, _, _, target, _, zone, _, channel, _, _, guid, _, _, _, letterbox)
     local o = ns.db and ns.db.options
     if not o or not o.chatFolded or not o.windowFold or Frames.IsEditing() then
         return
     end
-    if opens(event, text, sender, zone, channel, guid, target, letterbox) then
+    local hiddenSender = issecretvalue ~= nil and issecretvalue(guid) or false
+    text, sender, target, zone = ns.Plain(text, sender, target, zone)
+    channel, guid, letterbox = ns.Plain(channel, guid, letterbox)
+    if opens(event, text, sender, zone, channel, guid, target, letterbox, hiddenSender) then
         call()
-    elseif COUNTED[event] and isFolded("ChatFrame1") then
+    elseif COUNTED[event] and isFolded("ChatFrame1")
+        and unreadLine(event, zone, channel, guid, letterbox, hiddenSender) then
         unread = unread + 1
         local st = state.ChatFrame1
         if st and st.fold then
@@ -1040,7 +1113,7 @@ end
 
 function Windows.Start()
     -- every kind's messages, the players' then the creatures' (the counted ones are among the players'), as the game
-    -- sent them: a sender it hid isn't one that never came (opens), each value read through ns.Plain
+    -- sent them: a sender it hid isn't one that never came (heard, which makes every value plain first)
     for _, kind in ipairs(ns.DB.CHAT_KINDS) do
         for _, event in ipairs(kind.events) do
             ns.OnRaw(event, heard)

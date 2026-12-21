@@ -45,6 +45,53 @@ local function percent(value)
     return FormatPercentage and FormatPercentage(value / 100, true) or string.format("%d%%", value)
 end
 
+-- A character taken out of the notebook (Core/Model.lua's ForgetChar): the others by name in a menu at the pointer,
+-- each asked first; one that logs in again is noted anew, so nothing is lost for good.
+local function askForget(key, name)
+    StaticPopupDialogs.KALIRECIPE_FORGET_CHAR = StaticPopupDialogs.KALIRECIPE_FORGET_CHAR or {
+        text = "%s",
+        button1 = ns.G("YES", "Yes"),
+        button2 = ns.G("NO", "No"),
+        timeout = 0,
+        whileDead = 1,
+        hideOnEscape = 1,
+        OnAccept = function(_, data)
+            ns.SafeCall(data)
+        end,
+    }
+    StaticPopup_Show("KALIRECIPE_FORGET_CHAR", string.format(L.FORGET_CHAR_ASK, name), nil, function()
+        if ns.book and ns.book:ForgetChar(key, time()) then
+            ns.Say(string.format(L.FORGET_CHAR_DONE, name))
+            ns.Changed()
+        end
+    end)
+end
+local function forgetMenu()
+    local m = ns.book
+    if not (m and MenuUtil and MenuUtil.CreateContextMenu) then
+        return
+    end
+    MenuUtil.CreateContextMenu(UIParent, function(_, root)
+        root:CreateTitle(L.FORGET_CHAR_TITLE)
+        local any = false
+        for _, key in ipairs(m:CharKeys()) do
+            if key ~= m.me then
+                any = true
+                local name = m:CharName(key)
+                root:CreateButton(name, function()
+                    ns.SafeCall(askForget, key, name)
+                end)
+            end
+        end
+        if not any then
+            local none = root:CreateButton(L.FORGET_CHAR_NONE)
+            if none and none.SetEnabled then
+                none:SetEnabled(false)
+            end
+        end
+    end)
+end
+
 -- The sections of the options page they were on, in its order, under its names.
 local function sections()
     local announce = { check("chat", L.OPT_CHAT, L.OPT_CHAT_TIP) }
@@ -107,6 +154,8 @@ local function sections()
             slider("height", L.OPT_HEIGHT, 20),
             check("nbOwned", L.OPT_NB_OWNED, L.OPT_NB_OWNED_TIP),
             check("nbAlt", L.OPT_NB_ALT, L.OPT_NB_ALT_TIP),
+            { kind = "button", name = L.OPT_FORGET_CHAR, text = L.OPT_FORGET_CHAR_PICK, tip = L.OPT_FORGET_CHAR_TIP,
+                click = forgetMenu },
         } },
         { id = "windows", name = L.OPT_WINDOWS, rows = {
             check("a1", L.OPT_A1, L.OPT_A1_TIP),

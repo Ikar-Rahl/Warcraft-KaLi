@@ -20,17 +20,20 @@ local function on(event, fn)
     end)
 end
 
--- (each function's wrapper made once: the events come again and again)
-local wrappers = {}
+-- (each key's wrapper made once: the events come again and again. Kept by its key, not by its function: two callers
+-- gave a function made anew at each event, each kept with its wrapper for the session, 230 bytes a skill point
+-- gained or a spell learned: the review of 2026-12-21)
+local wrappers, asked = {}, {}
 local function later(key, fn)
-    local wrapper = wrappers[fn]
+    asked[key] = fn
+    local wrapper = wrappers[key]
     if not wrapper then
         wrapper = function()
             if ns.book then
-                fn()
+                asked[key]()
             end
         end
-        wrappers[fn] = wrapper
+        wrappers[key] = wrapper
     end
     ns.Later(key, wrapper)
 end
@@ -584,19 +587,21 @@ local function readProfessions()
 end
 Scan.ReadProfessions = readProfessions
 
+local function professionsChanged()
+    if readProfessions() then
+        changed()
+    end
+end
 on("SKILL_LINES_CHANGED", function()
-    later("professions", function()
-        if readProfessions() then
-            changed()
-        end
-    end)
+    later("professions", professionsChanged)
 end)
+local function spellsLearned()
+    if Game.ReadKnownSpells(ns.db) then
+        changed()
+    end
+end
 on("LEARNED_SPELL_IN_SKILL_LINE", function()
-    later("spells", function()
-        if Game.ReadKnownSpells(ns.db) then
-            changed()
-        end
-    end)
+    later("spells", spellsLearned)
 end)
 
 -- At login: the character's professions and bags at once, the spellbook a moment later, once it has loaded.

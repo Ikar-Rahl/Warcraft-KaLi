@@ -493,16 +493,6 @@ local escaper = CreateFrame("Frame", "KaLiHUDFolderEscape", UIParent)
 escaper.quiet = true
 escaper:Hide()
 escaper.quiet = false
-escaper:SetScript("OnHide", ns.Guarded(function(self)
-    if self.quiet or InCombatLockdown() then
-        return
-    end
-    for id, p in pairs(panels) do
-        if p:IsShown() then
-            Folders.SetOpen(id, false)
-        end
-    end
-end))
 tinsert(UISpecialFrames, "KaLiHUDFolderEscape")
 -- Shown while a list is, out of a fight.
 local function escapeSync()
@@ -522,6 +512,46 @@ local function escapeSync()
     end
 end
 Folders.EscapeSync = escapeSync
+-- The game hides its special windows with no key pressed too: at every loading screen, as the player dies or loses
+-- control of his character, as the interface shows again (CloseAllWindows: Blizzard_Game's EventImplementation,
+-- UIParentPanelManager). Those leave the lists as they are ("A login keeps it open"; each loading screen shut them and
+-- forgot they were open: the review of 2026-12-21), the frame shown again on the next frame. Only the hiding that
+-- comes of the key shuts them: the key runs the game's ToggleGameMenu, hooked after it. In a game without that
+-- function any hiding shuts them, as before.
+local byGame = false
+local function shutShown()
+    for id, p in pairs(panels) do
+        if p:IsShown() then
+            Folders.SetOpen(id, false)
+        end
+    end
+end
+local function notTheKey()
+    if byGame then
+        byGame = false
+        escapeSync()
+    end
+end
+local keyKnown = type(ToggleGameMenu) == "function"
+escaper:SetScript("OnHide", ns.Guarded(function(self)
+    if self.quiet or InCombatLockdown() then
+        return
+    end
+    if not keyKnown then
+        shutShown()
+        return
+    end
+    byGame = true
+    ns.Later("folders escape", notTheKey)
+end))
+if keyKnown then
+    hooksecurefunc("ToggleGameMenu", ns.Guarded(function()
+        if byGame then
+            byGame = false
+            shutShown()
+        end
+    end))
+end
 
 local function showList(p, shown)
     quiet = true
@@ -615,6 +645,21 @@ local function arm(b, id)
     end
 end
 
+-- Its list in the game's auto-hide from our own code (out of a fight): its button with it, and every open list
+-- opened inward from it, the pointer on any of them keeping it open. The game takes the whole set anew at each
+-- registration (SecureHoverDriver), as the buttons' own snippet gives it (INWARD): registered with its button alone,
+-- a list shut under the pointer standing on one opened from it (the review of 2026-12-21, the layout's).
+local function autoHide(id, p, b)
+    RegisterAutoHide(p, LEAVE_DELAY)
+    AddToAutoHide(p, b)
+    for _, inner in ipairs(Folders.List()) do
+        local ip = panels[inner]
+        if ip and ip:IsShown() and Folders.Within(inner, id) then
+            AddToAutoHide(p, ip)
+        end
+    end
+end
+
 -- As a fight starts (PLAYER_REGEN_DISABLED, the lockdown not on yet): one open on a click registered with the game's
 -- auto-hide, its button and the lists open inward from it, to shut once the pointer has been on it and left it; as it
 -- ends, back to staying open (one opened in the fight too).
@@ -629,14 +674,7 @@ local function fightStarts()
     for _, id in ipairs(Folders.Ordered()) do
         local p, b = panels[id], Buttons.Get(id)
         if p and b and p:IsShown() and not shutsOnLeaving(id) then
-            RegisterAutoHide(p, LEAVE_DELAY)
-            AddToAutoHide(p, b)
-            for _, inner in ipairs(Folders.List()) do
-                local ip = panels[inner]
-                if ip and ip:IsShown() and Folders.Within(inner, id) then
-                    AddToAutoHide(p, ip)
-                end
-            end
+            autoHide(id, p, b)
         end
     end
 end
@@ -711,16 +749,19 @@ local function pressed()
         end
     end
 end
-ns.On("GLOBAL_MOUSE_DOWN", function()
-    ns.SafeCall(pressed)
-end)
-
-ns.On("PLAYER_REGEN_DISABLED", function()
-    ns.SafeCall(fightStarts)
-end)
-ns.On("PLAYER_REGEN_ENABLED", function()
-    ns.SafeCall(fightEnds)
-end)
+-- These three listen from the moment the file loads, so with the saved data refused too (Core/Main.lua: no hub
+-- then, and no `ns.db` to read): nothing of them, where each fight's start raised an error the player was told of
+-- besides the refusal (the review of 2026-12-21).
+local function withHub(fn)
+    return function()
+        if ns.db then
+            ns.SafeCall(fn)
+        end
+    end
+end
+ns.On("GLOBAL_MOUSE_DOWN", withHub(pressed))
+ns.On("PLAYER_REGEN_DISABLED", withHub(fightStarts))
+ns.On("PLAYER_REGEN_ENABLED", withHub(fightEnds))
 
 -- ---------- Naming and settings ----------
 
@@ -1467,8 +1508,7 @@ function Folders.Layout(id, members, owner)
     local where = open and fb and shutsOnLeaving(id) and not drag
         and string.format("%.2f %.2f %.2f %.2f", x0, y0, pw, ph)
     if where and p.hideAt ~= where then
-        RegisterAutoHide(p, LEAVE_DELAY)
-        AddToAutoHide(p, fb)
+        autoHide(id, p, fb)
     elseif not where and p.hideAt then
         -- no longer (held open by its editor, set to open otherwise): out of the game's auto-hide
         UnregisterAutoHide(p)

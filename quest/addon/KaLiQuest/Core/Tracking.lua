@@ -86,12 +86,32 @@ local applied -- the value this addon last wrote
 local variablesLoaded, cvarsLoaded = false, false
 local pendingOriginal -- the value found on the first login, until the game's copy is known
 
+-- The game's own value is the account's, as the setting is: what the first character found is kept for the others
+-- (KaLiQuestDB). A character's first run took what it found otherwise, and after a session ended without a logout (a
+-- crash) that is this addon's own "0", which it then put back at every logout (the review of 2026-12-21).
+local function accountOriginal()
+    local known = ns.account and ns.account.autoQuestWatchOriginal
+    return (known == "0" or known == "1") and known or nil
+end
+local function keepOriginal(value)
+    ns.db.autoQuestWatchOriginal = value
+    if ns.account and accountOriginal() == nil and (value == "0" or value == "1") then
+        ns.account.autoQuestWatchOriginal = value
+    end
+end
+
 function Tracking.ApplyAutoQuestWatch()
     local db = ns.db
     local current = GetCVar("autoQuestWatch")
-    if db.autoQuestWatchOriginal == nil and pendingOriginal == nil then
-        if cvarsLoaded then
-            db.autoQuestWatchOriginal = current or "1"
+    if db.autoQuestWatchOriginal ~= nil then
+        -- (a character from before the account kept it gives the account its own)
+        keepOriginal(db.autoQuestWatchOriginal)
+    elseif pendingOriginal == nil then
+        local known = accountOriginal()
+        if known then
+            db.autoQuestWatchOriginal = known
+        elseif cvarsLoaded then
+            keepOriginal(current or "1")
         else
             pendingOriginal = current or "1"
         end
@@ -115,7 +135,7 @@ local function onCVarsLoaded()
     if pendingOriginal then
         local current = GetCVar("autoQuestWatch")
         -- Anything but this addon's own value came from the game's copy, so it's the player's.
-        ns.db.autoQuestWatchOriginal = current ~= applied and current or pendingOriginal
+        keepOriginal(current ~= applied and current or pendingOriginal)
         pendingOriginal = nil
     end
     Tracking.ApplyAutoQuestWatch()
@@ -177,8 +197,12 @@ local function reconcile()
     ns.RequestRefresh()
 end
 
--- The NPC who offered or took each quest, for the follow-up rule, and quests just turned in.
+-- The NPC who offered or took each quest, for the follow-up rule, and when each quest was turned in.
 local offeredBy, takenBy, turnedIn = {}, {}, {}
+-- How long a turn-in counts, in seconds: a quest gone from the log within it was turned in, not abandoned. One come
+-- late, after its quest was taken for abandoned, was kept for the session, and a later abandon of the same quest was
+-- then taken for a turn-in (the review of 2026-12-21).
+local TURN_IN_KEPT = 10
 
 function Tracking.Start()
     ns.model = ns.Model.New(ns.db, World, ns.G("QUESTS_LABEL", "Quêtes"))
@@ -219,7 +243,7 @@ function Tracking.Start()
     ns.On("QUEST_TURNED_IN", function(_, questID)
         ns.model:OnTurnedIn(questID, C_QuestLog.IsRepeatableQuest(questID), takenBy[questID], GetTime())
         takenBy[questID] = nil
-        turnedIn[questID] = true
+        turnedIn[questID] = GetTime()
         ns.RequestRefresh()
     end)
     -- A quest gone from the log with no turn-in was abandoned. The turn-in can come just after, so it waits a moment.
@@ -229,8 +253,9 @@ function Tracking.Start()
         end
         C_Timer.After(1, function()
             ns.SafeCall(function()
-                local turned = turnedIn[questID]
+                local at = turnedIn[questID]
                 turnedIn[questID] = nil
+                local turned = at ~= nil and GetTime() - at < TURN_IN_KEPT
                 if not turned and not World:HasQuest(questID) and ns.model:OnAbandoned(questID) then
                     ns.RequestRefresh()
                 end

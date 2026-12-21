@@ -177,6 +177,9 @@ end
 
 local function resetTimer()
     local timer = QuestTimerFrame
+    if timer and timer:GetParent() ~= ObjectiveTrackerFrame then
+        timer:SetParent(ObjectiveTrackerFrame)
+    end
     if timer and timerScale then
         timerScale, timerZoom, timerUnscale = nil, nil, nil
         timer:SetScale(1)
@@ -185,13 +188,37 @@ local function resetTimer()
     end
 end
 
--- Gives Blizzard its frames back. Its sections lay themselves out again at its next update.
+-- Blizzard anchors its title to the title's parent at each of its updates, and a section to its own: while parked
+-- that parent is the hidden frame, which stands nowhere, and a frame given back kept that point until Blizzard's next
+-- update, a quest event away: no tracker on screen meanwhile (the review of 2026-12-21). Each point the hidden frame
+-- held is the frame's own parent's again: widget calls, as SetParent is, on frames that aren't protected.
+local function reanchor(f, parent)
+    local points, held = {}, false
+    for i = 1, f:GetNumPoints() do
+        local point, relativeTo, relativePoint, x, y = f:GetPoint(i)
+        if point then
+            if relativeTo == hidden then
+                relativeTo, held = parent, true
+            end
+            points[#points + 1] = { point, relativeTo, relativePoint, x, y }
+        end
+    end
+    if held then
+        f:ClearAllPoints()
+        for _, p in ipairs(points) do
+            f:SetPoint(p[1], p[2], p[3], p[4], p[5])
+        end
+    end
+end
+
+-- Gives Blizzard its frames back, each where its parent is. Its sections lay themselves out again at its next update.
 function Host.Unpark()
     if not parked then
         return
     end
     for _, p in ipairs(parked) do
         pcall(p.frame.SetParent, p.frame, p.parent)
+        pcall(reanchor, p.frame, p.parent)
     end
     parked = nil
     Host.HideSelection(false)
@@ -257,13 +284,20 @@ end
 
 -- The root hangs from the host while it's shown, so Forever Quest Tint finds the titles there and fading applied to
 -- the host applies to the rows. Blizzard hides the host when it tracks nothing, so the root then moves to UIParent
--- and stays on screen. It sits on the addon's frame, wherever that stands.
+-- and stays on screen. It sits on the addon's frame, wherever that stands. Blizzard's "Temps" panel, the host's
+-- child, goes with it: the addon puts nothing in the host by itself, so the host was hidden nearly always, and a
+-- timed quest's time with it (Ikar, 2026-12-20). The panel runs no script of Blizzard's as it moves.
 function Host.Place(root)
     local host = ObjectiveTrackerFrame
-    root:SetParent(host:IsShown() and host or UIParent)
+    local parent = host:IsShown() and host or UIParent
+    root:SetParent(parent)
     root:SetFrameStrata("LOW")
     root:ClearAllPoints()
     root:SetPoint("TOPLEFT", ns.EditFrame.Holder(), "TOPLEFT", 0, 0)
+    local timer = QuestTimerFrame
+    if timer and parked and timer:GetParent() ~= parent then
+        timer:SetParent(parent)
+    end
     ns.EditFrame.Apply()
 end
 

@@ -326,8 +326,10 @@ local function drawAll()
     local _, instanceType = IsInInstance()
     local ruled = C_GameRules and C_GameRules.IsGameRuleActive and Enum and Enum.GameRule and Enum.GameRule.ObjectiveTrackerDisabled
         and C_GameRules.IsGameRuleActive(Enum.GameRule.ObjectiveTrackerDisabled)
-    -- As Blizzard's: no quests in arenas, and nothing at all where a game rule turns the tracker off.
-    if (#order == 0 and #extra == 0) or instanceType == "arena" or ruled then
+    -- As Blizzard's: no quests in arenas, and nothing at all where a game rule turns the tracker off. A popup the game
+    -- offers shows with nothing else to show (an empty log hid the tracker before the popups were read).
+    local popups = ns.Popups.Read()
+    if (#order == 0 and #extra == 0 and #popups == 0) or instanceType == "arena" or ruled then
         root:Hide()
         ns.Sections.ReleaseAdopted()
         ns.Items.Sync()
@@ -342,7 +344,6 @@ local function drawAll()
     root:Show()
 
     -- A new popup opens a collapsed tracker, as Blizzard's does: in a fight, once it ends.
-    local popups = ns.Popups.Read()
     if ns.Popups.Arrived(popups) then
         expandPending = true
     end
@@ -551,8 +552,12 @@ local function drawAll()
     ns.Items.Sync()
 end
 
--- An error while drawing gives Blizzard's tracker back until /kq tracker on or the next login, so no quest goes unseen.
+-- An error while drawing is drawn again at the next frame: once may be a passing value of another addon's. The third
+-- in a row gives Blizzard's tracker back until /kq tracker on or the next login, so no quest goes unseen (one error
+-- did, for the session, until the review of 2026-12-21). Each is kept for the report.
 Tracker.stats = { count = 0, total = 0, last = 0, max = 0 } -- milliseconds, for the debug panel
+local DRAW_TRIES = 3
+local failures = 0
 local stack
 local function withStack(e)
     stack = debugstack and debugstack(2) or debug.traceback()
@@ -566,12 +571,24 @@ function Tracker.Refresh()
         local stats, ms = Tracker.stats, debugprofilestop() - start
         stats.count, stats.total, stats.last, stats.max = stats.count + 1, stats.total + ms, ms, math.max(stats.max, ms)
     end
-    if not ok then
-        Tracker.failed = err
-        ns.Debug.Error(err, stack)
-        ns.SafeCall(Tracker.SetEnabled, false)
-        print("|cffff5555" .. ns.TITLE .. ns.Colon() .. "|r " .. L.TRACKER_FAILED)
+    if ok then
+        failures = 0
+        return
     end
+    -- the pools as a layout starts them: what the failed one took isn't left shown under the next one's rows
+    for _, pool in pairs(Tracker.pools or {}) do
+        pool.used = 0
+    end
+    failures = failures + 1
+    ns.Debug.Error(err, stack)
+    if failures < DRAW_TRIES then
+        ns.RequestRefresh()
+        return
+    end
+    failures = 0
+    Tracker.failed = err
+    ns.SafeCall(Tracker.SetEnabled, false)
+    print("|cffff5555" .. ns.TITLE .. ns.Colon() .. "|r " .. L.TRACKER_FAILED)
 end
 
 -- The nearest drawn header above a quest that isn't drawn itself: its closed group, else its closed category bar,

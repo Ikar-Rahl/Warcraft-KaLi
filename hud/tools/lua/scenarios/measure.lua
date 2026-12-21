@@ -558,4 +558,33 @@ do
     F.RunTimers()
     expect(not next(kept()) and not rowOf("HEALTH", "Faveur inconnue"), "/kh clear leaves what was measured")
 end
+
+-- what was measured against cards that changed since (the store's epoch behind): those lines emptied, once, the others
+-- kept; nothing of a store that is at today's
+do
+    Measure.Clear()
+    KaLiHUDDevDB.measures = { agreed = 3,
+        swaps = { { from = "item 6176", to = "item 2900", lines = { BLOCKVALUE = -1 } },
+            { from = "item 6256", to = "item 3223", lines = { ARMOR = 5, MELEE_CRIT = 0.92 } } },
+        things = { ["item 2900"] = { name = "Targe en pierre", lines = { BLOCKVALUE = { own = 0, gave = -1, n = 1 } } },
+            ["aura 22888"] = { name = "Cri de ralliement", lines = { MELEE_CRIT = { own = 10, gave = 9.28, n = 1 },
+                RANGED_CRIT = { own = 10, gave = 9, n = 1 }, SPELL_CRIT = { own = 10, gave = 10.5, n = 2 } } } } }
+    Stats.SourcesOf(stat("MELEE_CRIT"))
+    local store = KaLiHUDDevDB.measures
+    local cry = store.things["aura 22888"]
+    expect(store.epoch == Measure.EPOCH and store.agreed == 3 and not store.things["item 2900"] and cry
+        and not cry.lines.MELEE_CRIT and not cry.lines.RANGED_CRIT and cry.lines.SPELL_CRIT.gave == 10.5,
+        "what was measured against the cards of before isn't emptied of the lines that changed, or more is")
+    expect(#store.swaps == 1 and store.swaps[1].lines.ARMOR == 5 and not store.swaps[1].lines.MELEE_CRIT,
+        "a swap kept against the cards of before isn't emptied of the lines that changed")
+    cry.lines.MELEE_CRIT = { own = 10, gave = 9.5, n = 1 }
+    Measure.Text()
+    expect(cry.lines.MELEE_CRIT and cry.lines.MELEE_CRIT.gave == 9.5,
+        "what is measured against today's cards is emptied too")
+    KaLiHUDDevDB.measures = nil
+    Measure.Clear()
+    Stats.SourcesOf(stat("MELEE_CRIT"))
+    expect((KaLiHUDDevDB.measures or { epoch = Measure.EPOCH }).epoch == Measure.EPOCH,
+        "a new store isn't at today's cards")
+end
 expect(errors() == 0, "errors: " .. select(2, errors()))

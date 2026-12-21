@@ -1021,11 +1021,15 @@ end
 -- in place, the layout once the fight is over. One element failing to draw leaves the others theirs (SafeFill).
 local again = {}
 local function flush()
-    if dirty or not bar then
+    local fight = InCombatLockdown()
+    -- A layout asked draws everything anew, so nothing is drawn in place before it: but for one asked in a fight,
+    -- which waits for the fight's end. What changes meanwhile is drawn in place still: once a folder's list was
+    -- opened or shut in a fight, mail came or another addon's button showed, the clock, the coordinates and the
+    -- bags' count stood still until the fight ended (the review of 2026-12-21).
+    if not bar or dirty and not fight then
         wipe(pending)
         return
     end
-    local fight = InCombatLockdown()
     local h, moved = Hub.BarHeight(), false
     for name in pairs(pending) do
         pending[name] = nil
@@ -1118,7 +1122,7 @@ end
 -- opened the hub menu, greyed, and never reached its addon (the review of 2026-11-17). Shut here, while the game still
 -- lets the macros' buttons be set, a fight finds everything doing what its author wrote.
 local function fightStarts()
-    ns.HubDrag.Cancel()
+    ns.HubDrag.FightStarts()
     if not Hub.IsLocked() and not InCombatLockdown() then
         Hub.SetLocked(true)
     end

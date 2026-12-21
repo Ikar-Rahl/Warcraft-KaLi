@@ -458,7 +458,7 @@ def part_smoke(at):
     lua, load_addon, problems, blocks = checks.smoke_part(runtime, ADDON, SMOKE, at)
     if blocks is not None:
         return problems
-    return problems + checks.after_smoke(lua, ADDON, DIALOG) + restarts_of(lua, load_addon)
+    return problems + checks.after_smoke(lua, ADDON, DIALOG, runtime) + restarts_of(lua, load_addon)
 
 
 def part_restart():

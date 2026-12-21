@@ -329,6 +329,138 @@ local function checkFunctions()
     end)
 end
 
+-- Taint -------------------------------------------------------------------------------------------------------
+-- What of Blizzard's an addon wrote on, by the game's own word (issecurevariable): Blizzard's code that reads such a
+-- field runs as the addon would from there on, its protected calls refused in a fight (ADDON_ACTION_BLOCKED). Swept
+-- after login, as each fight starts, when the game blocks an action, at logout and on /kqprobe taint, and kept in
+-- db.taintLog where it differs from the sweep before (the review of 2026-12-21: KaLi Quest's map button made the
+-- quests' objects in Blizzard's cache, and « no taint » had never been asked of the game). It reads, and writes
+-- nothing of Blizzard's.
+local SWEPT = { "ObjectiveTrackerFrame", "ObjectiveTrackerManager", "QuestMapFrame", "QuestScrollFrame", "WorldMapFrame",
+    "SuperTrackedFrame" }
+local TAINT_KEPT, TAINT_NAMED, TAINT_BLOCKED = 40, 12, 10
+
+local function secureOf(t, key)
+    local ok, secure, by = pcall(issecurevariable, t, key)
+    if not ok then
+        return false, "error: " .. tostring(secure)
+    end
+    return secure, by
+end
+
+-- A table's fields an addon wrote, "field (addon)" each, counted by addon; and how many fields it has by a name.
+local function sweepFields(t, counts)
+    local n, found = 0, {}
+    for k in pairs(t) do
+        if type(k) == "string" then
+            n = n + 1
+            local secure, by = secureOf(t, k)
+            if not secure then
+                by = tostring(by)
+                counts[by] = (counts[by] or 0) + 1
+                found[#found + 1] = k .. " (" .. by .. ")"
+            end
+        end
+    end
+    table.sort(found)
+    return n, found
+end
+
+-- Blizzard's cache of quest objects: one made from an addon's code is the addon's, its questID with it.
+local function sweepQuests(counts)
+    local objects = type(QuestCache) == "table" and QuestCache.objects
+    if type(objects) ~= "table" then
+        return "QuestCache.objects: missing"
+    end
+    local n, by = 0, {}
+    for id, object in pairs(objects) do
+        n = n + 1
+        if type(object) == "table" then
+            local secure, who = secureOf(object, "questID")
+            if not secure then
+                who = tostring(who)
+                counts[who] = (counts[who] or 0) + 1
+                by[who] = by[who] or {}
+                by[who][#by[who] + 1] = tostring(id)
+            end
+        end
+    end
+    local parts = {}
+    for who, ids in pairs(by) do
+        table.sort(ids)
+        parts[#parts + 1] = string.format("%s %d (%s%s)", who, #ids,
+            table.concat(ids, ", ", 1, math.min(#ids, TAINT_NAMED)), #ids > TAINT_NAMED and ", ..." or "")
+    end
+    table.sort(parts)
+    return string.format("QuestCache.objects: %d quests, made by an addon: %s", n,
+        #parts > 0 and table.concat(parts, "; ") or "none")
+end
+
+-- What two sweeps are compared by: their lines without how many fields and quests there were, which change all along
+-- (a field of Blizzard's set and cleared) with nothing written by an addon.
+local function writtenIn(lines)
+    return (table.concat(lines, "\n"):gsub("%d+ fields", "fields"):gsub("%d+ quests", "quests"))
+end
+
+-- One sweep, at a moment ("login", "fight", "blocked: ...", "logout", "asked"). Gives its first line, the addons that
+-- wrote on what was swept.
+local function sweepTaint(moment)
+    local lines, counts = {}, {}
+    for _, list in ipairs({ SWEPT, MODULES }) do
+        for _, path in ipairs(list) do
+            local t = resolve(path)
+            if type(t) ~= "table" then
+                lines[#lines + 1] = path .. ": missing"
+            else
+                local n, found = sweepFields(t, counts)
+                lines[#lines + 1] = string.format("%s: %d fields, %d written by an addon%s%s", path, n, #found,
+                    #found > 0 and ": " .. table.concat(found, ", ", 1, math.min(#found, TAINT_NAMED)) or "",
+                    #found > TAINT_NAMED and ", ..." or "")
+            end
+        end
+    end
+    lines[#lines + 1] = sweepQuests(counts)
+    local who = {}
+    for addon, n in pairs(counts) do
+        who[#who + 1] = addon .. " " .. n
+    end
+    table.sort(who)
+    table.insert(lines, 1, #who > 0 and "written by: " .. table.concat(who, ", ") or "nothing swept is written by an addon")
+    -- What the game says of a table the probe itself made, by a name and under a number: the sweep's own check (both
+    -- are the probe's; « secure true » under the number would say the game isn't asked of number keys).
+    local own = { field = true, [7] = true }
+    local s1, b1 = secureOf(own, "field")
+    local s2, b2 = secureOf(own, 7)
+    lines[#lines + 1] = string.format("self-test: the probe's own field, secure %s by %s; under a number, secure %s by %s",
+        tostring(s1), tostring(b1), tostring(s2), tostring(b2))
+
+    db.taintLog = type(db.taintLog) == "table" and db.taintLog or {}
+    local log = db.taintLog
+    local last = log[#log]
+    local blocked = moment:sub(1, 7) == "blocked"
+    local same = last and session.taintSwept and type(last.lines) == "table" and writtenIn(last.lines) == writtenIn(lines)
+    if same and (not blocked or last.moment == moment) then
+        -- like the sweep before: not kept twice, counted
+        last.again, last.lastAt, last.lastMoment = (last.again or 0) + 1, now(), moment
+    elseif not blocked or (session.taintBlocked or 0) < TAINT_BLOCKED then
+        if blocked then
+            session.taintBlocked = (session.taintBlocked or 0) + 1
+        end
+        log[#log + 1] = { at = now(), load = db.loads, moment = moment, combat = InCombatLockdown() and true or false,
+            lines = lines }
+        while #log > TAINT_KEPT do
+            table.remove(log, 1)
+        end
+    end
+    session.taintSwept = true
+    local shown = { "at: " .. moment }
+    for i = 1, #lines do
+        shown[#shown + 1] = lines[i]
+    end
+    db.checks.taint = { when = now(), lines = shown, ok = true }
+    return lines[1]
+end
+
 local function runPassive()
     checkEnvironment()
     checkProtected()
@@ -646,8 +778,8 @@ local function testCollapse()
     end)
 end
 
-local ORDER = { "environment", "protected", "sections", "log", "quests", "cvars", "atlases", "functions", "park", "row", "item", "watch",
-    "collapse", "menus", "events" }
+local ORDER = { "environment", "protected", "sections", "log", "quests", "cvars", "atlases", "functions", "taint", "park", "row",
+    "item", "watch", "collapse", "menus", "events" }
 
 local function reportText()
     local out = { "KaLi Quest probe, passive checks at " .. tostring(db.passiveAt) }
@@ -714,6 +846,7 @@ local RECORDED = {
     "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_AUTOCOMPLETE", "SUPER_TRACKING_CHANGED", "PLAYER_INSIDE_QUEST_BLOB_STATE_CHANGED",
     "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "CVAR_UPDATE",
     "ZONE_CHANGED_NEW_AREA", "UNIT_QUEST_LOG_CHANGED", "QUEST_POI_UPDATE", "PLAYER_LOGIN", "VARIABLES_LOADED",
+    "PLAYER_LOGOUT",
 }
 local COUNTED_ONLY = { QUEST_LOG_UPDATE = true }
 local NPC_EVENTS = { QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true, QUEST_ACCEPTED = true, QUEST_TURNED_IN = true }
@@ -745,9 +878,14 @@ local function record(event, ...)
     end
     if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         session.blocked[#session.blocked + 1] = line
+        -- what is written by an addon at the very moment the game refuses an action
+        sweepTaint("blocked: " .. table.concat(args, ", "))
     end
     if event == "PLAYER_REGEN_DISABLED" then
         session.combatSeen = true
+        sweepTaint("fight")
+    elseif event == "PLAYER_LOGOUT" then
+        sweepTaint("logout")
     end
     if event == "PLAYER_LOGIN" or event == "VARIABLES_LOADED" then
         noteCVar(event)
@@ -821,6 +959,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
             -- After ObjectiveTrackerManager:Init, which waits for this event and VARIABLES_LOADED.
             C_Timer.After(3, function()
                 runPassive()
+                sweepTaint("login")
                 say("vérifications enregistrées. /kqprobe show pour le rapport, /kqprobe pour les tests actifs.")
             end)
         end
@@ -835,6 +974,8 @@ SlashCmdList.KQPROBE = function(input)
     if cmd == "run" then
         runPassive()
         say("vérifications refaites.")
+    elseif cmd == "taint" then
+        say(sweepTaint("asked"))
     elseif cmd == "show" then
         showReport()
     elseif cmd == "park" then
@@ -855,6 +996,6 @@ SlashCmdList.KQPROBE = function(input)
         wipe(db.checks)
         say("rapport effacé.")
     else
-        say("/kqprobe show | run | park | unpark | row [quête] | item | watch | collapse | hide | reset")
+        say("/kqprobe show | run | taint | park | unpark | row [quête] | item | watch | collapse | hide | reset")
     end
 end

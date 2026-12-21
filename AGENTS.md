@@ -70,8 +70,9 @@ The owner's time is what counts. Each minute they wait on a tool run is wasted. 
 
 ### A release
 
-`python -I tools/release.py <addon>-<version> --dry-run` before the tag: it stops where the addon is behind the game, and
-names what is behind in the others. All of it is told before the tag, not after.
+`python -I tools/release.py <addon>-<version> --dry-run` before the tag: it runs the whole suite and stops where it
+fails, stops where the addon is behind the game, and names what is behind in the others. All of it is told before the
+tag, not after. GitHub can't run the suite (no reference copies): a tag pushed without its dry run is published as it is.
 
 ### Add or replace a minimap ring (~1 minute)
 

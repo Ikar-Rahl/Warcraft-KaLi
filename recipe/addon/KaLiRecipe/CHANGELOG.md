@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Forget a character:** in the options, a menu lists the other characters of the notebook; the one you choose leaves it, asked first, with what it knew, held and visited. For a character deleted, whose recipes still showed on the others' lists. It doesn't come back with another character's copy of the notebook; if you log in with it again, it is noted anew.
+- Fixed: a little memory was kept at each skill point gained and each spell learned, and never given back.
+- Fixed: a damaged saved file whose debug records aren't a table stopped KaLi Recipe at every event.
+
 ## 0.9.5 (2026-12-20)
 
 - Fixed: the reagents of 221 recipes, whose amounts Blizzard changed in December: the notebook still showed the old ones, and Auctionator's cost and profit were worked out from them.

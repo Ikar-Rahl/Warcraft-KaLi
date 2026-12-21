@@ -7,9 +7,12 @@ local ADDON, ns = ...
 ns.ADDON = ADDON
 ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
 
--- The account-wide saved table for debugging, <Addon>DevDB, once the game has loaded it.
+-- The account-wide saved table for debugging, <Addon>DevDB, once the game has loaded it. A file that holds anything
+-- else there (a damaged one) has none until Debug.Init makes one: every event is traced before its handlers run, the
+-- one that loads the saved data too, and indexing a number stopped them all (the review of 2026-12-21).
 function ns.DevDB()
-    return _G[ADDON .. "DevDB"]
+    local d = _G[ADDON .. "DevDB"]
+    return type(d) == "table" and d or nil
 end
 
 -- Events: one frame, any number of handlers per event, each run guarded so one failure can't stop the others.

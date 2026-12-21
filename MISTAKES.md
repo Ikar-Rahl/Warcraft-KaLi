@@ -26,8 +26,231 @@ What went wrong in the addons, why nothing said so, and what says so now. Kept s
 | guard | A test that guards nothing, or a fake that answers what the game doesn't | Every deliberate break of the files changed, once (`tools/breaks.py --in`) |
 | unasked | The answer was in the game's records, and nobody had read them | `hud/tools/measures.py`, the recipe's first step |
 | said | Something untrue told to Ikar or to the players | `tools/release.py --dry-run` refuses while something known is pending |
+| case | A case nobody had played: two events in one frame or in an order of their own, something kept for the session that was true once, a text, a file or a value that isn't what the code took it for | The fakes do there what the game does (its Escape, its pools, its hidden interface, its data come late), each case has its check and its break, and the shared check plays a login with the saved data refused |
 
 ## The entries
+
+### 2026-12-21 · A release could go out over failing tests
+Publishing checked the package and nothing else: neither `tools/release.py` nor the workflow ran the suite, and a tag
+pushed over failing tests would have published them. None did. The dry run now runs the whole suite and stops where it
+fails; GitHub hasn't the reference copies and can't, so a tag pushed without its dry run still goes out as it is.
+- Found: A review, reading what a tag's run does. Missed: the suite before a commit and the dry run before a tag were
+  each a line of the recipe, by hand, and nothing tied the one to the other.
+- Kind: guard. Guard: `tools/release.py: would go out with the tests failing`.
+
+### 2026-12-21 · A chance the game holds at 0, said to stay there whatever is tried
+A critical strike or a dodge at 0 is held there by the game (a weapon's skill far under the level's, nothing to shoot
+with), from how far below nobody says. The card said what would raise one left it at 0, as a parry one doesn't have:
+a ranged critical strike « 0 » with a bow tried, where it came to 0.55 %. What would raise one is asked now, by its own
+question; what lowers it, and a parry or a block at 0, as before.
+- Found: The simulated server, one character of three thousand, once it counted a skill of 1 with nothing to shoot
+  with. Missed: the rule « a chance one doesn't have, raised by nothing » was written for the parry and held every
+  chance at 0; the model left the dodge, the parry and the block at 0 out, and no critical strike stood at 0 there.
+- Kind: hidden. Guard: `review 12-21: what would raise a chance held at 0 said without its question`,
+  `review 12-21: what would lower a chance held at 0 asked too`,
+  `review 12-21: the dodge isn't among the chances everyone has`,
+  `review 12-21: a parry at 0 asked as a chance everyone has`.
+
+### 2026-12-21 · Rules read on a shaman and a mage, wrong on a paladin's first levels
+Four, all since the cards were made. The base health of a level 1 paladin is 18, the original table's 28: « Erreur de
+l'add-on -10 ». The block value is never below 1: the point less was taken from a strength's one, « Autres 1 » at nine
+levels with no shield; the first fix went by the game's figure, which what is tried hasn't, and four « would be » were
+a point off in three thousand characters. With nothing to shoot with the ranged critical strike counts a skill of 1:
+« Paladin 0.54 ? » at level 1, « Erreur de l'add-on » from level 4, -1.26 at 10. With a fishing pole in hand the
+melee's follows the fishing skill late and in part: « Erreur de l'add-on -0.22 ». The skill of 1 is named where the
+class's share was read with it; elsewhere, and with a pole, what is left is named the class's and that skill's
+together, asked, never the addon's mistake.
+- Found: The probe: a paladin's states and changes of 2026-12-20, 42 that `measures.py` didn't explain when the review
+  read them. Missed: every reading before was a shaman's or a mage's, where 2 points or more were named, something
+  stood in the ranged slot and a pole's skill didn't move; the records of that play had not been read yet.
+- Kind: rule. Guard: `measured`, `review 12-21: the paladin's first level of health as the original table has it`,
+  `review 12-21: the block value's point less taken from a sum of 1`,
+  `review 12-21: a blocker with nothing named isn't given the game's least`,
+  `review 12-21: an item's own block value isn't counted before the point less`,
+  `review 12-21: what is tried's block value isn't settled by its own sum`,
+  `review 12-21: a kept card's own point less counted a second time`,
+  `review 12-21: nothing to shoot with, no skill counted where the class's share was read`,
+  `review 12-21: the skill counted with nothing to shoot with is 0`,
+  `review 12-21: the paladin's ranged share isn't known`,
+  `review 12-21: a fishing pole's skill counted as any weapon's`,
+  `review 12-21: what a skill unread leaves below 0 is the addon's mistake`,
+  `review 12-21: nothing to shoot with, the leftover that isn't the class's share is the addon's mistake`.
+
+### 2026-12-21 · What the judge learned in play, against cards that were wrong
+The judge keeps what the game did otherwise than a card said, and the card shows it from then on. Three were learned
+against cards that were themselves wrong: two shields' point of block value, and with a fishing pole in hand a lure's
+1.32 % of critical strike and a world buff's 9.28 for 10. The cards mended, the corrections would have made them wrong
+the other way. The store has an epoch now: behind today's, the lines whose cards changed are emptied, once; and
+nothing is judged with a pole in hand.
+- Found: The probe (`measures.py`: « 116 changes were as the cards said, 7 otherwise »). Missed: a measure lasts while
+  the data's own figure stays the same; nothing said the card's own rule could change under it.
+- Kind: stale. Guard: `measure`, `review 12-21: what was measured against the cards of before is kept as it is`,
+  `review 12-21: the melee's critical strike measured against the cards of before is kept`,
+  `review 12-21: what is measured is emptied at every reading, the store's epoch never written`,
+  `review 12-21: a thing with other lines measured goes whole with one that changed`,
+  `review 12-21: the judge speaks of the melee's critical strike with a fishing pole in hand`.
+
+### 2026-12-21 · A creature's debuff played again at the character's level
+A state kept in play didn't say whose an aura was. Played again offline, two creatures' Faerie Fire and a Decayed
+Strength, whose figures grow with their caster's level, were worked out at the character's (192 of armour where the
+game's was 216, 2 of strength where it was 5) and counted among what the cards don't explain; in play the card holds
+them against the aura's own words. A state keeps the caster's flag and a creature's aura's words now, and the fists'
+skill; the four records kept before carry their reason.
+- Found: The tests: `measures.py` playing the live records again, 2026-12-21. Missed: the state was made of what a
+  card reads, and the fake gave every aura played again as the character's own.
+- Kind: guard. Guard: `debuff`, `review 12-21: a state doesn't keep whether an aura is a creature's`,
+  `review 12-21: a state keeps a creature's aura without its own words`,
+  `review 12-21: a state keeps a creature's debuff as a buff`, `review 12-21: a state doesn't keep the fists' skill`.
+
+### 2026-12-21 · A character kept under a realm's name the game no longer gives
+KaLi HUD keeps a character's gold, plate, trigger words and own settings under its realm and name, and the game
+changed the realm's name it gives (« CAMWOW EU4 Realm 2 PvP », then none, in December 2026): what was the character's
+stayed under the old key, its gold counted a second time, the rest no longer found. And nothing could forget a
+character, in KaLi HUD or in KaLi Recipe: a deleted one's gold and recipes stayed for good. A gold entry carries the
+character's GUID now, and what an older key of its own holds comes under today's at login; the gold's menu and KaLi
+Recipe's options forget a character, asked first, KaLi Recipe's with a mark no copy of the notebook undoes.
+- Found: A review, reading the saved file: an entry under a realm's name beside one under none. Missed: the key was
+  taken for the character's for good; no fake's realm ever changed, and no test held two keys of one character.
+- Kind: outside. Guard: `characters`, `review 12-21: a character under its old key isn't taken in as it logs in`,
+  `review 12-21: a character's gold kept without its GUID`,
+  `review 12-21: an entry without a GUID taken for this character's`,
+  `review 12-21: today's own replaced by what an older key held`,
+  `review 12-21: the character playing can be forgotten`, `review 12-21: a character forgotten without being asked`,
+  `review 12-21: a character forgotten comes back with a copy of the notebook`,
+  `review 12-21: a character forgotten leaves no mark`.
+
+### 2026-12-21 · Frames the game's own code, or another addon's, keeps changing
+Seven places took a frame for theirs to set once, where the code that owns it sets it again. The game hides its
+special windows at every loading screen, death and loss of control: KaLi HUD's open lists shut each time, though the
+design says a login keeps them. The damage meter's rows are buttons of their own, new ones made as a fight goes: folded
+and see-through, they took the mouse over the world; and the game writes the window's alpha at login, so it came back
+at full strength. The bags' dividers go back to Blizzard's pool with the alpha they had: made transparent, they stayed
+so after the option was off. The game's map hides its zoom buttons as the pointer leaves it: shown « always », they
+blinked off each time. The game's auto-hide takes a list's whole set anew at each registration: placed again by a
+layout with its button alone, a list shut under the pointer on a list opened from it. Blizzard's tracker anchors its
+title to the title's parent: given back from KaLi Quest's hidden frame, it stood nowhere until the next quest event.
+Questie builds its menu's entries its own way: KaLi Quest's copies took no right click and missed what Questie does
+to each as it is drawn.
+- Found: A review, reading Blizzard's code beside ours; none was reported from play. Missed: each fake kept a frame as
+  the addon had set it (its special windows were looked for in the list, never hidden; no pool, no rows, no map of its
+  own hiding anything).
+- Kind: unread. Guard: `escape: a loading screen or a death shuts the open lists`,
+  `escape: not ready again once the game hid its windows itself`,
+  `review 12-21: the folded damage meter's rows still take the mouse`,
+  `review 12-21: a row the folded damage meter gets later takes the mouse`,
+  `review 12-21: the damage meter's window keeps the alpha it folded with, whatever the game set since`,
+  `review 12-21: the bags' dividers put away while transparent stay so`, `zoom`,
+  `review 12-21: a list placed anew by a layout registered with its button alone`,
+  `review 12-21: Blizzard's frames given back hang from the hidden frame`,
+  `review 12-21: Questie's entry doesn't take its right click`.
+
+### 2026-12-21 · Kept for the session, though true only once
+Seven things remembered past the moment they were true. KaLi HUD: an element whose drawing failed once kept the
+question mark until a reload; the plate's freeze, asked while the whole interface was out of sight, held no frame and
+was never made again, the plate taking no bar, chat nor map session after session; « Suite », made while the player's
+own folder for what doesn't fit stood hidden, was flagged beside it, and the hidden one kept being asked. KaLi Quest:
+one error while drawing turned its tracker off for the session; a turn-in come late was kept, and a later abandon of
+the same quest was taken for a turn-in; a character's first run took the auto-tracking it found for the game's own,
+which after a crash was the addon's "0", put back at every logout from then on. KaLi Recipe: a wrapper kept for each
+function given to its scanner's deferred calls, a new function at each skill point gained and each spell learned:
+230 bytes each, never freed.
+- Found: A review: by reading, and for KaLi Recipe by a measure (the game's events played sixty times, what stays
+  counted). Missed: each test played its case once, from a fresh login; none came back after the failure, the hidden
+  interface, the crash or the hundredth event.
+- Kind: case. Guard: `uihidden`, `overflowfirst`,
+  `review 12-21: an element whose drawing failed once never tried again`,
+  `review 12-21: the freeze that waited for the interface never made`,
+  `review 12-21: two folders flagged for what doesn't fit kept at load`,
+  `review 12-21: one error while drawing turns the tracker off`,
+  `review 12-21: an error while drawing never gives Blizzard's tracker back`,
+  `review 12-21: a late turn-in kept for the session`,
+  `review 12-21: another character's first run takes the auto-tracking it finds`,
+  `lean: a function made anew at each skill point gained`,
+  `lean: a wrapper kept at each of the scanner's deferred calls`.
+
+### 2026-12-21 · Two events closer than a frame, or in an order nobody had played
+Six. KaLi HUD: once a layout was asked during a fight (a folder's list opened or shut, mail come, another addon's
+button shown), nothing was drawn in place until the fight's end: the clock, the coordinates and the bags' count stood
+still; a macro or an action dragged ran again on the frame after its drop, and a fight starting in that frame left it
+running nothing until the fight's end. KaLi Quest: the game gives an objective before its creature's name, then with
+it: read as progress, the row glowed and the player's spot was kept as the quest's; an item whose link came late left
+its button nothing to use, and nothing drew the rows again; a quest gone from the log since its menu opened was shared
+or abandoned from it, the game then acting on no quest or naming another in its question; a popup the game offers
+with an empty log wasn't shown.
+- Found: A review, reading; the bar's by a run (the bags' count in a fight, after a layout asked in it). Missed: each
+  event had its test alone; none played the second one inside the first's wait.
+- Kind: case. Guard: `review 12-21: what changes in a fight not drawn once a layout was asked in it`,
+  `review 12-21: a macro dragged as a fight starts waits a frame to run again`,
+  `review 12-21: an objective named late read as progress`,
+  `review 12-21: an item's link come late leaves its button nothing to use`,
+  `review 12-21: a quest gone from the log shared from its menu`,
+  `review 12-21: a quest gone from the log abandoned from its menu`,
+  `review 12-21: a popup offered with an empty log not shown`.
+
+### 2026-12-21 · A text, a file or a value that isn't what the code took it for
+Four. A text was cut by bytes: half an accented letter drawn as a broken character on a round button, in a macro's
+commands, and a folder's or macro's name too long to save refused without a word. Debug records saved as anything but
+a table stopped every event of the three addons, the one that loads the saved data too. With KaLi HUD's saved data
+refused, three of its handlers still heard the game, and each fight's start raised an error beside the refusal. The
+folded chat's count compared the sender of a line, which the game may hide in a fight: an error in game that no
+offline test can raise; and it counted the player's own lines and those no window of the chat shows.
+- Found: A review: 1,100 saved files damaged one field at a time, a login with the saved data refused, and reading.
+  Missed: the tests wrote in English and unaccented French, damaged the settings and never the debug records, and
+  fired no event after a refusal; Lua offline compares a hidden value without a word.
+- Kind: case. Guard: `chat`, `static raw`, `review 12-21: a text's letters counted by bytes`,
+  `review 12-21: a text cut to its bytes inside a letter`,
+  `review 12-21: a name too long to save refused without a word`,
+  `review 12-21: a macro's commands cut inside a letter`,
+  `debug: saved records that aren't a table taken as they are`,
+  `debug: an error list that isn't a table fails the recorder`,
+  `review 12-21: the folders' handlers hear the game with the saved data refused`,
+  `message: a value compared before it is made plain`,
+  `message: a sender that never came taken for one the game hid`,
+  `review 12-21: the player's own line counted as unread`,
+  `review 12-21: a line no window of the chat shows counted as unread`.
+
+### 2026-12-21 · A quest's object made in Blizzard's cache from the addon's code
+KaLi Quest's rows asked Blizzard's own button for a quest's kind, which makes the quest's object in Blizzard's cache
+the first time: made from an addon's code, it is the addon's, and Blizzard's tracker and map reading it later would
+run as the addon, their protected calls refused in a fight. The README says « No taint »; the probe's « taintLog »
+had never been run in game. Nothing of it shows in the records kept, and it isn't proven either way. The kind is
+asked of the game itself now, and the probe sweeps what the addons wrote on: after login, as each fight starts, when
+the game blocks an action, at logout.
+- Found: A review, reading Blizzard's button and its cache. Missed: the offline game has no taint, and the claim stood
+  on the code as read in November; the probe's check waited for a command nobody typed.
+- Kind: unread. Guard: `review 12-21: the map button asks Blizzard's cache of quest objects`,
+  `probe taint: not swept after login`, `probe taint: a fight's start not swept`,
+  `probe taint: a blocked action not kept with what is written then`.
+
+### 2026-12-21 · Two timers outside the handlers' guard
+The plate's settling and the map's zoom timer ran as the game calls them: an error there went to the game's own
+handler alone, never to the addon's records nor its bug report.
+- Found: A review, reading. Missed: the scenario `guards` and the runner's check of the handlers held what the game
+  runs on the player's doing (a click, a hover, a menu's entry), not what it runs later on a timer.
+- Kind: guard. Guard: `review 12-21: the plate's settling runs outside the guard`,
+  `review 12-21: the map's zoom timer runs outside the guard`.
+
+### 2026-12-20 · Blizzard's map opened from the addons' code while the game restricts addons
+Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's code while it restricts
+addons; Blizzard's chat then says an addon's action failed, once a session. KaLi Quest's click on a quest and its menu's
+« Ouvrir la carte des quêtes » opened the map so, and so did KaLi HUD's zone, coordinates, PvP state and levels.
+- Found: The probe: four « PerformEmote() » blocked under KaLiQuest on 2026-12-08, read on 2026-12-20 when Ikar asked
+  what else was forgotten. Missed: after play, only the HUD's records were read; the design's risk 15 named the calls in
+  and out of a fight, not under the game's other restrictions; the fake opened the map whatever the game restricted.
+- Kind: unasked. Guard: `menus: a click opens the map while the game restricts addons`, `menus: the quest's menu offers
+  the map while the game restricts addons`, `menus: a map already open not gone to while the game restricts addons`,
+  `map: opened from the bar while the game restricts addons`.
+
+### 2026-12-20 · A timed quest's time hidden with Blizzard's tracker
+KaLi Quest placed Blizzard's « Temps » panel on its own frame but left it in Blizzard's tracker, which hides when it
+tracks nothing; with the addon, the game tracks only the quests in the player's groups. A timed quest's time showed
+only while something was tracked, since KaLi Quest 0.9.0.
+- Found: Ikar, in game (« Une livraison de thé brûlant » "did not trigger the timer"). Missed: the design's risk « Keeping
+  the host shown with nothing tracked » was answered for the rows alone; the panel's place, built offline on
+  2026-11-08, waited for an in-game test that never came, nothing carrying it forward; the fake's panel gave its
+  height while it could not be seen, and no test hid Blizzard's tracker under it.
+- Kind: guard. Guard: `host: the "Temps" panel left in Blizzard's tracker when it hides`, `host: the "Temps" panel
+  kept from Blizzard's tracker given back`.
 
 ### 2026-12-17 · What heals every few seconds, among the buffs alone
 A debuff that slows and heals (462467, 5,000 health every 2 s) gave nothing on « Régénération de santé », since

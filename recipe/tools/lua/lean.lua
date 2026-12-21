@@ -112,6 +112,7 @@ end
 local function within(budget, what, kb, most)
     expect(kb <= budget, string.format("%s allocates %.1f KB, its budget %d KB (the most: %s)", what, kb, budget, most))
 end
+local BUDGET_PROFESSIONS, BUDGET_SPELLS = 736, 16
 local function bytes(budget, what, kb, most)
     expect(kb * 1024 <= budget, string.format("%s makes %.0f bytes, its budget %d (the most: %s)", what, kb * 1024, budget,
         most))
@@ -161,6 +162,28 @@ do
     F.RunTimers()
     C_QuestLog.GetInfo = getInfo
     expect(calls == 0, "the log read already reads " .. calls .. " rows whole at QUEST_LOG_UPDATE")
+end
+-- A skill point gained, a spell learned, the professions and the spells read already: nothing made but what the
+-- reading itself makes, and nothing kept. Each event made a function anew and kept it with its wrapper for the session
+-- (the review of 2026-12-21: 230 bytes an event, 3.5 MB after fifteen thousand).
+do
+    bytes(BUDGET_PROFESSIONS, "SKILL_LINES_CHANGED, the professions read already", allocated(fire("SKILL_LINES_CHANGED")))
+    bytes(BUDGET_SPELLS, "LEARNED_SPELL_IN_SKILL_LINE, the spells read already",
+        allocated(fire("LEARNED_SPELL_IN_SKILL_LINE")))
+    local function kept(event)
+        collectgarbage("collect")
+        local before = collectgarbage("count")
+        for _ = 1, 200 do
+            F.Fire(event)
+            F.RunTimers()
+        end
+        collectgarbage("collect")
+        return (collectgarbage("count") - before) * 1024 / 200
+    end
+    for _, event in ipairs({ "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE" }) do
+        local each = kept(event)
+        expect(each < 8, string.format("%s keeps %.0f bytes each time, for the whole session", event, each))
+    end
 end
 -- A loot (BAG_UPDATE_DELAYED): the bags read again, the game's table read for each recipe's slot alone (two here), and
 -- nothing made of the addon's own (the game's tables counted apart, by a stand-in that makes none).

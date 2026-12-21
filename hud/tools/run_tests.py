@@ -652,7 +652,7 @@ def part_smoke(at=None):
     lua, load_addon, problems, blocks = checks.smoke_part(runtime, ADDON, SMOKE, at)
     if blocks is not None:
         return problems
-    problems += checks.after_smoke(lua, ADDON, DIALOG)
+    problems += checks.after_smoke(lua, ADDON, DIALOG, runtime)
     bare, handed = handler_problems(lua)
     print(f"handlers: {handed} of the addon's own handed to the game in the session, {len(bare)} not guarded")
     restart = restart_problems(lua, load_addon)

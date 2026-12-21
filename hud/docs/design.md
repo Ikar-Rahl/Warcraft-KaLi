@@ -2081,6 +2081,9 @@ picker (which redraws the whole HUD, the plate and the ring included).
   (`SetOverrideBindingClick`), which `ToggleWorldMap` never reaches. The four that open the map (the zone, the
   coordinates, the zone's PvP state and levels) follow the key's binding as pressing it would (`GetBindingKey`,
   `GetBindingAction` with its overrides): a button's click, an addon's and not a secure one; else the game's map.
+  While the game restricts addons, the game's map isn't opened from here: it plays the reading emote as it opens,
+  which the game refuses to an addon then, and Blizzard's chat says an addon's action failed (KaLi Quest's clicks,
+  the probe 2026-12-08). The error line says to open it with its key; it still closes from here (2026-12-20).
 - **The info bar without the plate (Ikar 2026-11-20: "when disabling the plaque, the info bar, if still enabled,
   shoudl stil lshow it background as before").** With the plate off and the bar on, `Plate.Redraw` draws the bar's own
   strip (`barAlone`): the outline of a plate with nothing on it, as tall as the bar and its border, so the bar keeps
@@ -5134,3 +5137,134 @@ interface; BlizzardInterfaceResources has nothing newer than 71139 yet.
 - **The interface:** the settings' language menu and a store page; nothing the addons call. The interface number
   follows the version, 1.60.1: 16001 still.
 - Held: the static checks, the whole suite, the model and the corrected cards on 3,000 characters. Not seen in game.
+
+## The review of 2026-12-21, and what came of it
+
+Ikar: "Do a full review of all 3 addons, how robust they are ? Bugged ? Stable ? Take all your time.", then "fix all,
+add the probe, fix also the cheap other that may or may not exist, of reinforce them." What it found in the HUD was
+read in the code or in the game's records, and seen to fail offline before its fix. Each fix has its check and its
+deliberate break (« review 12-21 » in `tools/breaks/hud.py`); the mistakes are in [MISTAKES.md](../../MISTAKES.md).
+
+**The bar.**
+- **Drawn during a fight.** A layout asked in a fight waits for the fight's end, the game letting no secure button be
+  set meanwhile, and what changes is drawn in place still (`UI/Hub/InfoBar.lua`). A layout asked had stopped all
+  drawing till it was done: once a folder's list was opened or shut in a fight, mail came or another addon's button
+  showed, the clock, the coordinates and the bags' count stood still until the fight ended.
+- **A drag let go as a fight starts.** What is dragged runs nothing until the frame after its drag has ended. A fight
+  starting in that frame arms it again at once (`Drag.FightStarts`, on `PLAYER_REGEN_DISABLED`, the last moment the
+  game lets a button be set), where it ran nothing until the fight's end.
+- **An element that fails to draw** shows the question mark and is tried again at the next layouts, three times in
+  all a session (`FILL_TRIES`): a value another addon's object gave wrong once left the mark until a reload. The
+  mark's own drawing is guarded as well.
+- **Whole letters.** A text is cut by letters, never inside one (`Format.Letters`, `Format.Bytes`, UTF-8): a round
+  button's three letters, a macro's commands and a note's text, a name. A name longer than what is saved
+  (`DB.NAME_BYTES`) is cut to it at a letter's start (`Hub.CleanName`), where it was refused without a word and the
+  default name taken: the game's box takes forty letters, of four bytes each for some.
+- **One folder for what doesn't fit.** « Suite », made while the player's own folder for it stood hidden, was flagged
+  beside it, and the hidden one kept being asked. The other gives the flag up as « Suite » is made (`Seeds.lua`), and
+  a file with two is repaired as it opens: « Suite » keeps it, the other's is set aside (`Core/DB.lua`).
+
+**The lists.**
+- **Only Escape shuts them.** The game hides its special windows with no key pressed too: at every loading screen, as
+  the player dies or loses control of his character, as the interface shows again (`CloseAllWindows`). Each shut the
+  open lists and forgot they were open, against "A login keeps it open". Those leave the lists as they are, the frame
+  shown again on the next frame; the hiding that comes of the key shuts them (`ToggleGameMenu`, hooked after it). In
+  a game without that function any hiding shuts them, as before (`UI/Hub/Folders.lua`).
+- **The pointer on a list opened from another** keeps both open: a list placed by our own code enters the game's
+  auto-hide with its button and every open list opened inward from it, as the buttons' own snippet gives them. With
+  its button alone, a list shut under the pointer standing on one opened from it.
+- **With the saved data refused** nothing of the folders hears a fight's start: each raised an error, said to the
+  player besides the refusal. The tests play each addon's refused login now, every event it still listens to and
+  every command (`refused_login_problems` in `tools/kali/checks.py`).
+
+**The plate, the minimap, the bags.**
+- **The freeze waits for the interface.** With the whole interface out of sight (a cinematic, a movie, the player
+  hiding it) the freeze held no frame at all; saved for the character and fitting the screen, it was never made
+  again, and the plate took no bar, chat nor map, session after session. It waits, and is made as the interface shows
+  again (`Plate.Freeze`, `Plate.Start`).
+- **The zoom buttons shown « always »** are back at once as the pointer leaves the map, where they blinked off for
+  the grace each time: the game's own map hides them as it is left.
+- **The bags' dividers.** Blizzard's pool takes a divider away with the alpha it had: those put away while « Clean
+  bar art » was on came back invisible once it was off, until a reload. Each one made transparent is kept until it is
+  put back (`UI/Bags.lua`).
+- **Two timers under the guard**, the plate's settling and the map's zoom back: an error there went to the game's own
+  handler alone, never to the addon's records.
+
+**The windows folded.**
+- **The damage meter's rows** are buttons, each a frame of its own, as are its menus, its grip and its scrollbar: the
+  window see-through, they still took the mouse where they stood, over the world. Every frame under the window is
+  made deaf with it, what each heard kept to give back; Blizzard makes new rows as a fight's list grows, so they are
+  gone through again every second while it is hidden. Nothing of Blizzard's own is written (`UI/Windows.lua`).
+- **Its window's alpha** is the game's to write, the player's own setting, at a login after the first fold: kept once
+  as it folded, the window came back at full strength for the session. It is hidden as the frames above it are, and
+  what the game asks meanwhile is what it gets back.
+- **The unread count** takes another's line that the chat shows: none of the player's own, none the game keeps out of
+  the chat, none of a kind no window shows. Each was counted, the count rising as the player wrote.
+- **A sender the game hides.** In a fight's lockdown the game may hide a line's sender: nothing tells the player's own
+  line from another's then, so one come just after the player sent a line is taken for it (`SENT_GRACE`). The lines
+  come as the game sent them (`ns.OnRaw`), and every value is made plain before anything reads it: a hidden value
+  compared, even with nil, is an error in game, which the offline game can't raise. The code is read instead, by the
+  static check `raw`, for every handler given the game's own values.
+
+**The characters.**
+- **A character's key** in the saved data is its realm and name, and the game changed the realm's name it gives in
+  December 2026 (one, then none): what was a character's stayed under the old key, its gold counted twice, its plate,
+  its trigger words and its own settings no longer found. Its gold's entry carries its GUID since, which no realm's
+  name changes, and at the login what the file keeps under another key with that GUID comes under today's
+  (`DB.Adopt`, [saved-data.md](saved-data.md)).
+- **A character forgotten.** The gold's right-click menu lists the other characters under « Oublier un personnage »,
+  each asked first (`Sets.Forget`): one deleted, or one kept under a realm's name the game no longer gives, whose gold
+  nothing could take out of the total. Settings of its own stay among the player's sets. Never the character playing.
+- An entry written before that day has no GUID and is nobody's to take: it stays beside the character's own until the
+  player forgets it from that menu.
+
+**The attributes.** The probe's records of 2026-12-20 (a dwarf paladin, levels 1 to 10) were read with
+`hud/tools/measures.py`, and the simulated server dealt 3,000 characters once the cards were mended.
+- **The paladin's first level of health** is 18, not the original table's 28, which stands above its own 26 at level
+  2 (the probe: 18, 26, 34, 42, 50 and 58 at levels 1 to 6). A level 1 card had said « Erreur de l'add-on -10 »
+  (`hud/tools/make_basestats.py`).
+- **The block value is never below 1.** The game counts one point less than the strength's, the shield's, the gear's
+  and the effects' together where they come to 2 at least (`BLOCKERS` in `Rules.lua`, its `least`): a paladin's 1 at
+  a strength of 24 to 33 with no shield, where the strength's one less the point had made 0 and the card said
+  « Autres 1 » at nine levels. The point is taken once all that gives it is named (`settle`, asked by `sourcesOf`),
+  of what is tried too, by its own sum.
+- **A critical strike with a skill the card can't read** (`Tried.UnreadSkill`). With nothing to shoot with the game
+  counts a skill of 1 against the level's five a level, 0.04 % a point as any weapon's (`NO_RANGED`): named for the
+  classes whose own share was read with it, the paladin's so far, and left with the class's share for the others.
+  With a fishing pole in the main hand the melee's follows the fishing skill late and in part (`POLE_SKILL`): the
+  skill's share isn't said apart from the class's. What is left is never « Erreur de l'add-on » there: it had been,
+  -1.26 for the ranged at level 10 and -0.22 for the melee with a pole in hand.
+- **The judge** says nothing of a change with a fishing pole in hand (`Measure.lua`, by `unfollowed`): a lure's 25
+  points of fishing had been kept as 1.32 % of critical strike lost. What it had learned against the cards of before
+  is emptied once, for the lines whose cards changed (`Measure.EPOCH` 2: the block value, the weapons' two critical
+  strikes).
+- **A state keeps** whether each aura is the player's (`isFromPlayerOrPlayerPet`), a creature's aura's own words
+  (`says`, its tooltip's second line) and the fists' skill: two creatures' Faerie Fire and a Decayed Strength had been
+  read again as cast at the character's level.
+- **A chance held at 0.** The game holds a critical strike or a dodge at 0 from below (a weapon's skill far under the
+  level's, nothing to shoot with) and doesn't say from how far: what would raise it wears its question
+  (`STAT_WHY_HELD`; `held` in `Base.lua`, asked in `Would.lua`), where the card said it stayed at 0. What lowers it
+  leaves it there, and a parry or a block at 0 is one that isn't had. The simulated server found it at the 2,772nd
+  character of 3,000: a ranged critical strike said to stay at 0 with a bow tried, where it came to 0.55 %.
+
+**Left as it is:**
+- a toggle macro switched from one side to the other runs the first's « off » commands and the second's « on »
+  together, which may pass the game's 255 letters for one macro: nothing checks it;
+- a toggle switched in a fight draws its icon alone (`Buttons.Reicon`), which may ask the game for a size it refuses
+  then: the probe's « blocked » lines would say;
+- which of the game's six restrictions refuses the map's emote: the map is left to its key under any of them.
+
+Held: the whole suite; every break on the attributes' files (862 of 862 caught); the model and the corrected cards on
+3,000 characters; `measures.py` on the live files (36 single changes and 40 cards read again, none unexplained, 8 of
+known reasons).
+
+**In play, 2026-12-21** (Ikar: "done"; two sessions of a level 30 shaman, four fights, read from the saved files):
+- `/kh test` passes, 87 of 87 on build 71542; the API check's 797 with none failing; no error kept, no action blocked,
+  no error line in the game's own log.
+- The judge's store came up at epoch 2, its lines on the block value and the weapons' critical strikes gone: seven
+  « otherwise » became one, the Lucioles' armor, a true one. Two more changes were as the cards said (118).
+- The gold's entry carries the character's GUID. The entry under the old realm's name is still there, the player's to
+  forget.
+- Not answered: no new state was kept (no card with a gap, no change of a new kind), so the fists' skill and a
+  creature's aura's own words are still unread. What only the eye tells (the lists across a loading screen, the folded
+  meter under the mouse, the bar during a fight) isn't in the records.

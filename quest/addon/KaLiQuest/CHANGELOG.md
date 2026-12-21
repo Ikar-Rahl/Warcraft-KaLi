@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- A timed quest's time now shows in Blizzard's « Quest Timers » panel above the quests. Until now it showed only while something was tracked, such as a quest in one of your groups.
+- While the game restricts addons (an encounter, a PvP match, or the restrictions forced for testing), clicking a quest opens it in Blizzard's quest details rather than the map, unless the map is already open, and the quest's menu leaves out « Open Quest Map ». Opening the map from an addon then made Blizzard's chat say that an addon's action had failed.
+- Fixed: one error while drawing switched KaLi Quest's tracker off for the rest of the session. It is drawn again; after three errors in a row Blizzard's tracker comes back and a line says how to return (`/kq tracker on`).
+- Fixed: a quest abandoned could be taken for turned in, and kept in its group, when a turn-in of it had come late earlier in the session.
+- Fixed: just after accepting a quest, or at login, a row could glow as if it had progressed and take where you stood as the quest's place: the game names an objective a moment after giving it.
+- Fixed: a quest item's button did nothing when the game gave the item's data late; a quest that had left the log while its menu was open could still be shared or abandoned from it.
+- Fixed: after KaLi Quest's tracker was switched off, Blizzard's could stay off screen until the next quest event.
+- Fixed: the game's « auto-track quests » setting could be lost after a session that ended without a logout (a crash): another character's first run took KaLi Quest's own value for the game's. It is kept for the account now.
+- A popup the game offers while your quest log is empty now shows.
+- **Questie:** its entries in a quest's menu take the right click, and are drawn as Questie draws them.
+- Safer in a fight: a row's map button no longer asks Blizzard's own cache for its quest's kind. Asked from an addon, what the cache then made could later refuse Blizzard's tracker and map their protected actions.
+- Fixed: a damaged saved file whose debug records aren't a table stopped KaLi Quest at every event.
+
 ## 0.9.5 (2026-12-20)
 
 - Three instances new to the game (build 71427) are filed with the dungeons and raids: Hyjal Summit, The Barrow Deeps and Archimonde's Fall. Their quests went under the world's zones.

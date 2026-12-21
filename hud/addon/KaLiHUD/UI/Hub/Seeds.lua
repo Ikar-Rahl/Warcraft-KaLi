@@ -307,7 +307,12 @@ local function makeOverflow()
     local id = ns.Folders.Create(spec.name(), false, spec.role)
     local f = ns.Folders.Get(id)
     settle(f, spec)
-    f.overflow = spec.overflow
+    -- the one folder that takes what doesn't fit from now on: another told to (the player's own, hidden or off the bar
+    -- as the bar first overflows) gives it up. Both stayed flagged, and the first made, never shown, kept being asked
+    -- (the review of 2026-12-21)
+    if spec.overflow then
+        ns.Folders.SetOverflow(id, true)
+    end
     Hub.PlaceAt(id, "right", 0)
     Hub.Changed()
     return id

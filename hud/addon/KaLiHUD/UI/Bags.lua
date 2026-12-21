@@ -126,6 +126,10 @@ local function ensureArrow()
 end
 
 local BAR_ART_FRAMES = { "MainActionBar", "BagsBar", "MicroMenu" }
+-- The dividers made transparent, each kept until it is put back: the bar's pool takes them away hidden with the alpha
+-- they had (Blizzard's Pool_HideAndClearAnchors), so those put away while « Clean bar art » was on, the bags folded,
+-- came back invisible once the option was off, until a reload (the review of 2026-12-21).
+local cleared = setmetatable({}, { __mode = "k" })
 
 local function applyBarArt(clean)
     if not (clean or artTouched) then
@@ -149,8 +153,16 @@ local function applyBarArt(clean)
             if pool and type(pool.EnumerateActive) == "function" then
                 for divider in pool:EnumerateActive() do
                     divider:SetAlpha(alpha)
+                    cleared[divider] = clean or nil
                 end
             end
+        end
+    end
+    -- (those the bar has put away meanwhile: as the game made them, for when it takes them again)
+    if not clean then
+        for divider in pairs(cleared) do
+            divider:SetAlpha(1)
+            cleared[divider] = nil
         end
     end
     artTouched = clean

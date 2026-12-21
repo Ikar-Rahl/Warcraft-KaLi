@@ -10,7 +10,7 @@
 -- - What can't be read is set aside (setAside), with where it was and why, never deleted.
 -- - Options hold only what the player changed. A default is read through, so a later change of a default reaches them.
 -- - A sighting is one per place (DB.PlaceKey): two copies of the notebook, and later an import, merge by it.
--- - A deletion leaves a mark (forgotten), or a copy would bring the deleted thing back.
+-- - A deletion leaves a mark (forgotten, forgottenChars), or a copy would bring the deleted thing back.
 local _, ns = ...
 
 local DB = {}
@@ -214,7 +214,8 @@ local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTE
 -- The tables the code reads, there and of the right kind, and options and window state it can use. Not an upgrade:
 -- it fills gaps, and sets aside a value it can't use.
 function DB.Shape(db, aside, now)
-    for _, key in ipairs({ "sightings", "visits", "chars", "reqs", "cats", "names", "forgotten", "options", "ui", "meta" }) do
+    for _, key in ipairs({ "sightings", "visits", "chars", "reqs", "cats", "names", "forgotten", "forgottenChars",
+        "options", "ui", "meta" }) do
         if type(db[key]) ~= "table" then
             if db[key] ~= nil then
                 aside(key, "not a table", db[key])
@@ -424,6 +425,17 @@ function DB.Repair(db, aside)
     fixed = fixed + n
     db.forgotten, n = cleanSet(db.forgotten, true)
     fixed = fixed + n
+    -- The characters taken out of the notebook, { [GUID] = when } (since 2026-12-21): a mark as a recipe's, so that no
+    -- copy brings one back. What isn't one goes.
+    local gone = {}
+    for key, t in pairs(db.forgottenChars) do
+        if type(key) == "string" and finite(t) then
+            gone[key] = t
+        else
+            fixed = fixed + 1
+        end
+    end
+    db.forgottenChars = gone
     -- Names the game gave, per language: { [locale] = { [kind] = { [id] = name } } }. A cache, met again in game.
     local names = {}
     for locale, kinds in pairs(db.names) do
@@ -524,15 +536,26 @@ end
 -- ---------- Copies: the character's, and later an import ----------
 
 -- Another copy of a notebook into this one, both loaded: every sighting either holds, one per place; a recipe
--- forgotten in either stays forgotten for what was seen before; each character's latest record; names, required
--- ranks and categories this one lacks. settings: the other's options too, where this one has none (a notebook started
--- over). The other is left as it was. Returns how many sightings came in or changed, and how many characters.
+-- forgotten in either stays forgotten for what was seen before, and so does a character for what was noted of it
+-- before; each character's latest record; names, required ranks and categories this one lacks. settings: the other's
+-- options too, where this one has none (a notebook started over). The other is left as it was. Returns how many
+-- sightings came in or changed, and how many characters.
 function DB.Merge(into, from, settings)
     local sightings, chars = 0, 0
     for spell, t in pairs(from.forgotten) do
         if (into.forgotten[spell] or 0) < t then
             into.forgotten[spell] = t
         end
+    end
+    for key, t in pairs(from.forgottenChars) do
+        if (into.forgottenChars[key] or 0) < t then
+            into.forgottenChars[key] = t
+        end
+    end
+    -- whether what was noted of a character at `t` is from after it was forgotten, or it never was
+    local function since(key, t)
+        local gone = into.forgottenChars[key]
+        return gone == nil or (t or 0) > gone
     end
     for spell, list in pairs(from.sightings) do
         local gone = into.forgotten[spell]
@@ -579,7 +602,7 @@ function DB.Merge(into, from, settings)
         local mine = into.visits[npc] or {}
         into.visits[npc] = mine
         for key, t in pairs(by) do
-            if (mine[key] or 0) < t then
+            if (mine[key] or 0) < t and since(key, t) then
                 mine[key] = t
                 visits = visits + 1
             end
@@ -587,9 +610,24 @@ function DB.Merge(into, from, settings)
     end
     for key, c in pairs(from.chars) do
         local mine = into.chars[key]
-        if not mine or (c.seen or 0) > (mine.seen or 0) then
+        if (not mine or (c.seen or 0) > (mine.seen or 0)) and since(key, c.seen) then
             into.chars[key] = deepCopy(c)
             chars = chars + 1
+        end
+    end
+    -- What was noted of a character before it was forgotten goes, wherever it came from; logged in since, it stays.
+    for key in pairs(into.forgottenChars) do
+        local c = into.chars[key]
+        if c and not since(key, c.seen) then
+            into.chars[key] = nil
+        end
+        for npc, by in pairs(into.visits) do
+            if by[key] ~= nil and not since(key, by[key]) then
+                by[key] = nil
+            end
+            if next(by) == nil then
+                into.visits[npc] = nil
+            end
         end
     end
     for locale, kinds in pairs(from.names) do

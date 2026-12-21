@@ -237,7 +237,9 @@ local function walk()
     while f do
         local ok, kind = pcall(getAttribute, f, "type")
         if ok then
-            if kind ~= nil and KINDS[ns.Plain(kind)] or rawget(f, PET) ~= nil or rawget(f, STANCE) ~= nil then
+            -- (an attribute the game would hide isn't compared, with nil either: plain first)
+            kind = ns.Plain(kind)
+            if kind ~= nil and KINDS[kind] or rawget(f, PET) ~= nil or rawget(f, STANCE) ~= nil then
                 buttons[#buttons + 1], groupOf[f] = f, "bars"
             elseif rawget(f, MICRO) ~= nil then
                 buttons[#buttons + 1], groupOf[f] = f, "bags"

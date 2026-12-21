@@ -180,7 +180,52 @@ BagsBar.attached = { BagsBar.BorderArt, unpack(F.bagSlots) }
 function BagsBar:IsHorizontal() return false end
 function BagsBar:IsDirectionUp() return true end
 function BagsBar:GetBagButtonAnchorPoints() return "BOTTOM", "TOP", 0, 2 end
-function BagsBar:Layout() end
+-- Its dividers, one between two bag buttons that show, as Blizzard's bar takes them from a pool at each layout
+-- (BagsBarMixin:UpdateDividers): all given back first, hidden, their points cleared and their alpha as it was
+-- (Pool_HideAndClearAnchors), then taken again.
+local function dividerPool()
+    local pool = { active = {}, idle = {} }
+    function pool:ReleaseAll()
+        for i = #self.active, 1, -1 do
+            local divider = table.remove(self.active, i)
+            divider:Hide()
+            divider:ClearAllPoints()
+            self.idle[#self.idle + 1] = divider
+        end
+    end
+    function pool:Acquire()
+        local divider = table.remove(self.idle) or CreateFrame("Frame", nil, BagsBar)
+        self.active[#self.active + 1] = divider
+        return divider
+    end
+    function pool:EnumerateActive()
+        local i = 0
+        return function()
+            i = i + 1
+            return self.active[i]
+        end
+    end
+    return pool
+end
+BagsBar.HorizontalDividersPool, BagsBar.VerticalDividersPool = dividerPool(), dividerPool()
+function BagsBar:UpdateDividers()
+    self.HorizontalDividersPool:ReleaseAll()
+    self.VerticalDividersPool:ReleaseAll()
+    local last = false
+    for _, button in ipairs(F.bagSlots) do
+        if button:IsShown() then
+            if last then
+                self.VerticalDividersPool:Acquire():Show()
+            end
+            last = true
+        else
+            last = false
+        end
+    end
+end
+function BagsBar:Layout()
+    self:UpdateDividers()
+end
 F.bagBarExpanded = false
 MainMenuBarBagManager = {
     ShouldBarExpand = function() return F.bagBarExpanded end,
@@ -225,6 +270,18 @@ Minimap.ZoomIn:Hide()
 Minimap.ZoomOut = CreateFrame("Button", nil, Minimap)
 Minimap.ZoomOut:Hide()
 Minimap.ZoomHitArea = CreateFrame("Frame", nil, Minimap)
+-- The game's own map shows its zoom buttons as the pointer comes on it, and hides them as it leaves for anywhere but
+-- them (MinimapMixin:OnEnter, OnLeave).
+Minimap:SetScript("OnEnter", function(self)
+    self.ZoomIn:Show()
+    self.ZoomOut:Show()
+end)
+Minimap:SetScript("OnLeave", function(self)
+    if not self.ZoomIn:IsMouseOver() and not self.ZoomOut:IsMouseOver() and not self.ZoomHitArea:IsMouseOver() then
+        self.ZoomIn:Hide()
+        self.ZoomOut:Hide()
+    end
+end)
 MinimapCompassTexture = CreateFrame("Texture", "MinimapCompassTexture")
 MinimapCompassTextureUnderlay = CreateFrame("Texture", "MinimapCompassTextureUnderlay")
 MinimapCluster.ZoneTextButton = CreateFrame("Button", nil, MinimapCluster)
@@ -857,6 +914,11 @@ function ToggleAllBags()
 end
 function ToggleWorldMap()
     F.toggled.map = (F.toggled.map or 0) + 1
+    if WorldMapFrame:IsShown() then
+        WorldMapFrame:Hide()
+    else
+        F.OpenMap()
+    end
 end
 function ToggleCharacter(tab)
     F.toggled.character = tab

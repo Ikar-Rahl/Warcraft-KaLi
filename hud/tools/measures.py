@@ -182,8 +182,20 @@ def live():
     return corpus, dev.get("measures") or {}
 
 
+def bare(states, name):
+    """A state's content, whatever it is like, its reasons and how it was made aside: what makes two the same."""
+    return literal({k: v for k, v in whole(states, name).items() if k not in ("unexplained", "made")})
+
+
 def carry(corpus, found):
-    """The reasons the corpus has (`unexplained`) on the live files' same cards and changes: known, not said again."""
+    """The reasons the corpus has (`unexplained`) on the live files' same cards, changes and states (a state by all it
+    holds): known, not said again."""
+    reasons = {bare(corpus["states"], name): s["unexplained"]
+               for name, s in corpus["states"].items() if s.get("unexplained")}
+    for name, state in found["states"].items():
+        why = reasons and reasons.get(bare(found["states"], name))
+        if why:
+            state["unexplained"] = why
     for change in found["changes"]:
         for c in corpus["changes"]:
             if c.get("unexplained") and same(c, change):
@@ -192,7 +204,7 @@ def carry(corpus, found):
         for c in corpus["cards"]:
             if c.get("unexplained") and all(literal(c.get(k)) == literal(card.get(k)) for k in ("stat", "version", "left")):
                 card["unexplained"] = c["unexplained"]
-    return sum("unexplained" in e for e in found["changes"] + found["cards"])
+    return sum("unexplained" in e for e in found["changes"] + found["cards"] + list(found["states"].values()))
 
 
 def same(a, b):
@@ -229,7 +241,9 @@ def keep(corpus, found, outcomes):
         while "like" in corpus["states"][name]:
             name = corpus["states"][name]["like"]
             used.add(name)
-    corpus["states"] = {k: v for k, v in corpus["states"].items() if k in used or v.get("made")}
+    # (one kept for its reason alone stays: a state the cards can't explain, by hand)
+    corpus["states"] = {k: v for k, v in corpus["states"].items()
+                        if k in used or v.get("made") or v.get("unexplained")}
     return added
 
 

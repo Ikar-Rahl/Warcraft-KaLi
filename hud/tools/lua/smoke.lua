@@ -200,6 +200,36 @@ do
     editMode()
     expect(near(heightAt(1400), bagTopCollapsed), "the bar's silver frame hidden is under the plate: "
         .. tostring(heightAt(1400)) .. " vs " .. tostring(bagTopCollapsed))
+    -- The dividers between the bags: transparent with « Clean bar art », and back once it is off, those the bar had
+    -- put away meanwhile too, its pool giving them back with the alpha they had (the review of 2026-12-21: the bags
+    -- folded as the option went off, they stayed invisible until a reload).
+    local function alphas()
+        local out = {}
+        for divider in BagsBar.VerticalDividersPool:EnumerateActive() do
+            out[#out + 1] = tostring(divider:GetAlpha())
+        end
+        return table.concat(out, " ")
+    end
+    local function unfold(want)
+        if MainMenuBarBagManager.ShouldBarExpand() ~= want then
+            F.RunScript(KaLiHUD_BagBarToggle, "OnClick")
+            F.RunTimers()
+        end
+    end
+    local wasUnfolded = MainMenuBarBagManager.ShouldBarExpand()
+    unfold(true)
+    local clean = alphas()
+    unfold(false)
+    ns.db.options.cleanBarArt = false
+    ns.Bags.Apply()
+    unfold(true)
+    local back = alphas()
+    expect(clean:find("0", 1, true) and not clean:find("1", 1, true) and back:find("1", 1, true)
+        and not back:find("0", 1, true), "the bags' dividers aren't transparent with the bar art clean, or stay so once "
+        .. "it is off: " .. clean .. " then " .. back)
+    ns.db.options.cleanBarArt = true
+    ns.Bags.Apply()
+    unfold(wasUnfolded)
 end
 
 -- MainActionBar's page switch stays shown and is not counted in MainActionBar's width.
@@ -819,8 +849,8 @@ do
         and rings[1] == "steampunk" and rings[2] == "steampunk" and ns.PRESET_BY_ID.steampunk.minimapRing == "steampunk",
         "a Steampunk ring no longer made isn't the new one: " .. table.concat(rings, ", "))
 end
--- The damage meter folded: its cartouche, or its header, over the meter's see-through rows, which still take the
--- mouse; a click unfolds it.
+-- The damage meter folded: its cartouche, or its header, over the meter's see-through rows (deaf to the mouse too:
+-- the block below); a click unfolds it.
 local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5 }
 ns.Windows.Toggle("DamageMeter")
 local meterCart = ns.Windows.Cartouche("DamageMeter")
@@ -838,6 +868,34 @@ F.RunScript(meterCart, "OnClick", "LeftButton")
 expect(not ns.db.options.meterFolded and DamageMeterSessionWindow1:GetAlpha() == 1, "clicking the folded damage meter's arrow doesn't unfold it")
 ns.db.options.foldArt = nil
 ns.ApplyAll()
+-- Its rows, its menus and its grip are frames of their own, as Blizzard's: folded, none takes the mouse over the world
+-- any more, nor a row made while it is folded, within a second; unfolded, each hears as it did, one that heard nothing
+-- still nothing (the review of 2026-12-21: the window see-through and deaf, its rows took the mouse where they stood).
+do
+    local w = DamageMeterSessionWindow1
+    local row, late, mute = CreateFrame("Button", nil, w), CreateFrame("Button", nil, nil), CreateFrame("Frame", nil, w)
+    local inner = CreateFrame("Frame", nil, row)
+    row:EnableMouse(true)
+    inner:EnableMouseWheel(true)
+    mute:EnableMouse(false)
+    ns.Windows.Toggle("DamageMeter")
+    local folded = ns.db.options.meterFolded and not row:IsMouseEnabled() and not inner:IsMouseWheelEnabled()
+    late:SetParent(w)
+    late:EnableMouse(true)
+    F.RunTimers()
+    local lateDeaf = not late:IsMouseEnabled()
+    ns.Windows.Toggle("DamageMeter")
+    F.RunTimers()
+    expect(folded, "the folded damage meter's rows still take the mouse")
+    expect(lateDeaf, "a row the folded damage meter gets later takes the mouse")
+    expect(not ns.db.options.meterFolded and row:IsMouseEnabled() and inner:IsMouseWheelEnabled()
+        and late:IsMouseEnabled() and not mute:IsMouseEnabled() and next(ns.Windows.Deaf) == nil,
+        "the damage meter unfolded, its rows don't hear the mouse as they did")
+    for _, f in ipairs({ inner, row, late, mute }) do
+        f:Hide()
+        f:SetParent(nil)
+    end
+end
 
 -- Folding animated (Ikar 2026-11-15: "no fading, I want folding"), here as a blind: the chat goes at once, then its
 -- place comes down into the plate, the cartouche on its top; unfolding, the place rises first and the chat shows only
@@ -2344,6 +2402,33 @@ click("KaLiHUD_Location", "LeftButton")
 F.combat = false
 expect(not F.toggled.map, "the map opened in a fight")
 
+-- A layout asked during a fight waits for its end, and what changes meanwhile is still drawn in place: once a folder's
+-- list was opened or shut in a fight, mail came or another addon's button showed, the clock, the coordinates and the
+-- bags' count stood still until the fight ended (the review of 2026-12-21).
+do
+    local b = Buttons.Get("KaLiHUD_Bags")
+    local was = b.Text:GetText()
+    F.combat = true
+    F.Fire("PLAYER_REGEN_DISABLED")
+    F.RunTimers()
+    Hub.Set("KaLiHUD_Bags", "text", "3/4")
+    F.RunTimers()
+    local before = b.Text:GetText()
+    InfoBar.Request()
+    F.RunTimers()
+    Hub.Set("KaLiHUD_Bags", "text", "1/2")
+    F.RunTimers()
+    local inFight = b.Text:GetText()
+    F.combat = false
+    F.Fire("PLAYER_REGEN_ENABLED")
+    F.RunTimers()
+    expect(before == "3/4", "bar: a text changed in a fight not drawn in place: " .. tostring(before))
+    expect(inFight == "1/2", "bar: a text changed in a fight not drawn once a layout was asked in it: " .. tostring(inFight))
+    Hub.Set("KaLiHUD_Bags", "text", was)
+    F.RunTimers()
+    expect(Buttons.Get("KaLiHUD_Bags").Text:GetText() == was, "bar: the bags' count not back after the fight")
+end
+
 -- The bar's own menu: every element by category, sorted, ticked when shown; not the zone, nor where each goes.
 F.RunScript(InfoBar.frame, "OnMouseUp", "RightButton")
 local character = F.MenuItem(L.CAT_character)
@@ -2683,6 +2768,36 @@ do
     F.RunTimers()
     expect(eb:GetAttribute("*type1") == "macro" and Hub.Entry(emote).folder == folder,
         "a macro dropped off the places doesn't go back, or doesn't run again")
+    -- A fight starting while it is dragged, or in the frame after its drop: it runs again at once, the game letting no
+    -- button be set once the fight has begun (the review of 2026-12-21: it ran nothing until the fight's end).
+    expect(Drag.Begin(emote, eb), "a macro isn't dragged a second time")
+    F.EnterCombat()
+    F.RunTimers()
+    expect(Drag.Current() == nil and eb:GetAttribute("*type1") == "macro",
+        "a macro dragged as a fight starts runs nothing until the fight's end")
+    F.LeaveCombat()
+    F.RunTimers()
+    Hub.SetLocked(false)
+    F.RunTimers()
+    expect(Drag.Begin(emote, eb), "a macro isn't dragged after a fight")
+    Drag.Finish()
+    F.EnterCombat()
+    F.RunTimers()
+    expect(eb:GetAttribute("*type1") == "macro", "a macro dropped in the frame before a fight runs nothing until its end")
+    F.LeaveCombat()
+    F.RunTimers()
+    Hub.SetLocked(false)
+    F.RunTimers()
+    -- dragged again before its last drop's frame has passed: that drop's re-arming isn't for this drag
+    expect(Drag.Begin(emote, eb), "a macro isn't dragged after a second fight")
+    Drag.Finish()
+    expect(Drag.Begin(emote, eb), "a macro isn't dragged again in the frame of its drop")
+    F.RunTimers()
+    expect(Drag.Current() == emote and eb:GetAttribute("*type1") == nil,
+        "a macro dragged again in the frame of its drop would run on the next one")
+    Drag.Finish()
+    F.RunTimers()
+    expect(eb:GetAttribute("*type1") == "macro", "a macro dragged twice in a frame doesn't run again")
     Hub.SetLocked(true)
     F.RunTimers()
 
@@ -5673,6 +5788,22 @@ do
         expect(game and theirs == 2 and (F.toggled.map or 0) == maps + 1,
             "the map opened isn't the one the player's key opens")
     end
+    -- Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's click while it restricts
+    -- addons, and Blizzard's chat then says an addon's action failed (KaLi Quest's clicks, the probe 2026-12-08): the
+    -- map is left to its key then, and still closes from here
+    do
+        local restriction, maps = Enum.AddOnRestrictionType.Chat, F.toggled.map or 0
+        local errors, blocked = #F.uiErrors, #F.blocked
+        F.restrictions[restriction] = 2
+        WorldMapFrame:Hide()
+        click("KaLiHUD_Location", "LeftButton")
+        local refused = (F.toggled.map or 0) == maps and #F.uiErrors == errors + 1
+        WorldMapFrame:Show()
+        click("KaLiHUD_Location", "LeftButton")
+        F.restrictions[restriction] = nil
+        expect(refused and not WorldMapFrame:IsShown() and #F.blocked == blocked,
+            "the map opened from here while the game restricts addons, which refuses its opening and blames the addon")
+    end
     click("KaLiHUD_Difficulty", "RightButton")
     run(F.MenuItem(ns.G("RESET_INSTANCES", "Reset all instances")).choose)
     expect(F.instancesReset == 1 and text("KaLiHUD_Difficulty") == "Normal", "the difficulty, or resetting the instances")
@@ -5776,6 +5907,12 @@ do
             F.RunTimers()
             expect(value(tip("KaLiHUD_XP"), L.XP_SESSION) == ns.Format.Number(100),
                 "the experience gained after a new measure isn't counted from it: " .. tostring(value(tip("KaLiHUD_XP"), L.XP_SESSION)))
+            -- (the time to the next level at the session's pace: what is left of the level by what an hour gives;
+            -- no test read it till the review of 2026-12-21)
+            local rate, toLevel = ns.Items.XPRate()
+            expect(rate > 0 and toLevel and F.xp.cur > 0
+                and math.abs(toLevel - (F.xp.max - F.xp.cur) / rate * 3600) < 1e-6,
+                "the time to the next level isn't what is left of it at the session's pace: " .. tostring(toLevel))
             F.xp.cur = F.xp.cur - 100
         end
         F.xp.cur = F.xp.cur - 200
@@ -6181,6 +6318,24 @@ do
     F.AutoHide(0.05)
     F.AutoHide(1)
     expect(op:IsShown() and ip:IsShown(), "a folder shutting on leaving shuts with the pointer on a list opened from it")
+    -- its list placed anew by a layout (its shape changed while both are open) is registered again, the one opened
+    -- from it with it (the review of 2026-12-21: with its button alone, it shut under the pointer come back from the
+    -- outer list onto the inner one; a set just registered waits for the pointer, as the game's does)
+    local shape = op.rect.w .. " " .. op.rect.h
+    local flow = Folders.Get(outer).flow
+    Folders.Get(outer).flow = Folders.Setting(outer, "flow") == "vertical" and "horizontal" or "vertical"
+    InfoBar.Refresh()
+    ip.mouseOver, op.mouseOver = nil, true
+    F.AutoHide(0.05)
+    ip.mouseOver, op.mouseOver = true, nil
+    F.AutoHide(0.05)
+    F.AutoHide(1)
+    expect(op.rect.w .. " " .. op.rect.h ~= shape, "a folder's list keeps its shape as its lines turn: " .. shape)
+    expect(op:IsShown() and ip:IsShown(), "a list placed anew by a layout shuts with the pointer on a list opened from it")
+    Folders.Get(outer).flow = flow
+    InfoBar.Refresh()
+    -- (registered anew once more: the pointer seen on it before it leaves)
+    F.AutoHide(0.05)
     ip.mouseOver = nil
     F.AutoHide(0.05)
     F.AutoHide(0.5)
@@ -7880,6 +8035,23 @@ do
     KaLiHUDTextWindow:Hide()
 end
 
+-- A macro's texts cut to what is saved at a letter's start (the review of 2026-12-21: cut by bytes, the last letter
+-- of an accented text was left in half, a broken character at its end).
+do
+    local Macros = ns.Macros
+    local most = ns.DB.MACRO_BYTES
+    -- (a letter of one byte, then letters of two: one of them straddles the limit when it is even)
+    local long = "a" .. string.rep("é", most)
+    local want = most % 2 == 1 and most or most - 1
+    local id = Macros.Create({ name = "Long", text = long, right = long })
+    local m = Macros.Get(id)
+    expect(m and #m.text == want and #m.right == want and m.text:sub(-2) == "é" and m.right:sub(-2) == "é",
+        "a macro's text too long to save is cut inside a letter: " .. tostring(m and #m.text) .. " and "
+        .. tostring(m and m.right and #m.right) .. " bytes for " .. want)
+    Macros.Delete(id)
+    F.RunTimers()
+end
+
 -- The options page: a frame of the addon's own, nothing in the game's own lists of settings (what an addon puts there
 -- the game's pages and its search then work with, and the game blames the addon for what they do: KaLi Quest, for the
 -- Social page's Discord rows, 2026-11-12).
@@ -8533,6 +8705,22 @@ do
     expect(ChatFrame1.FlareUI_Skin:GetAlpha() == 0.6 and DamageMeterSessionWindow1:GetAlpha() == 0.7,
         "unfolded, the chat's skin or the damage meter's window isn't as see-through as it was: "
         .. tostring(ChatFrame1.FlareUI_Skin:GetAlpha()) .. ", " .. tostring(DamageMeterSessionWindow1:GetAlpha()))
+    -- The game gives the meter's window the player's own transparency after the first fold, at a login (Blizzard's
+    -- SetupSessionWindow and OnWindowAlphaChanged write it): folded it stays hidden, and unfolded it has what the
+    -- game asked, not what it had as it folded (the review of 2026-12-21: full strength for the session).
+    ns.Windows.Toggle("DamageMeter")
+    F.RunTimers()
+    DamageMeterSessionWindow1:SetAlpha(0.5)
+    ns.ApplyAll()
+    F.RunTimers()
+    expect(DamageMeterSessionWindow1:GetAlpha() == 0 and not DamageMeterSessionWindow1:IsMouseEnabled(),
+        "the folded damage meter's window shows, or takes the mouse, once the game sets its transparency: "
+        .. tostring(DamageMeterSessionWindow1:GetAlpha()))
+    ns.Windows.Toggle("DamageMeter")
+    F.RunTimers()
+    expect(DamageMeterSessionWindow1:GetAlpha() == 0.5,
+        "unfolded, the damage meter's window hasn't the transparency the game set while it was folded: "
+        .. tostring(DamageMeterSessionWindow1:GetAlpha()))
     ChatFrame1.FlareUI_Skin:SetAlpha(1)
     DamageMeterSessionWindow1:SetAlpha(1)
     o.windowFold, o.foldAnim, o.chatFolded, o.meterFolded = was[1], was[2], was[3], was[4]
@@ -9332,15 +9520,63 @@ do
         end
         local count = purged("broken on purpose: an element's text")
         local b = Buttons.Get(BROKEN)
-        expect(count == 1 and Buttons.Failed(BROKEN) and b and b:IsShown() and b.Icon._file == (QUESTION_MARK_ICON or 134400)
+        -- (tried three times in all, never again after: the review of 2026-12-21)
+        expect(count == 3 and Buttons.Failed(BROKEN) and b and b:IsShown() and b.Icon._file == (QUESTION_MARK_ICON or 134400)
             and InfoBar.Placed(BROKEN) ~= nil and InfoBar.Placed(READOUT) ~= nil,
-            "an element that fails to draw isn't kept once with the question mark in its place: " .. count)
+            "an element that fails to draw isn't tried three times, then left with the question mark in its place: " .. count)
         Hub.Insert(READOUT, "left", 1)
         F.RunTimers()
         local p = InfoBar.Placed(READOUT)
         expect(p and p.x < UIParent:GetWidth() / 2 and crowded() == 0 and purged("broken on purpose: an element's text") == 0,
             "with an element that fails to draw, the bar stops following what the player does")
         Hub.Insert(READOUT, "right", 1)
+        F.RunTimers()
+        -- The question mark's own drawing failing too, the button's doing and no longer the object's: the layout goes
+        -- on all the same (the review of 2026-12-21: that second drawing wasn't guarded).
+        local begun, finished = InfoBar.refreshes, InfoBar.Version()
+        local setColor = b.Text.SetTextColor
+        b.Text.SetTextColor = function()
+            error("broken on purpose: a button's text")
+        end
+        run(InfoBar.Refresh)
+        b.Text.SetTextColor = setColor
+        expect(InfoBar.refreshes - begun == InfoBar.Version() - finished and InfoBar.Placed(READOUT) ~= nil
+            and purged("broken on purpose: a button's text") > 0,
+            "an element whose question mark fails to draw too stops the bar's layout half way: "
+            .. (InfoBar.refreshes - begun) .. " begun, " .. (InfoBar.Version() - finished) .. " finished")
+        -- One whose drawing fails once draws again at the next layout: a value given wrong once left the question mark
+        -- for the session.
+        local ONCE, bad = "Passage de revue", true
+        local passing = setmetatable({}, { __tostring = function()
+            if bad then
+                error("broken on purpose: a passing value")
+            end
+            return "42"
+        end })
+        F.ldb:NewDataObject(ONCE, { type = "data source", label = "Passage", text = passing })
+        Hub.Insert(ONCE, "right")
+        F.RunTimers()
+        local ob = Buttons.Get(ONCE)
+        local failedOnce = purged("broken on purpose: a passing value")
+        local wasMarked = Buttons.Failed(ONCE) and ob and ob.Icon._file == (QUESTION_MARK_ICON or 134400)
+        bad = false
+        run(InfoBar.Refresh)
+        expect(failedOnce > 0 and failedOnce < 3 and wasMarked and not Buttons.Failed(ONCE)
+            and tostring(ob.Text:GetText()):find("42", 1, true) ~= nil and purged("broken on purpose: a passing value") == 0,
+            "an element whose drawing failed once keeps the question mark once its value is right again: " .. failedOnce
+            .. " failures, marked " .. tostring(wasMarked) .. ", now " .. tostring(ob and ob.Text:GetText()))
+        Hub.SetShown(ONCE, false)
+        F.RunTimers()
+        -- A round button with no icon shows its text's first three letters, whole ones (the review of 2026-12-21: its
+        -- first three bytes, half a letter of an accented name).
+        local ROUND = "Rond de revue"
+        F.ldb:NewDataObject(ROUND, { type = "data source", label = "Écu", text = "Écu doré" })
+        Hub.Insert(ROUND, "pocketLeft", 1)
+        F.RunTimers()
+        local rb = Buttons.Get(ROUND)
+        expect(rb and Hub.Entry(ROUND).side == "pocketLeft" and rb.Text:GetText() == "Écu",
+            "a round button's three letters are cut inside one: " .. tostring(rb and rb.Text:GetText()))
+        Hub.SetShown(ROUND, false)
         F.RunTimers()
     end
 

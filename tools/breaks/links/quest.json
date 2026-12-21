@@ -227,6 +227,18 @@
    "part": "smoke"
   }
  },
+ "host: the \"Temps\" panel kept from Blizzard's tracker given back": {
+  "quest": {
+   "at": "with Blizzard's tracker given back while hidden, the",
+   "part": "smoke"
+  }
+ },
+ "host: the \"Temps\" panel left in Blizzard's tracker when it hides": {
+  "quest": {
+   "at": "with Blizzard's tracker hidden, as when it tracks nothing, the",
+   "part": "smoke"
+  }
+ },
  "host: the frame on the host's top left whatever corner holds it": {
   "quest": {
    "at": "once it has one, the frame stands on its top right, where Blizzard's column holds it, so it grows as",
@@ -294,6 +306,24 @@
  "log: a quest whose data the game loaded not read again": {
   "quest": {
    "at": "a quest's data read again once the game says it loaded:",
+   "part": "smoke"
+  }
+ },
+ "menus: a click opens the map while the game restricts addons": {
+  "quest": {
+   "at": "while the game restricts addons, a click opens Blizzard's quest window, not the map whose opening it",
+   "part": "smoke"
+  }
+ },
+ "menus: a map already open not gone to while the game restricts addons": {
+  "quest": {
+   "at": "with the map open already, the click goes to the quest in it",
+   "part": "smoke"
+  }
+ },
+ "menus: the quest's menu offers the map while the game restricts addons": {
+  "quest": {
+   "at": "and the quest's menu offers that window, not the map",
    "part": "smoke"
   }
  },

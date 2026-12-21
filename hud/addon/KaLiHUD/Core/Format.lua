@@ -133,3 +133,31 @@ end
 function Format.Coords(x, y)
     return Format.Decimal(x * 100, 1) .. " · " .. Format.Decimal(y * 100, 1)
 end
+
+-- A text cut by whole letters (UTF-8), never inside one: an accented letter is two bytes, and a cut by bytes alone
+-- left half of one, drawn as a broken character (the review of 2026-12-21: a round button's three letters, a name).
+-- Its first `n` letters.
+function Format.Letters(text, n)
+    local count = 0
+    for at in text:gmatch("()[%z\1-\127\194-\244][\128-\191]*") do
+        count = count + 1
+        if count > n then
+            return text:sub(1, at - 1)
+        end
+    end
+    return text
+end
+
+-- As much of it as `bytes` hold, what the saved data takes: back to where a letter starts.
+function Format.Bytes(text, bytes)
+    if #text <= bytes then
+        return text
+    end
+    local at = bytes
+    local after = text:byte(at + 1)
+    while at > 0 and after >= 128 and after < 192 do
+        at = at - 1
+        after = text:byte(at + 1)
+    end
+    return text:sub(1, at)
+end

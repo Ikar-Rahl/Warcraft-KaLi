@@ -294,8 +294,7 @@ function Window.Open(what)
     place(frame.Title, 4)
     local set = what.set
     if set and set.at then
-        frame.Saved:SetText(string.format(L.SET_SAVED, date("%d/%m/%Y", set.at), tostring(set.by or "?"):match("%-(.+)$")
-            or tostring(set.by or "?")))
+        frame.Saved:SetText(string.format(L.SET_SAVED, date("%d/%m/%Y", set.at), ns.CharName(set.by)))
         place(frame.Saved)
     else
         frame.Saved:Hide()

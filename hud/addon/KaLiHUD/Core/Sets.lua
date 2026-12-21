@@ -383,11 +383,57 @@ function Sets.Others()
     local list, mine = {}, ns.CharKey()
     for key, c in pairs(ns.db.chars) do
         if key ~= mine and type(c) == "table" and c.own == true and type(c.settings) == "table" then
-            list[#list + 1] = { key = key, name = key:match("%-(.+)$") or key, settings = c.settings }
+            list[#list + 1] = { key = key, name = ns.CharName(key), settings = c.settings }
         end
     end
     table.sort(list, function(a, b)
         return a.key < b.key
     end)
     return list
+end
+
+-- ---------- The characters the file knows ----------
+
+-- The other characters the file keeps something of (DB.BY_CHARACTER): { key, name, realm, class, money }, by key. The
+-- realm is the one its gold was noted under, nil where it has none.
+function Sets.Characters()
+    local list, seen, mine = {}, {}, ns.CharKey()
+    for _, field in ipairs(ns.DB.BY_CHARACTER) do
+        for key in pairs(ns.db[field]) do
+            if key ~= mine and type(key) == "string" and not seen[key] then
+                seen[key] = true
+                local g = type(ns.db.gold[key]) == "table" and ns.db.gold[key] or {}
+                list[#list + 1] = { key = key, name = type(g.name) == "string" and g.name or ns.CharName(key),
+                    realm = type(g.realm) == "string" and g.realm ~= "" and g.realm or nil,
+                    class = type(g.class) == "string" and g.class or nil, money = g.money }
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        return a.key < b.key
+    end)
+    return list
+end
+
+-- A character forgotten: one deleted, or one kept under a realm's name the game no longer gives, its gold counted with
+-- the others' for good (the review of 2026-12-21: nothing could take it out). What the file keeps under its key goes;
+-- settings of its own are kept among the player's sets, as when a character takes the account's again. Never this
+-- character. The gold's menu asks before this (UI/Hub/Items.lua). True when something went.
+function Sets.Forget(key)
+    local db = ns.db
+    if type(key) ~= "string" or key == ns.CharKey() then
+        return false
+    end
+    local c = db.chars[key]
+    if type(c) == "table" and c.own == true and type(c.settings) == "table" then
+        keep(string.format(L.SET_OWN_KEPT, ns.CharName(key)), c.settings)
+    end
+    local gone = false
+    for _, field in ipairs(ns.DB.BY_CHARACTER) do
+        if db[field][key] ~= nil then
+            db[field][key] = nil
+            gone = true
+        end
+    end
+    return gone
 end

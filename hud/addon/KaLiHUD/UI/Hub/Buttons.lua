@@ -565,7 +565,7 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
         else
             local plain = tostring(obj.shortText or obj.text or obj.label or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
             plain = plain:gsub("|r", "")
-            b.Text:SetText(plain:sub(1, 3))
+            b.Text:SetText(ns.Format.Letters(plain, 3))
             b.Text:Show()
         end
         b._width = place
@@ -615,25 +615,32 @@ function Buttons.Fill(b, obj, h, round, withLabel, list)
 end
 
 -- Fill, guarded (the review of 2026-11-17): one element whose drawing raises an error, ours or another addon's
--- object, mustn't take the bar's layout with it, as it did (the bar came up with 12 buttons of 111). The error is kept
--- once; for the rest of the session that element shows the question mark in its place, and the others are laid out
--- as ever. What failed once isn't tried again this session: an error each layout would come back with every change.
-local failed, STANDIN = {}, {}
+-- object, mustn't take the bar's layout with it, as it did (the bar came up with 12 buttons of 111). The error is
+-- kept; that element shows the question mark in its place, and the others are laid out as ever. It is tried again at
+-- the next layouts, FILL_TRIES times in all a session: a value another addon's object gave wrong once left the
+-- question mark until a reload (the review of 2026-12-21), and an error each layout would come back with every change.
+-- The question mark's own drawing is guarded as well: what fails there is the button's, and would take the layout too.
+local FILL_TRIES = 3
+local failures, marked, STANDIN = {}, {}, {}
 function Buttons.SafeFill(b, obj, h, round, withLabel, list)
-    if not failed[b.name] then
+    local name = b.name
+    if (failures[name] or 0) < FILL_TRIES then
         local ok, width = ns.SafeCall(Buttons.Fill, b, obj, h, round, withLabel, list)
         if ok then
+            marked[name] = nil
             return width
         end
-        failed[b.name] = true
+        failures[name] = (failures[name] or 0) + 1
     end
+    marked[name] = true
     STANDIN.icon = QUESTION_MARK_ICON or 134400
-    return Buttons.Fill(b, STANDIN, h, round, withLabel)
+    local ok, width = ns.SafeCall(Buttons.Fill, b, STANDIN, h, round, withLabel)
+    return ok and width or b._width or 4
 end
 
--- Whether an element's drawing failed this session, for the report and the tests.
+-- Whether an element shows the question mark for a drawing that failed, for the report and the tests.
 function Buttons.Failed(name)
-    return failed[name] == true
+    return marked[name] == true
 end
 
 -- A separator's button, `w` x `h`: a line one pixel thick along its middle, down it when `vertical`, the shade of the

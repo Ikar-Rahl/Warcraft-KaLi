@@ -159,10 +159,21 @@ function Menus.ToggleTracking(questID)
     ns.RequestRefresh()
 end
 
--- The game's quest windows can't open in combat from an addon, so the click says why instead of failing.
+-- Blizzard's map plays the reading emote as it opens (WorldMapMixin:OnShow), which the game refuses to an addon's
+-- click while it restricts addons, in an encounter or a PvP match; Blizzard's chat then says an addon's action failed
+-- (the probe, 2026-12-08: four « PerformEmote() » under KaLiQuest). Going to a quest in a map already open plays
+-- nothing. Which of the game's restrictions refuses the emote isn't known, all six were on then: any of them counts.
+local function mapOpensClean()
+    return WorldMapFrame and WorldMapFrame:IsShown() or #ns.Debug.Restrictions() == 0
+end
+
+-- The game's quest windows can't open in combat from an addon, so the click says why instead of failing. While the
+-- map can't open cleanly, the quest opens in Blizzard's quest window, as the menu's « Ouvrir les détails de la quête ».
 local function openMap(q)
     if InCombatLockdown() then
         refuse("combat")
+    elseif not mapOpensClean() and QuestUtil and QuestUtil.OpenQuestDetails then
+        QuestUtil.OpenQuestDetails(q.id)
     elseif QuestMapFrame_OpenToQuestDetails then
         QuestMapFrame_OpenToQuestDetails(q.id)
     end
@@ -209,9 +220,11 @@ function Menus.Quest(owner, q)
                 toggleQuestDetails(q)
             end)
         end
-        button(description, ns.G("OBJECTIVES_SHOW_QUEST_MAP", "Ouvrir la carte des quêtes"), function()
-            openMap(q)
-        end)
+        if mapOpensClean() then
+            button(description, ns.G("OBJECTIVES_SHOW_QUEST_MAP", "Ouvrir la carte des quêtes"), function()
+                openMap(q)
+            end)
+        end
         local current = ns.model:GroupOf(q.id)
         local move = description:CreateButton(L.MOVE_TO)
         for _, g in ipairs(ns.db.groups) do
@@ -243,14 +256,20 @@ function Menus.Quest(owner, q)
                 Menus.ToggleTracking(q.id)
             end)
         end
+        -- (the menu keeps the quest it opened on, which may have left the log since: the game's own functions then act
+        -- on no quest, or title the abandon's question from another)
         if IsInGroup() and C_QuestLog.IsPushableQuest(q.id) and QuestUtil and QuestUtil.ShareQuest then
             button(description, ns.G("SHARE_QUEST", "Partage de quête"), function()
-                QuestUtil.ShareQuest(q.id)
+                if ns.Tracking.World:HasQuest(q.id) then
+                    QuestUtil.ShareQuest(q.id)
+                end
             end)
         end
         if QuestMapQuestOptions_AbandonQuest then
             button(description, ns.G("ABANDON_QUEST_ABBREV", "Abandon"), function()
-                QuestMapQuestOptions_AbandonQuest(q.id)
+                if ns.Tracking.World:HasQuest(q.id) then
+                    QuestMapQuestOptions_AbandonQuest(q.id)
+                end
             end)
         end
         -- Questie's own entries for the quest, in a section of their own (UI/Questie.lua).
@@ -299,7 +318,9 @@ function Menus.Picked(owner, ids)
         if #shareable > 0 and QuestUtil and QuestUtil.ShareQuest then
             button(description, L.SHARE_PICKED, function()
                 for _, id in ipairs(shareable) do
-                    QuestUtil.ShareQuest(id)
+                    if ns.Tracking.World:HasQuest(id) then
+                        QuestUtil.ShareQuest(id)
+                    end
                 end
             end)
         end

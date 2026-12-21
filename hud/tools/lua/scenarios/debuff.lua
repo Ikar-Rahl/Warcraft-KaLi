@@ -36,6 +36,24 @@ expect(row(lines, "Blessure infectée", DASH, Color("+" .. number(10), BAD)),
     "a creature's « Blessure infectée » isn't its tooltip's 10, in red, on the damage taken's card: " .. lines)
 expect(not lines:find("+" .. number(data), 1, true),
     "a creature's aura is worked out at the character's level: " .. lines)
+-- a state keeps it as the game gave it, a creature's with its own words, and the fists' skill whatever is held: played
+-- again, its card says the same 10 (without them it was read at the character's level: hud/tools/measures.py's two
+-- Faerie Fires and a Decayed Strength, 2026-12-21)
+do
+    F.skills[#F.skills + 1] = { skillID = 162, name = "Mains nues", rank = 7, maxRank = 150, cat = 6 }
+    local state = ns.Stats.ReadState()
+    F.skills[#F.skills] = nil
+    local kept = state.auras.HARMFUL[1]
+    expect(kept and kept.isFromPlayerOrPlayerPet == false and kept.isHarmful == true and kept.auraInstanceID == 9501
+        and kept.says == "Les dégâts physiques subis sont augmentés de 10.",
+        "a state doesn't keep a creature's aura as one, with its own words")
+    expect(state.skills[162] and state.skills[162].rank == 7, "a state doesn't keep the fists' skill")
+    F.auras.HARMFUL[1] = nil
+    refresh()
+    local ok, again = inState(state, card)
+    expect(ok and row(tostring(again), "Blessure infectée", DASH, Color("+" .. number(10), BAD)),
+        "a state played again doesn't say a creature's aura as its words do: " .. tostring(again))
+end
 
 -- its words hidden (a fight): the mark, no figure
 F.auras.HARMFUL[1] = { name = "Blessure infectée", spellId = 3427, icon = 1, applications = 0, auraInstanceID = 9502,

@@ -475,6 +475,28 @@ function M:Forget(spell, now)
     return true
 end
 
+-- A character taken out of the notebook: one deleted, whose recipes and bags still showed on the others' lists with
+-- nothing to take them off (the review of 2026-12-21). What it knows, holds and visited goes, with a mark so that no
+-- character's copy of the notebook brings it back; logging in again, it is noted anew. Never the current one. Returns
+-- whether it was there.
+function M:ForgetChar(key, now)
+    local db = self.db
+    if key == self.me or type(db.chars[key]) ~= "table" then
+        return false
+    end
+    now = now or time()
+    db.chars[key] = nil
+    db.forgottenChars[key] = math.max(now, db.forgottenChars[key] or 0)
+    for npc, by in pairs(db.visits) do
+        by[key] = nil
+        if next(by) == nil then
+            db.visits[npc] = nil
+        end
+    end
+    self:Invalidate()
+    return true
+end
+
 function M:Sources(spell)
     local set = {}
     for _, s in ipairs(self:Sightings(spell)) do

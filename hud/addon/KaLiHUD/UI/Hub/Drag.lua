@@ -20,6 +20,10 @@ local POCKETS, ENDS, NONE = { "pocketLeft", "pocketRight" }, { "left", "right" }
 
 local dragging, dragFrame, watcher
 local zones, markLine, markSlot
+-- The macros and actions whose drag has ended, until the frame after it: they run nothing meanwhile (rearm). Each
+-- with its kind's own code, taken as the drag ends: an action let go on an action bar is gone from the hub by then,
+-- and its button, which the undo gives back, is armed again all the same.
+local pending = {}
 -- What drops are read against, taken again whenever the bar is laid out anew or another element is dragged: the
 -- bar's top and whether it shows, the dome and its pockets' places, the bar's ends and the items at them ({ x, w } as
 -- InfoBar placed them), the block below the map; the one dragged left out.
@@ -314,6 +318,8 @@ end
 -- as the game's own (UI/Hub/Actions.lua's Lift), so an action bar's slot takes it: its button stays where it stood,
 -- the pointer showing it, as the game shows what it holds (the button under the pointer would take the drop itself).
 local function setUp(name)
+    -- (dragged again before its last drag's frame has passed: that one's re-arming is this drag's to do)
+    pending[name] = nil
     ns.Folders.HoldOpen()
     if ns.Folders.IsFolder(name) then
         ns.Folders.HidePanel(name)
@@ -357,12 +363,24 @@ function Drag.Begin(name, frame)
     return dragging == name
 end
 
--- A macro or an action dragged runs again, once the click that ended its drag has passed.
+-- A macro or an action dragged runs again, once the click that ended its drag has passed: on the next frame, and
+-- meanwhile it waits in `pending`. A fight starting in that frame (Drag.FightStarts) doesn't leave it the time: the
+-- game lets no button be set once it has begun, and the one dragged ran nothing until its end (the review of
+-- 2026-12-21).
+local function rearmNow(name)
+    local kind = pending[name]
+    if kind then
+        pending[name] = nil
+        ns.SafeCall(kind.Disarm, name, false)
+    end
+end
+
 local function rearm(name)
     local kind = ns.Macros.IsMacro(name) and ns.Macros or ns.Actions.IsAction(name) and ns.Actions or nil
     if kind then
+        pending[name] = kind
         C_Timer.After(0, function()
-            ns.SafeCall(kind.Disarm, name, false)
+            rearmNow(name)
         end)
     end
 end
@@ -384,6 +402,15 @@ function Drag.Cancel()
     ns.SafeCall(ns.Actions.Settle, true)
     rearm(name)
     Hub.Redraw()
+end
+
+-- A fight starts (PLAYER_REGEN_DISABLED, the last time the game lets a button be set): what is dragged goes back, and
+-- what waited for its next frame to run again runs again now.
+function Drag.FightStarts()
+    Drag.Cancel()
+    for name in pairs(pending) do
+        rearmNow(name)
+    end
 end
 
 -- Drops what's dragged where the pointer is; off the places it goes back, as it does when where it lands can't be read.

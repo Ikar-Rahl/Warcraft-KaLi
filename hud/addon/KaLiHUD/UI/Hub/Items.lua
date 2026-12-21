@@ -60,6 +60,15 @@ function Items.ToggleMap()
         target:Click(button ~= "" and button or "LeftButton")
         return
     end
+    -- Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's click while it restricts
+    -- addons, and Blizzard's chat then says an addon's action failed (KaLi Quest's clicks, the probe 2026-12-08). The
+    -- map is left to its key then; it still closes from here, which plays nothing restricted.
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) and #ns.Debug.Restrictions() > 0 then
+        if UIErrorsFrame and UIErrorsFrame.AddExternalErrorMessage then
+            UIErrorsFrame:AddExternalErrorMessage(L.MAP_RESTRICTED)
+        end
+        return
+    end
     ToggleWorldMap()
 end
 
@@ -267,10 +276,44 @@ end
 local function updateGold()
     local m = GetMoney()
     local _, class = UnitClass("player")
-    ns.db.gold[ns.CharKey()] = { money = m, class = class, name = UnitName("player"), realm = GetRealmName(), t = time() }
+    -- (its GUID: what tells this character under another key, the realm's name changed; Core/DB.lua's Adopt)
+    ns.db.gold[ns.CharKey()] = { money = m, class = class, name = UnitName("player"), realm = GetRealmName(), t = time(),
+        guid = ns.Plain(UnitGUID("player")) }
     session.start = session.start or m
     session.since = session.since or GetTime()
     Set(GOLD_ITEM, "text", moneyText(m))
+end
+
+-- A character as the gold's tooltip and menu name it: its realm said where it isn't this one's.
+local function goldName(c)
+    local name = tostring(c.name or "?")
+    if c.realm ~= nil and c.realm ~= GetRealmName() then
+        name = name .. " - " .. tostring(c.realm)
+    end
+    return name
+end
+
+-- The gold's menu: the copper, and the other characters to forget, each asked first (Core/Sets.lua's Forget).
+local function goldMenu()
+    local menu = { { text = L.GOLD_COPPER, checked = checked("copper"), func = toggle("copper") } }
+    local others = {}
+    for _, c in ipairs(ns.Sets.Characters()) do
+        local name = goldName(c)
+        others[#others + 1] = {
+            text = type(c.money) == "number" and name .. "  " .. moneyText(c.money) or name,
+            func = function()
+                ns.Ask(string.format(L.GOLD_FORGET_ASK, name), function()
+                    if ns.Sets.Forget(c.key) then
+                        Items.Update()
+                    end
+                end)
+            end,
+        }
+    end
+    if #others > 0 then
+        menu[#menu + 1] = { text = L.GOLD_FORGET, items = others, tooltip = L.GOLD_FORGET_TIP }
+    end
+    return menu
 end
 
 Hub.Add(GOLD_ITEM, {
@@ -287,10 +330,7 @@ Hub.Add(GOLD_ITEM, {
         end)
         for _, c in ipairs(chars) do
             local colour = RAID_CLASS_COLORS and c.class and RAID_CLASS_COLORS[c.class]
-            local name = tostring(c.name or "?")
-            if c.realm ~= GetRealmName() then
-                name = name .. " - " .. tostring(c.realm)
-            end
+            local name = goldName(c)
             line(tooltip, colour and colour:WrapTextInColorCode(name) or name, moneyText(c.money))
         end
         line(tooltip, L.GOLD_TOTAL, moneyText(total))
@@ -310,7 +350,7 @@ Hub.Add(GOLD_ITEM, {
         end
     end,
     options = { "copper" },
-    menu = { { text = L.GOLD_COPPER, checked = checked("copper"), func = toggle("copper") } },
+    menu = goldMenu,
 }, "left", 2)
 
 -- ---------- Repair ----------

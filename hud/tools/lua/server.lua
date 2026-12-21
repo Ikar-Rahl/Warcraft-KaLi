@@ -806,7 +806,9 @@ function Server.Sheet(s, shown)
     local function pastMost(slot)
         local line = lineOf(slot)
         if not line then
-            return 0
+            -- (nothing to shoot with: a skill of 1 against the level's most, as a paladin's ranged critical strike
+            -- answered at nine levels; the probe, 2026-12-20)
+            return slot == RANGED and (1 - c.level * 5) * 0.04 or 0
         end
         state.skills[line] = { rank = skill, modifier = s.skills[line] or 0, name = "Arme " .. line }
         return (skill + (s.skills[line] or 0) - c.level * 5) * 0.04
@@ -885,7 +887,8 @@ function Server.Sheet(s, shown)
         end
     end
     s.hidden = nil
-    -- the block's value: the shield's and the strength's less the point of the game's own, for a class that blocks
+    -- the block's value: the shield's and the strength's less the point of the game's own, for a class that blocks,
+    -- never below 1 (a paladin's 1 at a strength of 24 to 33 with no shield; the probe, 2026-12-20)
     local b = s:get("BLOCKVALUE")
     if BLOCKS[class] then
         local block = (c.shield or 0) + floor(strength / 20)
@@ -893,7 +896,7 @@ function Server.Sheet(s, shown)
             s.source = "item:" .. c.gear[OFF].item
             s:row("BLOCKVALUE", "points", c.shield)
         end
-        calls.GetShieldBlock = { floor(max(0, block + b.flat - 1) * b.pct + 1e-6) }
+        calls.GetShieldBlock = { floor(max(1, block + b.flat - 1) * b.pct + 1e-6) }
     else
         calls.GetShieldBlock = { floor((1 + b.flat) * b.pct + 1e-6) }
     end

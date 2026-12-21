@@ -82,7 +82,11 @@ function Stats.ReadState()
         for _, aura in Tried.PlayerAuras, filter, 0 do
             local points, instance = ns.Plain(aura.points), ns.Plain(aura.auraInstanceID)
             local kept = { spellId = ns.Plain(aura.spellId), name = ns.Plain(aura.name), icon = ns.Plain(aura.icon),
-                applications = ns.Plain(aura.applications), points = type(points) == "table" and copy(points) or nil }
+                applications = ns.Plain(aura.applications), points = type(points) == "table" and copy(points) or nil,
+                -- (false: a creature's, whose figure grows with a level that isn't the character's, pointOf; two
+                -- creatures' Faerie Fire and a Decayed Strength had been read again as cast at the character's
+                -- level, hud/tools/measures.py 2026-12-21)
+                isFromPlayerOrPlayerPet = ns.Plain(aura.isFromPlayerOrPlayerPet) }
             -- (the text of one whose tooltip names hidden auras, its lines one after the other, with its instance)
             if kept.spellId and instance and ns.HIDDEN_PARTS and ns.HIDDEN_PARTS[kept.spellId] then
                 local data = C_TooltipInfo
@@ -96,6 +100,23 @@ function Stats.ReadState()
                 end
                 kept.says = #texts > 0 and table.concat(texts, "\r\n") or nil
                 kept.auraInstanceID = kept.says and instance or nil
+            end
+            -- (a creature's own words, its tooltip's second line, with its instance: what its figure is held against
+            -- where it grows with a level that isn't the character's, Words.OfAura; without them a state played
+            -- again reads it at the character's level, or not at all)
+            if kept.isFromPlayerOrPlayerPet == false and instance and not kept.says and C_TooltipInfo then
+                local harmful, data = filter == "HARMFUL", nil
+                if harmful then
+                    data = ns.Plain(ns.Call(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, "player", instance))
+                else
+                    data = ns.Plain(ns.Call(C_TooltipInfo.GetUnitBuffByAuraInstanceID, "player", instance))
+                end
+                local lines = type(data) == "table" and ns.Plain(data.lines)
+                local line = type(lines) == "table" and ns.Plain(lines[2])
+                local text = type(line) == "table" and ns.Plain(line.leftText)
+                if type(text) == "string" then
+                    kept.says, kept.auraInstanceID, kept.isHarmful = text, instance, harmful or nil
+                end
             end
             list[#list + 1] = kept
         end
@@ -169,6 +190,13 @@ function Stats.ReadState()
             state.skills[line] = { rank = ns.Plain(info.rank), modifier = ns.Plain(info.modifier),
                 name = ns.Plain(info.name) }
         end
+    end
+    -- (the fists' own, whatever is held: whether it is the skill the game counts for the ranged critical strike with
+    -- nothing to shoot with isn't known, Rules.lua's NO_RANGED: the next states read say)
+    local fists = not state.skills[162] and C_SkillInfo and ns.Plain(ns.Call(C_SkillInfo.GetSkillLineInfoByID, 162))
+    if type(fists) == "table" then
+        state.skills[162] = { rank = ns.Plain(fists.rank), modifier = ns.Plain(fists.modifier),
+            name = ns.Plain(fists.name) }
     end
     local shield, quiver = GetInventoryItemLink("player", 17), Tried.QuiverAt()
     state.shield = shield and Stats.ShieldBlock(shield) or nil

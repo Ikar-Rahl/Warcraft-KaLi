@@ -56,6 +56,24 @@ expect(shut and sp:IsShown(), "a click on its button doesn't shut a folder that 
 Folders.Setup()
 expect(Folders.IsOpen(stats), "a login shuts a folder that stays open")
 
+-- a loading screen and the player's death: the game hides its special windows itself, no key pressed (its
+-- CloseAllWindows, as the fake's F.Fire), and the list stays open, Escape ready for it again. Each loading screen shut
+-- it and forgot it was open (the review of 2026-12-21).
+do
+    local escaper = _G.KaLiHUDFolderEscape
+    F.RunTimers()
+    local shown = sp:IsShown() and escaper ~= nil and escaper:IsShown()
+    F.Fire("PLAYER_ENTERING_WORLD", false, false)
+    local hidden = escaper ~= nil and not escaper:IsShown()
+    F.RunTimers()
+    local loaded = sp:IsShown() and Folders.IsOpen(stats) and escaper ~= nil and escaper:IsShown()
+    F.Fire("PLAYER_DEAD")
+    F.RunTimers()
+    expect(shown and hidden and loaded and sp:IsShown() and Folders.IsOpen(stats) and escaper:IsShown(),
+        "a loading screen or the player's death shuts a folder that stays open, or leaves Escape without it: "
+        .. tostring(shown) .. tostring(hidden) .. tostring(loaded))
+end
+
 -- in a fight, the option's rule: shut once the pointer has been on it and left
 F.EnterCombat()
 F.RunTimers()
@@ -76,13 +94,8 @@ expect(fight, "in a fight, a folder that stays open doesn't shut once left, as �
 -- or stat windows, should close on esc, as any menu"); in a fight, when no addon may hide a secure list, it is the
 -- game's own, the list left as it is
 local function escape()
-    -- (the game's Escape: each of its special windows that shows, hidden)
-    for _, name in ipairs(UISpecialFrames) do
-        local f = _G[name]
-        if f and f:IsShown() then
-            f:Hide()
-        end
-    end
+    -- (the game's Escape: its key runs ToggleGameMenu, which hides each of its special windows that shows)
+    ToggleGameMenu()
     F.RunTimers()
 end
 local escaper = _G.KaLiHUDFolderEscape
@@ -107,6 +120,18 @@ expect(armed and gone and infosGone and aside and kept and back and not sp:IsSho
     "Escape doesn't shut an open list, one that stays open or one opening on a click, or takes it in a fight, or is "
     .. "not back after it: " .. tostring(armed) .. tostring(gone) .. tostring(infosGone) .. tostring(aside)
     .. tostring(kept) .. tostring(back))
+-- the whole interface out of sight and back (a cinematic, the player hiding it: the frame hears it hide as its parent
+-- does): the open list as it was, Escape its own again
+click(stats)
+F.HideUI()
+F.RunTimers()
+F.ShowUI()
+F.RunTimers()
+local through = sp:IsShown() and Folders.IsOpen(stats) and escaper ~= nil and escaper:IsShown()
+escape()
+expect(through and not sp:IsShown(),
+    "a list open as the interface goes out of sight is shut, or is no longer Escape's, once it is back: "
+    .. tostring(through))
 
 -- a locked folder's way of opening is the player's all the same (Ikar 2026-11-25: "users shoudl be able to set opening
 -- behaviour, even on locked folders"): its editor (its menu's « Modifier… ») offers the four, its spec's ticked, the

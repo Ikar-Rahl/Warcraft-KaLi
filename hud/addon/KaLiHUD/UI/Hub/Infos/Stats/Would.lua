@@ -210,6 +210,12 @@ local function changeOf(s, what)
         if effective == 0 and not spec.percent and nowUnknown > 0 and is < 0 and be ~= is then
             unsure = unsure or L.STAT_WHY_WOULD
         end
+        -- (a chance everyone has, at 0: the game holds it there, from how far below nobody says, so neither whether
+        -- what would raise it brings it back; what lowers it leaves it at 0. The simulated server, 2026-12-21: a
+        -- ranged critical strike said to stay at 0 with a bow tried, where it came to 0.55 %)
+        if effective == 0 and spec.percent and spec.held and be > is + 0.005 then
+            unsure = unsure or L.STAT_WHY_HELD
+        end
     end
     -- (none below 0, but for the haste and the hit; a chance one doesn't have raised by nothing, Tried.Comes)
     if spec.percent and spec.baseOf and effective == 0 then

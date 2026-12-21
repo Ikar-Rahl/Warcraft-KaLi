@@ -376,6 +376,39 @@ T.Add("db", "an element's key is its name: one that isn't a text goes, the rest 
     T.Eq(info.fixed, 4, "repairs counted")
 end)
 
+-- The review of 2026-12-21: « Suite », made while the player's own folder for it stood hidden, was flagged beside it.
+T.Add("db", "one folder at the most takes what doesn't fit: « Suite » of several, else the first by its id", function()
+    -- (what a file with nothing but a folder has put right: the tables it lacks)
+    local _, bare = DB.Open({ version = DB.VERSION, options = {}, folders = { KaLiHUD_Folder3 = { name = "Essai" } } })
+    local db, info = DB.Open({
+        version = DB.VERSION,
+        options = {},
+        folders = {
+            KaLiHUD_Folder3 = { name = "Essai", overflow = true },
+            KaLiHUD_Folder7 = { name = "Suite", role = "overflow", overflow = true },
+            KaLiHUD_Folder9 = { name = "Autre", overflow = true },
+        },
+    })
+    T.Eq(db.folders.KaLiHUD_Folder7.overflow, true, "« Suite » keeps it")
+    T.Eq(db.folders.KaLiHUD_Folder3.overflow, nil, "the player's own gives it up")
+    T.Eq(db.folders.KaLiHUD_Folder9.overflow, nil, "a third gives it up")
+    T.Eq(info.fixed - bare.fixed, 2, "repairs counted")
+    db, info = DB.Open({
+        version = DB.VERSION,
+        options = {},
+        folders = {
+            KaLiHUD_Folder9 = { name = "Autre", overflow = true },
+            KaLiHUD_Folder3 = { name = "Essai", overflow = true },
+        },
+    })
+    T.Eq(db.folders.KaLiHUD_Folder3.overflow, true, "without « Suite », the first by its id keeps it")
+    T.Eq(db.folders.KaLiHUD_Folder9.overflow, nil, "the other gives it up")
+    T.Eq(info.fixed - bare.fixed, 1, "one repair counted")
+    db, info = DB.Open({ version = DB.VERSION, options = {}, folders = { KaLiHUD_Folder3 = { name = "Essai", overflow = true } } })
+    T.Eq(db.folders.KaLiHUD_Folder3.overflow, true, "one alone keeps it")
+    T.Eq(info.fixed - bare.fixed, 0, "nothing repaired with one alone")
+end)
+
 T.Add("db", "an element's look on the bar: its icon and its text, its icon alone or its text alone; any other gone, the element kept", function()
     local db, info = DB.Open({
         version = 1,
@@ -871,6 +904,52 @@ T.Add("db", "a character's own settings: what can't be used set aside under its 
     T.True(at["chars.Realm-Alt.settings.options.reach"] and at["chars.Realm-Alt.settings.options.reach"].v == 900,
         "what can't be used, under its name")
     T.True(at["options.corner"] and not at["chars.Realm-Alt.settings.options.corner"], "the account's left aside")
+end)
+
+T.Add("db", "a character under another key, its realm's name changed: what was its own comes under today's", function()
+    local db = DB.Open({ version = 2,
+        gold = { ["Old Realm-Alt"] = { money = 5, name = "Alt", realm = "Old Realm", t = 10, guid = "Player-1-0A" },
+            ["Old Realm-Other"] = { money = 7, name = "Other", realm = "Old Realm", t = 10, guid = "Player-1-0B" },
+            ["Old Realm-Ghost"] = { money = 9, name = "Alt", realm = "Old Realm", t = 5 } },
+        chatWords = { ["Old Realm-Alt"] = "alt, tank", ["Old Realm-Other"] = "other" },
+        chars = { ["Old Realm-Alt"] = { own = true, settings = { options = { bridge = 50 } } },
+            ["-Alt"] = { own = false }, ["Old Realm-Ghost"] = { own = false } },
+        setAside = { { t = 1, at = "chars.Old Realm-Alt.settings.options.corner", why = "w", v = 12 } } })
+    local olds = DB.Adopt(db, "-Alt", "Player-1-0A", 20)
+    T.True(#olds == 1 and olds[1] == "Old Realm-Alt", "the key with its GUID, and no other")
+    T.True(db.gold["-Alt"] and db.gold["-Alt"].money == 5 and db.gold["Old Realm-Alt"] == nil, "its gold, once")
+    T.True(db.chatWords["-Alt"] == "alt, tank" and db.chatWords["Old Realm-Alt"] == nil, "its words")
+    T.True(db.chars["-Alt"].own == true and db.chars["Old Realm-Alt"] == nil, "its own settings, where today's had none")
+    T.True(db.gold["Old Realm-Other"] and db.chatWords["Old Realm-Other"] == "other", "another character's left")
+    T.True(db.gold["Old Realm-Ghost"] and db.chars["Old Realm-Ghost"], "one without a GUID is nobody's to take")
+    T.Eq(db.setAside[1].at, "chars.-Alt.settings.options.corner", "what was set aside of its own follows it")
+    T.True(DB.Enter(db, "-Alt") and db.options.bridge == 50 and db.options.corner == 12, "and it plays on its own")
+    T.Eq(#DB.Adopt(db, "-Alt", nil), 0, "no GUID, nothing taken")
+    T.Eq(#DB.Adopt(db, "-Alt", ""), 0, "an empty one neither")
+    T.Eq(#DB.Adopt(db, "-Alt", "Player-1-0A"), 0, "nothing left to take")
+end)
+
+T.Add("db", "a character under two keys, each with its own: today's stay, the other's words and settings set aside", function()
+    local db = DB.Open({ version = 2,
+        gold = { ["-Alt"] = { money = 3, t = 30, guid = "Player-1-0A" }, ["Old-Alt"] = { money = 5, t = 10, guid = "Player-1-0A" },
+            ["Older-Alt"] = { money = 6, t = 2, guid = "Player-1-0A" } },
+        chatWords = { ["-Alt"] = "now", ["Old-Alt"] = "then" },
+        chars = { ["-Alt"] = { own = true, settings = { options = { bridge = 40 } } },
+            ["Old-Alt"] = { own = true, settings = { options = { bridge = 50 } } }, ["Older-Alt"] = { own = false } } })
+    local olds = DB.Adopt(db, "-Alt", "Player-1-0A", 40)
+    T.True(#olds == 2 and olds[1] == "Old-Alt" and olds[2] == "Older-Alt", "both, the one seen last first")
+    T.True(db.gold["-Alt"].money == 3 and db.chatWords["-Alt"] == "now" and db.chars["-Alt"].settings.options.bridge == 40,
+        "today's stay")
+    T.True(db.gold["Old-Alt"] == nil and db.gold["Older-Alt"] == nil and db.chars["Old-Alt"] == nil
+        and db.chars["Older-Alt"] == nil and db.chatWords["Old-Alt"] == nil, "nothing left under the other keys")
+    local at = {}
+    for _, e in ipairs(db.setAside) do
+        at[e.at] = e
+    end
+    T.True(at["chatWords.Old-Alt"] and at["chatWords.Old-Alt"].v == "then" and at["chatWords.Old-Alt"].t == 40,
+        "the other's words set aside")
+    T.True(at["chars.Old-Alt"] and at["chars.Old-Alt"].v.settings.options.bridge == 50, "its own settings too")
+    T.Eq(at["chars.Older-Alt"], nil, "not an entry with no settings of its own")
 end)
 
 T.Add("db", "settings from before a text said their format: brought up to date; this version's taken as they are", function()

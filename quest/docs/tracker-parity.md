@@ -20,7 +20,7 @@ Ikar's decisions that shape the list, 2026-11-06:
 | Kept | Why |
 | --- | --- |
 | The host frame, `ObjectiveTrackerFrame` | It stacks with other right-side frames through `RightManagedFrameTemplate`, and the addon's frame stands on it until moved in Edit Mode. DynamicCam and LoreForever hide it by name, Forever Quest Tint reads the titles in it. Until 2026-11-13 its Edit Mode settings were the tracker's position, height, opacity and text size; since, the tracker is an Edit Mode frame of its own and the host's box is see-through ([organiser-design.md](organiser-design.md#the-trackers-frame-in-edit-mode)) |
-| `QuestTimerFrame` | A child of the host. Forever turns off row timers (`CanShowTimerBar` returns false), so this panel is the native look |
+| `QuestTimerFrame` | A child of the host. Forever turns off row timers (`CanShowTimerBar` returns false), so this panel is the native look. Blizzard hides the host when it tracks nothing, which with the addon is nearly always, so the panel follows the rows to `UIParent` then (2026-12-20) |
 | Sorting watches, auto-tracking accepted quests | The host's own `OnEvent` |
 | `QuestObjectiveTracker` and the other sections, hidden | `QuestFrame.lua` calls `QuestObjectiveTracker:AddAutoQuestPopUp` directly, and the hidden section adds completion popups on `QUEST_AUTOCOMPLETE` |
 
@@ -252,11 +252,11 @@ Plan values:
 | K1 | Any click with chat open inserts a quest link, checked first | `ChatFrameUtil.TryInsertQuestLinkForQuestID` | Same call |
 | K2 | Modified click untracks | `QUESTWATCHTOGGLE`, `CanRemoveQuestWatch` | Same, taking the quest out of its group. **Changed:** on an untracked quest under Journal, it tracks it |
 | K3 | Click on a complete auto-complete quest opens the turn-in | `ShowQuestComplete` | Same call |
-| K4 | Otherwise click opens the quest | `QuestMapFrame_OpenToQuestDetails` | Same call. Refused in combat |
+| K4 | Otherwise click opens the quest | `QuestMapFrame_OpenToQuestDetails` | Same call. Refused in combat. While the game restricts addons, Blizzard's quest window (`QuestUtil.OpenQuestDetails`), unless the map is open: its opening plays an emote the game refuses to addons then (2026-12-20) |
 | K5 | Right-click menu titled with the quest's name | `MenuUtil.CreateContextMenu`, tag `MENU_QUEST_OBJECTIVE_TRACKER` | Same tag, plus `{questID}` as context |
 | K6 | Menu: Focalisation or Supprimer le marquage | `SUPER_TRACK_QUEST`, `C_SuperTrack` | Same |
 | K7 | Menu: Ouvrir or Fermer les détails de la quête | `OBJECTIVES_VIEW_IN_QUESTLOG`, `QuestUtil.OpenQuestDetails` | Same |
-| K8 | Menu: Ouvrir la carte des quêtes | `OBJECTIVES_SHOW_QUEST_MAP` | Same |
+| K8 | Menu: Ouvrir la carte des quêtes | `OBJECTIVES_SHOW_QUEST_MAP` | Same. Left out while the game restricts addons and the map is closed (2026-12-20) |
 | K9 | Menu: Arrêter le suivi, when allowed | `OBJECTIVES_STOP_TRACKING` | Same, for a quest in a group. **Changed:** a quest under Journal has `TRACK_QUEST`, Suivre quête |
 | K10 | Menu: Partage de quête, if shareable and in a group | `IsPushableQuest`, `QuestUtil.ShareQuest` | Same |
 | K11 | Menu: Abandon | `QuestMapQuestOptions_AbandonQuest` | Same |

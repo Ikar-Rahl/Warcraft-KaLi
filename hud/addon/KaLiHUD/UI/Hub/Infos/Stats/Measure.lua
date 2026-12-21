@@ -93,8 +93,11 @@ local function restOf(s, list, t, figure, base)
         end
     end
     local sum = parts + own * t.ofBase + t.flat
+    -- (or the game's own figure follows late what it stands on: a fishing pole's skill, Parts.lua's `unfollowed`; a
+    -- lure's 25 points of it had been kept as 1.32 % of critical strike lost, a world buff's 10 % as 9.28)
     local hidden = t.whole == 0
         or figure == 0 and math.abs(sum + (base and (t.shownBase or 0) - parts or 0)) > 0.75
+        or s.sources.unfollowed ~= nil and s.sources.unfollowed(s.channel) == true
     return Tried.Before(figure, t, sum) - sum, hidden, s.sources.levelPart and base and base - inBase or nil
 end
 
@@ -174,8 +177,42 @@ end
 -- it was measured, `gave` the game's, `n` how many times running it was seen so, `base` (the attack powers' alone)
 -- whether the game has it in its own base of the value, or in its bonus; swaps = { { from, to, names, level, class,
 -- lines = { [key] = by how much the two are off } } }: an item or an enchantment in place of another, an aura's stacks
--- or a talent's rank in place of fewer, which of the two is wrong not known: in the report alone.
+-- or a talent's rank in place of fewer, which of the two is wrong not known: in the report alone. `epoch`: the cards
+-- it was all held against (EPOCH).
 Measure.MAX_THINGS, Measure.MAX_SWAPS = 60, 20
+-- What the cards say changed with the addon: a measure held against the cards of before says nothing of those lines
+-- now. By the store's `epoch`: behind, those lines are emptied, once. 2 (0.9.12): the block value's least and the
+-- weapons' critical strike with a skill the card can't read. A paladin's two shields had been kept as a point of
+-- block value less, the point being the card's own; a lure's 25 points of fishing as 1.32 % of critical strike lost
+-- and a world buff's 10 % as 9.28, both read with a fishing pole in hand, where nothing is judged since: nothing
+-- would have mended those.
+Measure.EPOCH = 2
+local RELEARN = { [2] = { "BLOCKVALUE", "MELEE_CRIT", "RANGED_CRIT" } }
+local function relearn(kept, from)
+    -- (a line off one of a list's entries: whether none is left of it)
+    local function without(list, at, key)
+        local e = list[at]
+        if type(e) == "table" and type(e.lines) == "table" and e.lines[key] ~= nil then
+            e.lines[key] = nil
+            return next(e.lines) == nil
+        end
+        return false
+    end
+    for epoch = from + 1, Measure.EPOCH do
+        for _, key in ipairs(RELEARN[epoch] or Tried.NONE) do
+            for label in pairs(kept.things) do
+                if without(kept.things, label, key) then
+                    kept.things[label] = nil
+                end
+            end
+            for i = #kept.swaps, 1, -1 do
+                if without(kept.swaps, i, key) then
+                    table.remove(kept.swaps, i)
+                end
+            end
+        end
+    end
+end
 local function store()
     local d = ns.DevDB()
     if type(d) ~= "table" then
@@ -183,8 +220,13 @@ local function store()
     end
     local kept = d.measures
     if type(kept) ~= "table" or type(kept.things) ~= "table" or type(kept.swaps) ~= "table" then
-        kept = { agreed = 0, things = {}, swaps = {} }
+        kept = { agreed = 0, things = {}, swaps = {}, epoch = Measure.EPOCH }
         d.measures = kept
+    end
+    local epoch = tonumber(kept.epoch) or 1
+    if epoch < Measure.EPOCH then
+        relearn(kept, epoch)
+        kept.epoch = Measure.EPOCH
     end
     return kept
 end

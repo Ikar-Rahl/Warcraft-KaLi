@@ -306,6 +306,31 @@ F.opened = nil
 click(rowOf(12))
 expect(F.opened == nil and #F.uiErrors > 0, "in combat, details are refused with the game's message")
 F.combat = false
+-- Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's click while it restricts
+-- addons, in an encounter or a PvP match, and Blizzard's chat then says an addon's action failed (the probe,
+-- 2026-12-08: four « PerformEmote() » under KaLiQuest).
+do
+    local restriction, opened, details = Enum.AddOnRestrictionType.Chat, F.opened, F.details
+    local mapShown, blocked = WorldMapFrame:IsShown(), #F.blocked
+    F.restrictions[restriction] = 2
+    WorldMapFrame:Hide()
+    F.opened, F.details = nil, nil
+    click(rowOf(12))
+    expect(F.details == 12 and F.opened == nil and #F.blocked == blocked,
+        "while the game restricts addons, a click opens Blizzard's quest window, not the map whose opening it "
+        .. "refuses: " .. tostring(F.details) .. " " .. tostring(F.opened) .. " " .. (#F.blocked - blocked))
+    F.details, F.lastMenu = nil, nil
+    click(rowOf(12), "RightButton")
+    expect(F.MenuItem("Ouvrir les détails de la quête") and not F.MenuItem("Ouvrir la carte des quêtes"),
+        "and the quest's menu offers that window, not the map")
+    WorldMapFrame:Show()
+    click(rowOf(12))
+    expect(F.opened == 12 and F.details == nil and #F.blocked == blocked,
+        "with the map open already, the click goes to the quest in it")
+    F.restrictions[restriction] = nil
+    WorldMapFrame:SetShown(mapShown)
+    F.opened, F.details = opened, details
+end
 
 click(rowOf(12), "RightButton")
 F.MenuItem("Ouvrir les détails de la quête").choose()
@@ -1647,6 +1672,23 @@ F.Fire("CVAR_UPDATE", "questPOI")
 F.RunTimers()
 expect(not rowOf(12).POI:IsShown(), "and none with them off")
 
+-- The map button's style follows the quest's kind, asked of the game itself and never of Blizzard's cache of quest
+-- objects: an object made there from the addon's code is the addon's, and Blizzard's tracker and map, reading it,
+-- are tainted (the review of 2026-12-21; KaLiQuest_Probe's « taint » says what the game makes of it).
+do
+    F.cvars.questPOI = "1"
+    F.Fire("CVAR_UPDATE", "questPOI")
+    F.RunTimers()
+    local poi = rowOf(12).POI
+    expect(poi:IsShown() and poi.poiClassification == 0,
+        "a row's map button doesn't get its quest's kind for its style: " .. tostring(poi.poiClassification))
+    expect(next(QuestCache.objects) == nil,
+        "a row's map button makes its quest's object in Blizzard's cache: quest " .. tostring(next(QuestCache.objects)))
+    F.cvars.questPOI = nil
+    F.Fire("CVAR_UPDATE", "questPOI")
+    F.RunTimers()
+end
+
 -- Markers: an icon only where the row's place doesn't say it, the off-list pin first, and no tooltip.
 do
     db.open.categories.journal, db.open.categories.classprof, db.open.headers.Forgeron = true, true, true
@@ -1783,6 +1825,36 @@ do
     F.tags, e1579.suggestedGroup = nil, 0
     dataChanged()
     F.RunTimers()
+end
+
+-- Every kind of quest the filter tells by the game's tag, one by one (Core/Filter.lua's TAG and TAGS: a raid's three
+-- tags one kind), and a quest whose steps come in order; none of them where the game says nothing (no test asked
+-- the world events', a raid of 25's nor the steps in order, till the review of 2026-12-21)
+do
+    local tags, sequenced = F.tags, F.sequenced
+    local kinds = { [1] = "elite", [41] = "pvp", [62] = "raid", [81] = "dungeon", [82] = "worldevent",
+        [83] = "legendary", [88] = "raid", [89] = "raid" }
+    local wrong = {}
+    for tagID, kind in pairs(kinds) do
+        F.tags = { [1579] = { tagID = tagID } }
+        local traits = ns.Filter.Traits({ id = 1579 }, {})
+        local found = {}
+        for said in pairs(traits.type) do
+            found[#found + 1] = said
+        end
+        if not (#found == 1 and found[1] == kind) then
+            wrong[#wrong + 1] = tagID .. ": " .. table.concat(found, "+") .. ", not " .. kind
+        end
+    end
+    F.tags, F.sequenced = {}, { [1579] = true }
+    local inOrder = ns.Filter.Traits({ id = 1579 }, {})
+    F.sequenced = nil
+    local plain = ns.Filter.Traits({ id = 1579 }, {})
+    F.tags, F.sequenced = tags, sequenced
+    expect(#wrong == 0, "a quest's kind by the game's tag: " .. table.concat(wrong, "; "))
+    expect(inOrder.state.sequenced == true and next(inOrder.type) == nil,
+        "a quest whose steps come in order isn't said so, or has a kind with no tag")
+    expect(plain.state.sequenced == nil and next(plain.type) == nil, "a quest with no tag has a kind, or steps in order")
 end
 
 -- The share button: only in a party where someone lacks the quest, and by default only under the pointer.
@@ -1974,6 +2046,31 @@ do
     SlashCmdList.KALIQUEST("tracker on")
     ObjectiveTrackerManager:SetTextSize(12)
     o.width, o.zoom, F.questTimerHeight = width, zoom, nil
+    ns.RequestRefresh()
+    F.RunTimers()
+end
+
+-- The panel is a child of Blizzard's tracker, which hides when it tracks nothing, and the addon puts nothing in it
+-- by itself: a timed quest's time went unseen (Ikar, 2026-12-20: « Une livraison de thé brûlant » "did not trigger
+-- the timer").
+do
+    F.questTimerHeight = 59
+    ObjectiveTrackerFrame:Hide()
+    F.RunTimers()
+    local _, _, _, _, titleY = tracker.frames.title:GetPoint()
+    expect(QuestTimerFrame:IsVisible() and math.abs(-titleY - (59 + 18)) < 0.01,
+        "with Blizzard's tracker hidden, as when it tracks nothing, the \"Temps\" panel still shows above the rows: "
+        .. tostring(QuestTimerFrame:IsVisible()) .. " " .. -titleY)
+    SlashCmdList.KALIQUEST("tracker off")
+    F.RunTimers()
+    expect(QuestTimerFrame:GetParent() == ObjectiveTrackerFrame,
+        "with Blizzard's tracker given back while hidden, the \"Temps\" panel is in it again")
+    SlashCmdList.KALIQUEST("tracker on")
+    ObjectiveTrackerFrame:Show()
+    F.RunTimers()
+    expect(QuestTimerFrame:GetParent() == ObjectiveTrackerFrame and QuestTimerFrame:IsVisible(),
+        "and it hangs from that tracker again once it shows, as the rows do")
+    F.questTimerHeight = nil
     ns.RequestRefresh()
     F.RunTimers()
 end
@@ -2926,6 +3023,241 @@ do
     KaLiQuestDevDB.debug = false
 end
 
+-- ---------- The review of 2026-12-21 ----------
+-- Blizzard's frames given back stand where their own parent is: its title and a section, anchored by Blizzard's
+-- updates to the hidden frame they were parked under, stood nowhere until its next update.
+do
+    expect(tracker.IsActive() and ns.Host.IsParked(), "setup: KaLi Quest's tracker on, Blizzard's parked")
+    local title, section = ObjectiveTrackerFrame.Header, QuestObjectiveTracker
+    local away = title:GetParent()
+    title:ClearAllPoints()
+    title:SetPoint("TOPLEFT", away, "TOPLEFT", 0, -12)
+    section:ClearAllPoints()
+    section:SetPoint("TOP", section:GetParent(), "TOP", 0, -30)
+    SlashCmdList.KALIQUEST("tracker off")
+    F.RunTimers()
+    expect(away ~= ObjectiveTrackerFrame and title:GetParent() == ObjectiveTrackerFrame
+        and title.point[2] == ObjectiveTrackerFrame and title.point[5] == -12,
+        "Blizzard's title given back hangs from the hidden frame it was parked under")
+    expect(section.point[2] == ObjectiveTrackerFrame and section.point[5] == -30,
+        "Blizzard's section given back hangs from the hidden frame it was parked under")
+    SlashCmdList.KALIQUEST("tracker on")
+    F.RunTimers()
+    expect(tracker.IsActive() and ns.Host.IsParked(), "setup: KaLi Quest's tracker on again")
+end
+
+-- A turn-in come late, after its quest was taken for abandoned, isn't kept for the session: the same quest accepted
+-- again, then abandoned, leaves its group.
+do
+    local g = db.groups[1]
+    local function accept()
+        F.entries[#F.entries + 1] = quest(710, "Tardive")
+        F.Fire("QUEST_ACCEPTED", 710)
+        F.RunTimers()
+        ns.model:MoveQuest(710, g.id)
+        F.RunTimers()
+    end
+    local function leave()
+        removeFromLog(710)
+        F.Fire("QUEST_REMOVED", 710)
+        F.Fire("QUEST_LOG_UPDATE")
+        F.RunTimers()
+    end
+    accept()
+    expect(ns.model:GroupOf(710) == g, "setup: a quest in a group")
+    leave()
+    F.Fire("QUEST_TURNED_IN", 710, 0, 0)
+    F.RunTimers()
+    F.Advance(60)
+    accept()
+    leave()
+    expect(not ns.model:GroupOf(710), "a quest abandoned long after a late turn-in of it stays in its group")
+    -- (a turn-in just before its quest leaves the log still counts)
+    db.repeatable[710] = true
+    accept()
+    removeFromLog(710)
+    F.Fire("QUEST_TURNED_IN", 710, 0, 0)
+    F.Fire("QUEST_REMOVED", 710)
+    F.Fire("QUEST_LOG_UPDATE")
+    F.RunTimers()
+    expect(ns.model:GroupOf(710) == g, "a repeatable quest turned in loses its place, its turn-in no longer told")
+    ns.model:MoveQuest(710, nil)
+    C_QuestLog.RemoveQuestWatch(710)
+    db.repeatable[710] = nil
+    F.RunTimers()
+end
+
+-- The game's own auto-tracking is the account's: what the first character found is kept for the others, whose first
+-- run would take what it finds, this addon's own "0" after a session ended without a logout.
+do
+    expect(KaLiQuestDB.autoQuestWatchOriginal == "1",
+        "the game's own auto-tracking isn't kept for the account: " .. tostring(KaLiQuestDB.autoQuestWatchOriginal))
+    local own, was = db.autoQuestWatchOriginal, F.cvars.autoQuestWatch
+    db.autoQuestWatchOriginal, F.cvars.autoQuestWatch = nil, "0"
+    ns.Tracking.ApplyAutoQuestWatch()
+    expect(db.autoQuestWatchOriginal == "1",
+        "another character's first run takes what it finds for the game's own auto-tracking: "
+        .. tostring(db.autoQuestWatchOriginal))
+    db.autoQuestWatchOriginal, F.cvars.autoQuestWatch = own, was
+    ns.Tracking.ApplyAutoQuestWatch()
+end
+
+-- An objective's text changed under the same count is the game naming it late, not progress: no glow; a count
+-- changed is.
+do
+    db.options.progressFlash = true
+    db.open.headers["Marche de l'Ouest"] = true
+    ns.RequestRefresh()
+    F.RunTimers()
+    local o = F.entries[C_QuestLog.GetLogIndexForQuestID(12)].objectives[1]
+    local text = o.text
+    expect(rowOf(12) and text:match("%d+/%d+"), "setup: quest 12's row, its objective with a count: " .. tostring(text))
+    local glows = plays("row", "ProgressGlow")
+    o.text = "Fermiers de la Marche : " .. text:match("%d+/%d+")
+    ns.RequestRefresh()
+    F.RunTimers()
+    expect(plays("row", "ProgressGlow") == glows, "an objective named late, its count the same, glows its row as progress")
+    o.text = "Fermiers de la Marche : 9/9"
+    ns.RequestRefresh()
+    F.RunTimers()
+    expect(plays("row", "ProgressGlow") == glows + 1, "an objective's count changed doesn't glow its row")
+    o.text = text
+    ns.RequestRefresh()
+    F.RunTimers()
+end
+
+-- A quest gone from the log since its menu opened isn't shared or abandoned: the game's functions would act on no
+-- quest, or ask about another.
+do
+    F.inGroup, F.partySize, F.partyOn = true, 2, { [12] = 1 }
+    ns.RequestRefresh()
+    F.RunTimers()
+    local r = rowOf(12)
+    click(r, "RightButton")
+    local share, abandon = F.MenuItem("Partage de quête"), F.MenuItem(ns.G("ABANDON_QUEST_ABBREV", "Abandon"))
+    expect(share and abandon, "setup: the quest's menu shares and abandons")
+    local index = C_QuestLog.GetLogIndexForQuestID
+    C_QuestLog.GetLogIndexForQuestID = function(id)
+        if id ~= 12 then
+            return index(id)
+        end
+    end
+    F.shared, F.abandoned = nil, nil
+    share.choose()
+    expect(F.shared == nil, "a quest gone from the log since its menu opened is shared from it")
+    abandon.choose()
+    expect(F.abandoned == nil, "a quest gone from the log since its menu opened is abandoned from it")
+    click(r.Share)
+    expect(F.shared == nil, "a quest gone from the log is shared by its row's button")
+    C_QuestLog.GetLogIndexForQuestID = index
+    abandon.choose()
+    expect(F.abandoned == 12, "the quest's menu no longer abandons a quest in the log")
+    F.shared, F.abandoned = nil, nil
+    F.inGroup, F.partySize, F.partyOn = nil, nil, nil
+    ns.RequestRefresh()
+    F.RunTimers()
+end
+
+-- A layout failing once is drawn again at the next frame, KaLi Quest's tracker kept (the third in a row gives
+-- Blizzard's back); and the rows the failed one took aren't left shown under the next one's.
+do
+    local function shownRows()
+        local n = 0
+        for _, f in ipairs(tracker.pools.row.frames) do
+            n = n + (f:IsShown() and 1 or 0)
+        end
+        return n
+    end
+    ns.RequestRefresh()
+    F.RunTimers()
+    local rows, said = shownRows(), #F.printed
+    local draw, calls = ns.Rows.DrawRow, 0
+    ns.Rows.DrawRow = function(...)
+        calls = calls + 1
+        if calls == 2 then
+            error("smoke: a layout failing once")
+        end
+        return draw(...)
+    end
+    ns.RequestRefresh()
+    F.RunTimers()
+    ns.Rows.DrawRow = draw
+    expect(rows > 1 and calls > 2 and tracker.IsActive() and ns.Host.IsParked() and #F.printed == said,
+        "a layout failing once turns KaLi Quest's tracker off, or isn't drawn again: " .. calls .. " rows drawn")
+    expect(shownRows() == rows, "a failed layout's rows stay shown under the next one's: " .. shownRows() .. " for " .. rows)
+    local kept = 0
+    for msg in pairs(KaLiQuestDevDB.errors) do
+        if msg:find("smoke: a layout failing once", 1, true) then
+            kept, KaLiQuestDevDB.errors[msg] = kept + 1, nil
+        end
+    end
+    for i = #F.errors, 1, -1 do
+        if F.errors[i]:find("smoke: a layout failing once", 1, true) then
+            table.remove(F.errors, i)
+        end
+    end
+    expect(kept == 1, "a layout's error, drawn again, isn't kept for the report")
+    if not tracker.IsActive() then
+        SlashCmdList.KALIQUEST("tracker on")
+        F.RunTimers()
+    end
+end
+
+-- An item whose link the game hasn't yet leaves its button nothing to use; its data come, the rows are drawn again
+-- and the button takes its item.
+do
+    local e = F.entries[C_QuestLog.GetLogIndexForQuestID(214)]
+    db.open.categories.journal, db.open.categories.instances, db.open.headers["Les Mortemines"] = true, true, true
+    F.itemLinkPending[e.item] = true
+    -- (the row's slot where the list shows it, as the game places it: the button stands over it)
+    local function place()
+        ns.RequestRefresh()
+        F.RunTimers()
+        tracker.frames.scroll.top = 800
+        local row = rowOf(214)
+        row.ItemSlot.left, row.ItemSlot.top = 200, 790
+        ns.Items.Sync()
+    end
+    place()
+    local b = ns.Items.Buttons()[214]
+    expect(b and b:IsShown() and b:GetAttribute("item") == nil, "setup: an item's button with no link yet: "
+        .. tostring(b and b:GetAttribute("item")))
+    F.itemLinkPending[e.item] = nil
+    F.Fire("GET_ITEM_INFO_RECEIVED", e.item, true)
+    F.RunTimers()
+    ns.Items.Sync()
+    b = ns.Items.Buttons()[214]
+    expect(b and b:GetAttribute("item") == "item:" .. e.item,
+        "an item's link come late, its button keeps nothing to use: " .. tostring(b and b:GetAttribute("item")))
+    F.Fire("GET_ITEM_INFO_RECEIVED", e.item, true)
+    expect(#F.timers == 0, "an item's data come with no link awaited draws the rows again")
+end
+
+-- A popup the game offers shows with nothing else to show: an empty log hid the tracker before the popups were read.
+do
+    local entries, popups, title = F.entries, F.popups, C_QuestLog.GetTitleForQuestID
+    C_QuestLog.GetTitleForQuestID = function(id)
+        return id == 4300 and "Une offre" or title(id)
+    end
+    F.SetLog({})
+    F.popups = {}
+    dataChanged()
+    F.Fire("QUEST_LOG_UPDATE")
+    F.RunTimers()
+    local empty = not KaLiQuestTracker:IsShown()
+    F.popups = { { questID = 4300, type = "OFFER" } }
+    ns.RequestRefresh()
+    F.RunTimers()
+    expect(empty and KaLiQuestTracker:IsShown() and shownPopups().OFFER ~= nil,
+        "a popup the game offers with an empty log isn't shown (the tracker hidden before it: " .. tostring(empty) .. ")")
+    F.popups = popups
+    F.SetLog(entries)
+    C_QuestLog.GetTitleForQuestID = title
+    dataChanged()
+    F.Fire("QUEST_LOG_UPDATE")
+    F.RunTimers()
+end
+
 -- The options page: its first section's check boxes end with a reset row, which puts them back to their defaults; the
 -- sections after have no reset row, and their boxes (addon integration's, Ikar 2026-12-02) keep their choice.
 do
@@ -3430,6 +3762,8 @@ do
             entry("Q:Share Quest"), { isDivider = true }, entry("Q:Focus Quest"), showOnMap,
             { text = "Q:Hide Icons", func = function() end, disabled = function()
                 return true
+            end, registerForRightClick = true, initializer = function(button)
+                button.questieDrew = (button.questieDrew or 0) + 1
             end },
             { text = "Q:Party", func = function() end, keepShownOnClick = true, checked = function()
                 if tickFails then
@@ -3526,6 +3860,21 @@ do
     F.MenuItem("Q:Set TomTom Target").choose()
     expect(table.concat(chosen, ",") == "Q:Focus Quest,Q:Set TomTom Target", "its entries run Questie's own, submenus' too")
     expect(F.MenuItem("Q:Hide Icons"):IsEnabled() == false, "and one Questie greys is greyed")
+    -- (as Questie's builder does: an entry that takes a right click too, and what Questie does to its button)
+    do
+        local made, button = F.MenuItem("Q:Hide Icons").initializers or {}, CreateFrame("Button", nil, UIParent)
+        local clicks
+        function button:RegisterForClicks(...)
+            clicks = table.concat({ ... }, ",")
+        end
+        for _, run in ipairs(made) do
+            run(button)
+        end
+        expect(#made == 2 and clicks == "LeftButtonUp,RightButtonUp" and button.questieDrew == 1,
+            "an entry of Questie's doesn't take its right click, or isn't drawn as Questie draws it: " .. #made .. " "
+            .. tostring(clicks))
+        expect(F.MenuItem("Q:Focus Quest").initializers == nil, "an entry of Questie's with neither gets one")
+    end
     local party = F.MenuItem("Q:Party")
     local response = MenuResponse
     MenuResponse = { Open = 1, Refresh = 2, Close = 3, CloseAll = 4 } -- the game's, for this click alone
@@ -3687,6 +4036,54 @@ for _, name in ipairs({ "environment", "protected", "sections", "log", "quests",
 end
 expect(list(db.groups[1]) .. "|" .. list(db.groups[2]) == layout, "the probe's watch test leaves the layout as it was")
 SlashCmdList.KQPROBE("reset")
+
+-- The probe's sweep of what the addons wrote on of Blizzard's (taint), by the game's word: after login, as a fight
+-- starts, when the game blocks an action, at logout and when asked; a sweep like the one before isn't kept twice.
+do
+    local log = KaLiQuestProbeDB.taintLog
+    local login
+    for i = 1, type(log) == "table" and #log or 0 do
+        login = log[i].moment == "login" and log[i] or login
+    end
+    expect(login and login.lines[1]:find("nothing swept", 1, true),
+        "the probe's sweep of taint didn't run after login, or names something written: "
+        .. tostring(login and login.lines[1]))
+    local function sweep(at)
+        return log[#log].moment == at and table.concat(log[#log].lines, "\n") or "at " .. tostring(log[#log].moment)
+    end
+    local before, again = #log, log[#log].again or 0
+    SlashCmdList.KQPROBE("taint")
+    expect(#log == before and log[#log].again == again + 1 and log[#log].lastMoment == "asked",
+        "a sweep like the one before is kept twice, or isn't counted: " .. #log - before)
+    expect(KaLiQuestProbeDB.checks.taint and KaLiQuestProbeDB.checks.taint.lines[1] == "at: asked",
+        "the last sweep isn't in the probe's report")
+    -- a quest's object in Blizzard's cache made by the addon, a field of Blizzard's tracker written by another
+    QuestCache.objects[12] = { questID = 12 }
+    F.tainted[QuestCache.objects[12]] = { questID = "KaLiQuest" }
+    ObjectiveTrackerFrame.smokeField = 1
+    F.tainted[ObjectiveTrackerFrame] = { smokeField = "AutreAddon" }
+    F.Fire("PLAYER_REGEN_DISABLED")
+    F.Fire("PLAYER_REGEN_ENABLED")
+    local said = sweep("fight")
+    expect(#log == before + 1 and said:find("written by: AutreAddon 1, KaLiQuest 1", 1, true)
+        and said:find("smokeField (AutreAddon)", 1, true) and said:find("made by an addon: KaLiQuest 1 (12)", 1, true),
+        "as a fight starts, what the addons wrote on isn't swept, or not named: " .. said)
+    F.Fire("ADDON_ACTION_BLOCKED", "AutreAddon", "Frame:SetPoint()")
+    said = sweep('blocked: "AutreAddon", "Frame:SetPoint()"')
+    expect(#log == before + 2 and said:find("KaLiQuest 1 (12)", 1, true),
+        "an action the game blocks isn't kept with what is written by an addon then: " .. said)
+    F.Fire("ADDON_ACTION_BLOCKED", "AutreAddon", "Frame:SetPoint()")
+    expect(#log == before + 2 and log[#log].again == 1, "the same action blocked again fills the probe's log")
+    QuestCache.objects[12], ObjectiveTrackerFrame.smokeField = nil, nil
+    F.tainted[ObjectiveTrackerFrame] = nil
+    SlashCmdList.KQPROBE("taint")
+    expect(#log == before + 3 and sweep("asked"):find("nothing swept", 1, true), "what is clean again isn't kept as a new sweep")
+    -- (a field of Blizzard's more, written by no addon, is the same sweep)
+    ObjectiveTrackerFrame.smokeField = 1
+    SlashCmdList.KQPROBE("taint")
+    expect(#log == before + 3 and log[#log].again == 1, "a sweep with a field more, nothing written by an addon, is kept anew")
+    ObjectiveTrackerFrame.smokeField = nil
+end
 
 -- A nan that reached the options, as the game's Lua lets one through, isn't written: the file would no longer read.
 db.options.editModeHeight = 0 / 0

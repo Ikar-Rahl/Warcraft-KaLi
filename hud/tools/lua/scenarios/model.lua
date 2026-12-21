@@ -100,7 +100,9 @@ local function compareLine(c, run, name, s)
     for _, g in ipairs(not unsure and ns.StatCheck.Gaps(list) or {}) do
         differ(c, name, "gap", "« %s » %s", g.name, g.points)
     end
-    if CHANCES[name] and not unsure and figureOf(s, t) ~= 0 and abs(base - run.own) > 0.005 then
+    -- (but with a skill the card can't say the share of, left with the class's own: Tried.UnreadSkill)
+    local unread = Tried.UnreadSkill(name == "MELEE_CRIT" and "m" or name == "RANGED_CRIT" and "r")
+    if CHANCES[name] and not unsure and not unread and figureOf(s, t) ~= 0 and abs(base - run.own) > 0.005 then
         differ(c, name, "base", "the class's part %s, the server's %s", base, run.own)
     end
     -- (a regeneration's other state, casting or in a fight: what is kept of the spirit's part, and what is named there)

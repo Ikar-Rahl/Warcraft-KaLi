@@ -9,10 +9,14 @@ pushed to GitHub (quest-0.9.1, recipe-0.9.1, hud-0.9.1) runs .github/workflows/r
 
 The description and the pictures stay by hand, as CurseForge has no API for them (Ikar: "desc and image by hands"):
 the run's summary says when the addon's README or docs/images changed since its previous tag. The offline tests need
-the local reference copies, so they are run here before the tag, not on GitHub.
+the local reference copies, so the dry run runs them here before the tag, not GitHub.
 
     python -I tools/release.py quest-0.9.1 --dry-run   all but the uploads, from the working tree, no tag needed:
                                                        the zip in a folder of its own, the changelog and the summary
+
+A dry run runs the whole offline suite first (tools/run_tests.py, ~12 s) and stops where it fails: until 2026-12-21
+nothing here ran it, and a tag pushed over failing tests published them (MISTAKES.md). GitHub, which hasn't the
+reference copies, can't: a tag pushed without its dry run is published as it is.
 
 A dry run stops where the addon is behind the game on this machine (tools/kali/fresh.py: a newer build, a table not made
 again, corrections the servers sent), and says what is behind in the other two: told to Ikar first, who may want it in or
@@ -32,7 +36,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kali.paths import ROOT  # noqa: E402
+from kali.paths import REFERENCE, ROOT  # noqa: E402
 from kali.shared import ADDONS  # noqa: E402
 
 TITLES = {"quest": "KaLi Quest", "recipe": "KaLi Recipe", "hud": "KaLi HUD"}
@@ -99,6 +103,18 @@ def package_problems(addons_dir, addon):
     if problems:
         fail("the package:\n  " + "\n  ".join(problems))
     return count
+
+
+def suite_problems():
+    """The whole offline suite on the working tree (tools/run_tests.py), for a dry run: None where it passes, its
+    last lines where it fails, False where it can't run (it reads the local reference copies, which GitHub hasn't)."""
+    if not REFERENCE.is_dir():
+        return False
+    result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/run_tests.py")], cwd=ROOT, capture_output=True,
+                            text=True, encoding="utf-8", errors="replace")
+    if result.returncode == 0:
+        return None
+    return "\n  ".join((result.stdout + result.stderr).strip().splitlines()[-25:]) or f"exit {result.returncode}"
 
 
 def build_zip(folder, target):
@@ -233,6 +249,11 @@ def main():
     lines = [f"## {title}", "", f"- {count} files, `{archive.name}`, {kind}, Forever {', '.join(names)}"]
 
     if dry:
+        tests = suite_problems()
+        if tests:
+            fail(f"{title} would go out with the tests failing (python -I tools/run_tests.py):\n  {tests}")
+        lines.append("- Tests: " + ("not run, the reference copies aren't on this machine" if tests is False
+                                    else "the whole suite passes on this tree"))
         from kali import fresh  # (the game's own files: none where GitHub runs this)
         behind = fresh.behind()
         mine = [text for of, text in behind if of in (key, None)]

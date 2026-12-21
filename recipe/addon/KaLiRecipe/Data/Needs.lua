@@ -143,6 +143,8 @@ ns.NEEDS = {
         ["SetUnitCursorTexture"] = "",
         ["Settings"] = "Blizzard_Settings_Shared",
         ["SettingsPanel"] = "Blizzard_Settings_Shared",
+        ["StaticPopupDialogs"] = "Blizzard_StaticPopup",
+        ["StaticPopup_Show"] = "Blizzard_StaticPopup",
         ["StopSound"] = "",
         ["TooltipDataProcessor"] = "Blizzard_SharedXMLGame",
         ["UIErrorsFrame"] = "Blizzard_UIErrorsFrame",
@@ -296,6 +298,7 @@ ns.NEEDS = {
         "ITEM_MIN_SKILL",
         "MINIMAP_LABEL",
         "MISCELLANEOUS",
+        "NO",
         "NONE",
         "PROFESSIONS_USED_IN_COOKING",
         "TRADESKILL_FILTER_HAS_SKILL_UP",
@@ -304,5 +307,6 @@ ns.NEEDS = {
         "USED",
         "VIDEO_OPTIONS_DISABLED",
         "VIDEO_OPTIONS_ENABLED",
+        "YES",
     },
 }

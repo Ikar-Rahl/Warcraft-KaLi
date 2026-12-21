@@ -332,6 +332,40 @@ T.Add("DB", "a recipe forgotten stays forgotten when a copy merges; seen again a
     T.Eq(c.forgotten[2543], 20, "and the mark kept")
 end)
 
+T.Add("DB", "a character forgotten stays forgotten when a copy merges; logged in again afterwards, it's back", function()
+    local function char(name, seen)
+        return { name = name, seen = seen, known = {}, bags = {}, bank = {}, profs = { [185] = 1 }, maxRanks = {} }
+    end
+    local a, b = DB.Load(nil, NOW), DB.Load(nil, NOW)
+    b.chars.gone, b.chars.alt = char("Elorah", 200), char("Autre", 200)
+    b.visits[4223] = { gone = 150, alt = 150 }
+    a.forgottenChars.gone = 250
+    local _, chars, visits = DB.Merge(a, b)
+    T.True(a.chars.gone == nil and a.chars.alt ~= nil and chars == 1, "what was noted of it before doesn't come back")
+    T.True(a.visits[4223].gone == nil and a.visits[4223].alt == 150 and visits == 1, "nor its visits; another's do")
+    b.chars.gone.seen, b.visits[4223].gone = 300, 300
+    DB.Merge(a, b)
+    T.True(a.chars.gone and a.chars.gone.seen == 300 and a.visits[4223].gone == 300, "logged in again after: noted")
+    T.Eq(a.forgottenChars.gone, 250, "its mark kept")
+    -- forgotten in the copy: gone here too, with what it visited, a vendor none else opened gone with it
+    local c, d = DB.Load(nil, NOW), DB.Load(nil, NOW)
+    c.chars.gone, c.chars.me = char("Elorah", 10), char("Ikar", 10)
+    c.visits[4223], c.visits[5000] = { gone = 5, me = 5 }, { gone = 5 }
+    d.forgottenChars.gone = 20
+    DB.Merge(c, d)
+    T.True(c.chars.gone == nil and c.chars.me ~= nil and c.forgottenChars.gone == 20, "forgotten in the copy: gone here")
+    T.True(c.visits[4223].gone == nil and c.visits[4223].me == 5 and c.visits[5000] == nil, "its visits with it")
+    -- the latest mark of the two
+    d.forgottenChars.gone = 5
+    DB.Merge(c, d)
+    T.Eq(c.forgottenChars.gone, 20, "the later mark stays")
+    -- a mark that isn't one goes as the file opens; a file from before has none
+    local e, fixed = DB.Load({ version = DB.VERSION, forgottenChars = { gone = 7, bad = "x", [3] = 4 } }, NOW)
+    T.True(e.forgottenChars.gone == 7 and e.forgottenChars.bad == nil and e.forgottenChars[3] == nil and fixed == 2,
+        "what isn't a mark put right")
+    T.Eq(next(DB.Load({ version = DB.VERSION }, NOW).forgottenChars), nil, "a file from before: none")
+end)
+
 T.Add("DB", "two copies merge: each character's latest record, and the names and ranks one lacks", function()
     local a, b = DB.Load(nil, NOW), DB.Load(nil, NOW)
     local function char(name, seen, rank)

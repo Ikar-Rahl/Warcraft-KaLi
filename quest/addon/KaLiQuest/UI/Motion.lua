@@ -250,6 +250,19 @@ end
 
 local moved = {}
 
+-- The count in an objective's text (« 3/8 »), nil where it has none. Asked only of a text that changed.
+local function countIn(text)
+    return text and text:match("%d+/%d+") or nil
+end
+-- A text changed says progress where its count changed. The same count under another text is the game giving an
+-- objective before its creature's or item's name, then with it (just after accepting, at login): that glowed the
+-- row and kept the player's spot as the quest's (the review of 2026-12-21). An objective with no count says its
+-- progress otherwise: finished, or a bar's share.
+local function countChanged(before, after)
+    local was, is = countIn(before), countIn(after)
+    return was ~= nil and is ~= nil and was ~= is
+end
+
 -- Called at each layout with the log as read. inCombat: a quest completing now keeps its lines until the fight ends.
 -- Returns the quests whose objectives moved since the last layout: a table of its own, read before the next layout.
 function Motion.Scan(quests, inCombat)
@@ -286,7 +299,7 @@ function Motion.Scan(quests, inCombat)
                     stepsDone[id][i] = true
                     progressed[id] = true
                     moved[id] = true
-                elseif o.text ~= text or o.percent ~= percent then
+                elseif o.percent ~= percent or o.text ~= text and countChanged(text, o.text) then
                     progressed[id] = true
                     moved[id] = true
                 end

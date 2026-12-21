@@ -493,7 +493,37 @@ end
 function frameMethods:SetUp(id)
     self.setUpQuestID = id
 end
-function frameMethods:UpdateButtonStyle() end
+-- Blizzard's cache of quest objects (Blizzard_ObjectAPI's Quest.lua): a quest's object made the first time it is
+-- asked, and kept. One made from an addon's code is the addon's, for whatever of Blizzard's reads it later (taint,
+-- which this game hasn't): a check counts what QuestCache.objects holds.
+QuestCache = {
+    objects = {},
+    Get = function(self, id)
+        local object = self.objects[id]
+        if not object then
+            object = {
+                questID = id,
+                GetQuestClassification = function()
+                    return C_QuestInfoSystem.GetQuestClassification(id)
+                end,
+            }
+            self.objects[id] = object
+        end
+        return object
+    end,
+}
+-- The button's style follows its quest's kind, asked by the button's own method, Blizzard's of the cache
+-- (POIButtonMixin's GetQuestClassification, UpdateButtonStyle): F kept on the button as poiClassification.
+function frameMethods:GetQuestClassification()
+    local id = self:GetQuestID()
+    if id then
+        return QuestCache:Get(id):GetQuestClassification()
+    end
+    return nil
+end
+function frameMethods:UpdateButtonStyle()
+    self.poiClassification = self:GetQuestClassification()
+end
 
 -- Any other method-like name does nothing, so missing fields still read as nil, as on a real frame.
 local METHOD_PREFIXES = { "Set", "Get", "Is", "Enable", "Disable", "Register", "Unregister", "Clear", "Create", "Start", "Stop",
@@ -606,6 +636,9 @@ function F.Fire(event, ...)
     local combat = F.combat
     if event == "PLAYER_REGEN_DISABLED" then
         F.combat = false
+    end
+    if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_DEAD" then
+        CloseAllWindows()
     end
     for _, frame in ipairs(F.frames) do
         local registered = frame.events[event]
@@ -743,6 +776,63 @@ end
 
 UIParent = CreateFrame("Frame", "UIParent")
 UISpecialFrames = {}
+-- The game's Escape (Blizzard_GameMenuEsc, Blizzard_UIParentPanelManager): the key runs ToggleGameMenu, which hides the
+-- shown windows of UISpecialFrames (CloseSpecialWindows, by CloseAllWindows) and opens the game's menu when none was
+-- (F.gameMenu). The game closes its windows with no key pressed too, as F.Fire does: at each loading screen and as the
+-- player dies (CloseAllWindows(1): Blizzard_Game's EventImplementation). An addon's frame among them was only ever
+-- looked for in the list, never hidden: the lists KaLi HUD keeps open shut at every loading screen in game, and no
+-- test said so (the review of 2026-12-21).
+function CloseSpecialWindows()
+    local found
+    for _, name in pairs(UISpecialFrames) do
+        local frame = _G[name]
+        if frame and frame:IsShown() then
+            frame:Hide()
+            found = 1
+        end
+    end
+    return found
+end
+function CloseAllWindows()
+    return CloseSpecialWindows()
+end
+function ToggleGameMenu()
+    if not CloseAllWindows() then
+        F.gameMenu = not F.gameMenu
+    end
+end
+-- The whole interface out of sight and back (a cinematic, a movie, the player's Alt+Z): UIParent hidden, and every
+-- frame that showed under it told so, as the game tells a frame whose ancestor hides (OnHide); shown again, every
+-- frame that shows with it, those made meanwhile too (OnShow). A frame's own Show and Hide, here, tell that frame
+-- alone: this is the only place its descendants hear of it.
+function F.HideUI()
+    local showing = {}
+    for _, frame in ipairs(F.frames) do
+        if frame ~= UIParent and frame:IsVisible() then
+            showing[#showing + 1] = frame
+        end
+    end
+    UIParent:Hide()
+    for _, frame in ipairs(showing) do
+        if not frame:IsVisible() then
+            F.RunScript(frame, "OnHide")
+        end
+    end
+end
+function F.ShowUI()
+    local unseen = {}
+    for _, frame in ipairs(F.frames) do
+        if frame ~= UIParent and not frame:IsVisible() then
+            unseen[#unseen + 1] = frame
+        end
+    end
+    UIParent:Show()
+    for _, frame in ipairs(unseen) do
+        if frame:IsVisible() then
+            F.RunScript(frame, "OnShow")
+        end
+    end
+end
 SlashCmdList = {}
 BACKDROP_DARK_DIALOG_32_32 = {}
 ChatFontNormal = {}
@@ -839,7 +929,17 @@ end
 function GetQuestID()
     return F.questID
 end
-function issecurevariable()
+-- What an addon wrote on, as the game tells it: F.tainted[table][key] = the addon's name; nothing there is secure.
+-- (This game has no taint of its own: a test says what would be written by whom.)
+F.tainted = setmetatable({}, { __mode = "k" })
+function issecurevariable(t, key)
+    if key == nil then
+        t, key = _G, t
+    end
+    local by = F.tainted[t] and F.tainted[t][key]
+    if by then
+        return false, by
+    end
     return true, nil
 end
 function hooksecurefunc(t, key, fn)
@@ -864,10 +964,14 @@ GetTasksTable = function()
     return {}
 end
 -- (the item's link made once, as the game's, a text the same as one alive making nothing)
-F.itemLinks = {}
+-- (F.itemLinkPending[item]: its data still on its way, the game gives its icon with no link)
+F.itemLinks, F.itemLinkPending = {}, {}
 function GetQuestLogSpecialItemInfo(index)
     local row = F.entries[index]
     if row and row.item then
+        if F.itemLinkPending[row.item] then
+            return nil, 134400, row.charges or 1, false
+        end
         local link = F.itemLinks[row.item] or "item:" .. row.item
         F.itemLinks[row.item] = link
         return link, 134400, row.charges or 1, false
@@ -947,8 +1051,12 @@ function ObjectiveTrackerFrame:OnDragStop()
     self.systemDragging = nil
 end
 QuestTimerFrame = CreateFrame("Frame", "QuestTimerFrame", ObjectiveTrackerFrame)
--- F.questTimerHeight: the panel's height while a timed quest runs, as Blizzard's 43 plus 16 per timer.
+-- F.questTimerHeight: the panel's height while a timed quest runs, as Blizzard's 43 plus 16 per timer. Nothing while
+-- it can't be seen, as Blizzard's: its tracker hides when it tracks nothing, and it with it.
 function QuestTimerFrame:GetTopPadding()
+    if not self:IsVisible() then
+        return 0
+    end
     return F.questTimerHeight and F.questTimerHeight + 18 or 0
 end
 function QuestTimerFrame:SetScale(scale)
@@ -1682,7 +1790,26 @@ ChatFrameUtil = {
         return true
     end,
 }
+-- Blizzard's map. It plays the reading emote as it opens (WorldMapMixin:OnShow), which the game refuses to an addon's
+-- code while it restricts addons, and blames on it (the probe, 2026-12-08: four « PerformEmote() » under KaLiQuest).
+-- Which of the game's restrictions refuses it isn't known, all six were on then: here, any active one. A map already
+-- open plays nothing.
+WorldMapFrame = CreateFrame("Frame", "WorldMapFrame", UIParent)
+WorldMapFrame:Hide()
+function F.OpenMap()
+    if WorldMapFrame:IsShown() then
+        return
+    end
+    for _, state in pairs(F.restrictions) do
+        if state == 2 then
+            F.Blocked("PerformEmote()")
+            break
+        end
+    end
+    WorldMapFrame:Show()
+end
 function QuestMapFrame_OpenToQuestDetails(id)
+    F.OpenMap()
     F.opened = id
 end
 function ShowQuestComplete(id)
@@ -1761,6 +1888,11 @@ local function menuDescription()
     end
     function d:SetTag(tag, data)
         self.tag, self.data = tag, data
+    end
+    -- What is done to an entry's button each time it is drawn: kept, in their order, for a test to run.
+    function d:AddInitializer(fn)
+        self.initializers = self.initializers or {}
+        self.initializers[#self.initializers + 1] = F.Handed(fn)
     end
     function d:CreateTitle(text)
         return add("title", text)

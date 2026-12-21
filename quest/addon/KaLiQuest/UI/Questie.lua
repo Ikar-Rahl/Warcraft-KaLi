@@ -312,6 +312,23 @@ local function addEntries(parent, entries)
                     return not resolve(e.disabled, "disabled")
                 end)
             end
+            -- as Questie's own builder: an entry that takes a right click too, and what Questie does to its button
+            -- each time it is drawn (both were left out, the review of 2026-12-21)
+            if d and d.AddInitializer then
+                if e.registerForRightClick then
+                    d:AddInitializer(function(button)
+                        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                    end)
+                end
+                if type(e.initializer) == "function" then
+                    d:AddInitializer(function(button)
+                        local ok, err = ns.SafeCall(e.initializer, button)
+                        if not ok then
+                            fail(string.format("%s: %s", tostring(e.text), tostring(err)))
+                        end
+                    end)
+                end
+            end
         end
     end
 end

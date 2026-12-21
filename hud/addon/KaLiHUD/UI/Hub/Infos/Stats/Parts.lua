@@ -199,6 +199,48 @@ local function weaponSkill(slot)
 end
 -- (the probe's too: KaLiHUD_Probe's combat measures, by the defence over it)
 Stats.WeaponSkill = weaponSkill
+-- A skill the weapons' critical strike counts and the card can't say the share of: "pole", a fishing pole in the main
+-- hand, whose skill the game's figure follows late and in part (Rules.lua's POLE_SKILL); "ranged", nothing to shoot
+-- with, for a class whose own share wasn't read with it (NO_RANGED). What's left of the game's figure is then the
+-- class's share and that skill's together (Tried.Confirm), and no change is judged on a pole's (Measure.lua's
+-- `hidden`, by `unfollowed`).
+function Tried.UnreadSkill(channel)
+    if channel == "m" then
+        return Tried.SkillLineOf(16) == ns.RULES.POLE_SKILL[1] and "pole" or nil
+    elseif channel == "r" and Tried.SkillLineOf(18) == nil then
+        local _, classFile = UnitClass("player")
+        return not (ns.RULES.CLASS_PART.classes[classFile] or Tried.NONE).r and "ranged" or nil
+    end
+    return nil
+end
+Shared.SOURCES.CRITCHANCE.unfollowed = function(channel)
+    return Tried.UnreadSkill(channel) == "pole"
+end
+-- The block value of a class that blocks, once all that gives it is named (sourcesOf's `settle`): the game counts one
+-- point less than the strength's, the shield's, the gear's and the effects' together, and never below 1 (Rules.lua's
+-- BLOCKERS). So a point less where they come to 2 at least; none at 1 (a paladin's 1 at a strength of 24 to 33 with no
+-- shield: the strength's one less the point had made 0, and the card « Autres 1 »); the least itself where nothing
+-- is named. Of what is tried too, by its own sum and not by the figure of what is worn. (None beside a « Base » the
+-- parts hold already: a card kept before 0.9.12, read again from its own parts.)
+Shared.SOURCES.BLOCKVALUE.settle = function(list, t)
+    if not Tried.BLOCKERS[select(2, UnitClass("player"))] then
+        return
+    end
+    local named, last = t.flat, 0
+    for i, e in ipairs(list) do
+        if e.base and type(e.points) == "number" then
+            if e.name == L.STAT_BASE then
+                return
+            end
+            named, last = named + e.points, i
+        end
+    end
+    local points = max(ns.RULES.BLOCKERS.least, named - 1) - named
+    if points ~= 0 then
+        table.insert(list, last + 1, { name = L.STAT_BASE, points = points, percent = false, base = true,
+            tip = points < 0 and { lines = { L.STAT_BLOCK_BASE_TIP } } or nil })
+    end
+end
 -- A skill changed (a weapon's, rising as it is used, in a fight too; a profession's): the numerals worked out again
 -- where a hand's own is another (weaponShort's thresholds), nothing else of what is kept standing on a skill (the
 -- profile of 2026-11-27: each had worked every numeral out again, 45 KB a skill-up).
@@ -380,6 +422,13 @@ local PARTS = {
             local melee = agility and ns.Plain(GetCritChanceFromStat(2, agility))
             part(list, 2, melee and melee * 100, true)
             local have, most, name = weaponSkill(channel == "r" and 18 or 16)
+            if Tried.UnreadSkill(channel) then
+                -- (a skill the card can't say the share of: left with the class's own, Tried.Confirm)
+                have = nil
+            elseif have == false and channel == "r" then
+                -- (nothing to shoot with: a skill of 1 against the level's most, Rules.lua's NO_RANGED)
+                have, most, name = ns.RULES.NO_RANGED.skill, (UnitLevel("player") or 0) * 5, L.STAT_NO_RANGED
+            end
             local v = have and (have - most) * PERCENT_PER_DEFENSE
             if v and (v >= 0.005 or v <= -0.005) then
                 list[#list + 1] = { name = Stats.PartSum(string.format(L.STAT_SKILL_PART, name), have, most),
@@ -421,9 +470,9 @@ local PARTS = {
         return list
     end,
     -- the shield's own block, as its tooltip writes it (« Bloquer : 20 », SHIELD_BLOCK_TEMPLATE: the game's data has it
-    -- not), the strength's, one point in 20 as the sheet's strength tooltip says, and the point the game's figure has
-    -- less than both, shield or none; for a class that doesn't block, the game's one figure whatever its strength
-    -- (Rules.lua's BLOCKERS)
+    -- not), and the strength's, one point in 20 as the sheet's strength tooltip says (the point the game's figure has
+    -- less than all that is named: `settle`, below); for a class that doesn't block, the game's one figure whatever
+    -- its strength (Rules.lua's BLOCKERS)
     BLOCKVALUE = function()
         local list = {}
         if not Tried.BLOCKERS[select(2, UnitClass("player"))] then
@@ -441,11 +490,6 @@ local PARTS = {
             if v ~= 0 then
                 list[#list + 1] = { name = G("SPELL_STAT1_NAME", "Strength"), points = v }
             end
-        end
-        -- (never below 0: a figure of 0 has none to lose; the gear's own block value counted in it, as the game does)
-        local named = (block and block > 0 and block or 0) + (strength and floor(strength / STRENGTH_PER_BLOCK) or 0)
-        if named >= 1 or (ns.Plain(GetShieldBlock()) or 0) > 0 then
-            list[#list + 1] = { name = L.STAT_BASE, points = -1, tip = { lines = { L.STAT_BLOCK_BASE_TIP } } }
         end
         return list
     end,

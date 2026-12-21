@@ -45,7 +45,11 @@ local function stamp()
 end
 
 local function push(line)
-    local log = dev().log
+    local d = dev()
+    if type(d.log) ~= "table" then
+        d.log = {}
+    end
+    local log = d.log
     log[#log + 1] = line
     if #log > LOG_MAX + TRIM then
         local keep = {}
@@ -127,8 +131,14 @@ function Debug.Error(err, stack)
     local msg = tostring(err)
     local d = dev()
     if d then
+        -- an error before Debug.Init (a file failing as it loads) meets the records as the file held them
+        if type(d.errors) ~= "table" then
+            d.errors = {}
+        end
         local key = msg
-        local e = d.errors[key]
+        -- an entry a damaged file holds as anything but a table is written over, a count that isn't a number started
+        -- again: the recorder itself never fails on what it kept
+        local e = type(d.errors[key]) == "table" and d.errors[key] or nil
         if not e then
             local distinct = 0
             for _ in pairs(d.errors) do
@@ -136,14 +146,14 @@ function Debug.Error(err, stack)
             end
             if distinct >= ERRORS_MAX then
                 key = OTHER_ERRORS
-                e = d.errors[key]
+                e = type(d.errors[key]) == "table" and d.errors[key] or nil
             end
         end
         if not e then
             e = { count = 0, first = date("%Y-%m-%d %H:%M:%S"), stack = stack, version = ns.VERSION }
             d.errors[key] = e
         end
-        e.count = e.count + 1
+        e.count = (tonumber(e.count) or 0) + 1
         e.last = date("%Y-%m-%d %H:%M:%S")
         local under = type(e.under) == "table" and e.under or {}
         e.under = under

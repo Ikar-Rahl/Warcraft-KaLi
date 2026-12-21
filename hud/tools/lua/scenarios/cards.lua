@@ -316,37 +316,45 @@ do
     end
 end
 
--- A class that blocks, with too little strength for a point and no shield: no point taken off (the game's 0 has none
--- to lose; Tried.BLOCKERS)
+-- A class that blocks, with too little strength for a point and no shield: no point taken off, the game's least in
+-- its place (never below 1: Rules.lua's BLOCKERS, Parts.lua's settle), and nothing left of the game's 1
 do
+    -- (the « Base » row's points and what the card leaves, the game's figure `game`)
+    local function baseOf(state, game)
+        local shieldBlock = GetShieldBlock
+        GetShieldBlock = function()
+            return game
+        end
+        local undo = F.Replay(state)
+        changed()
+        local ok, rows = pcall(Stats.SourcesOf, STAT.BLOCKVALUE, true)
+        undo()
+        changed()
+        GetShieldBlock = shieldBlock
+        local based, rest = not ok and tostring(rows) or nil, nil
+        for _, e in ipairs(ok and rows or {}) do
+            if e.name == L.STAT_BASE then
+                based = e.points
+            elseif e.other or e.mistake then
+                rest = e.points
+            end
+        end
+        return based, rest
+    end
     local weak = ns.DeepCopy(OTHER)
     weak.class, weak.stats[1] = { "Chaman", "SHAMAN", 7 }, { 15, 15, 0, 0 }
-    local undo = F.Replay(weak)
-    changed()
-    local ok, rows = pcall(Stats.SourcesOf, STAT.BLOCKVALUE, true)
-    undo()
-    changed()
-    local based = not ok
-    for _, e in ipairs(ok and rows or {}) do
-        based = based or e.name == L.STAT_BASE
-    end
-    expect(not based, "a shaman of 15 strength and no shield has a point taken off its block value: " .. tostring(rows))
-    -- the same, the gear's own block value giving the game's figure some: the point taken off (the game's 4 of 5)
-    local shieldBlock = GetShieldBlock
-    GetShieldBlock = function()
-        return 4
-    end
-    undo = F.Replay(weak)
-    changed()
-    ok, rows = pcall(Stats.SourcesOf, STAT.BLOCKVALUE, true)
-    undo()
-    changed()
-    GetShieldBlock = shieldBlock
-    based = false
-    for _, e in ipairs(ok and rows or {}) do
-        based = based or e.name == L.STAT_BASE
-    end
-    expect(based, "a shaman of 15 strength whose gear alone gives a block value keeps its point: " .. tostring(rows))
+    local based, rest = baseOf(weak, 1)
+    expect(based == 1 and rest == nil, "a shaman of 15 strength and no shield has a point taken off its block value, "
+        .. "or not the game's least: " .. tostring(based) .. ", left " .. tostring(rest))
+    -- the same, the gear's own block value making 5 of it: the point taken off (the game's 4 of 5)
+    weak.items[1] = { item = "item:2901:0", name = "Heaume", quality = 2, stats = { ITEM_MOD_BLOCK_VALUE_SHORT = 5 } }
+    based, rest = baseOf(weak, 4)
+    expect(based == -1 and rest == nil, "a shaman of 15 strength whose gear alone gives a block value keeps its point: "
+        .. tostring(based) .. ", left " .. tostring(rest))
+    -- a class that doesn't block: the game's one figure whatever its strength (a mage's 50, a blocker's two points)
+    based, rest = baseOf(OTHER, 1)
+    expect(based == ns.RULES.BLOCKERS.others and rest == nil, "a mage of 50 strength hasn't the one block value of a "
+        .. "class that doesn't block: " .. tostring(based) .. ", left " .. tostring(rest))
 end
 
 -- None kept in a fight: the game hides the values, and the line says so.

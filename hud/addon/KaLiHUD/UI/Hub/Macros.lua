@@ -425,9 +425,9 @@ end
 
 local clean = Hub.CleanName
 
--- A text that says something, cut to `bytes`; nil for none or only blanks.
+-- A text that says something, cut to `bytes` at a letter's start; nil for none or only blanks.
 local function some(text, bytes)
-    return type(text) == "string" and text:find("%S") and text:sub(1, bytes) or nil
+    return type(text) == "string" and text:find("%S") and ns.Format.Bytes(text, bytes) or nil
 end
 
 -- A button's description: its words on one line, the blanks round them gone; nil for none.
@@ -440,7 +440,8 @@ end
 -- its tooltip), nor its buttons' descriptions.
 local function fields(spec)
     local note = spec.note == true or nil
-    local text = type(spec.text) == "string" and spec.text:sub(1, note and ns.DB.NOTE_BYTES or ns.DB.MACRO_BYTES) or nil
+    local text = type(spec.text) == "string"
+        and ns.Format.Bytes(spec.text, note and ns.DB.NOTE_BYTES or ns.DB.MACRO_BYTES) or nil
     local macro = not note and type(spec.macro) == "string" and spec.macro ~= "" and spec.macro or nil
     local right = not note and some(spec.right, ns.DB.MACRO_BYTES) or nil
     local tip = not note and some(spec.tip, ns.DB.NOTE_BYTES) or nil

@@ -399,6 +399,60 @@ def hidden_payload_problems(sources):
     return problems, looked
 
 
+# A handler given an event's values as the game sent them: ns.OnRaw(event, handler), called (not defined), the handler
+# one of the file's by its name, or a function written there.
+RAW_HANDLER = re.compile(r"(?<!function )(?<![\w.])ns\.OnRaw\(\s*[^,()]+,\s*(function\b|[A-Za-z_]\w*)")
+# Values made plain in place, the same names on both sides: a, b = ns.Plain(a, b).
+NAMES = r"((?:[A-Za-z_]\w*\s*,\s*)*[A-Za-z_]\w*)"
+MADE_PLAIN = re.compile(NAMES + r"\s*=\s*ns\.Plain\(\s*" + NAMES + r"\s*\)")
+
+
+def raw_payload_problems(sources):
+    """Every handler given an event's values as the game sent them (ns.OnRaw: what the game hid comes as it is) makes
+    each value it takes plain before anything reads it, `a, b = ns.Plain(a, b)`, and names it before that line only
+    to ask whether it is hidden, issecretvalue(a). A hidden value compared, even with nil or true, is an error in
+    game that no offline test can raise (Lua 5.1 asks no value how it compares with one of another type), so the code
+    is read instead (the review of 2026-12-21). Returns the problems and how many handlers it looked at."""
+    problems, looked = [], 0
+    for path in sources:
+        code = strip_lua(path.read_text(encoding="utf-8"))
+        seen = set()
+        for m in RAW_HANDLER.finditer(code):
+            start = m.start(1) if m.group(1) == "function" else None
+            if start is None:
+                name = re.escape(m.group(1))
+                written = re.search(rf"(?:\bfunction\s+{name}\s*\(|(?<![\w.]){name}\s*=\s*function\b)", code)
+                start = code.index("function", written.start()) if written else None
+            if start in seen:
+                continue
+            seen.add(start)
+            looked += 1
+            at = m.start() if start is None else start
+            where = f"raw: {rel(path)}:{code.count(chr(10), 0, at) + 1}: the handler given to ns.OnRaw"
+            body = lua_function_body(code, start) if start is not None else None
+            head = body and re.match(r"function\s*[\w.:]*\s*\(([^)]*)\)", body)
+            if not head:
+                problems.append(f"{where} isn't a function this file writes: its values can't be followed")
+                continue
+            rest = body[head.end():]
+            plain = [(p.start(1), p.end(1), re.findall(r"\w+", p.group(1))) for p in MADE_PLAIN.finditer(rest)
+                     if re.findall(r"\w+", p.group(1)) == re.findall(r"\w+", p.group(2))]
+            # the first name is the event's, which the game never hides
+            taken = [n.strip() for n in head.group(1).split(",")][1:]
+            for value in dict.fromkeys(n for n in taken if n and n != "_"):
+                if value == "...":
+                    problems.append(f"{where} takes its values as ...: name each one, and make it plain")
+                    continue
+                for use in re.finditer(rf"(?<![\w.:]){re.escape(value)}\b", rest):
+                    if re.search(r"\bissecretvalue\(\s*$", rest[:use.start()]):
+                        continue
+                    if not any(a <= use.start() < b and value in made for a, b, made in plain):
+                        problems.append(f"{where} reads {value} as the game sent it, hidden or not: "
+                                        f"`{value} = ns.Plain({value})` first, and before it only issecretvalue({value})")
+                    break
+    return problems, looked
+
+
 def needs(sources, documented, defined_in, templates_in, fonts_in):
     """What the shipped addon takes from the game: the globals it names, each with the Blizzard addons that define
     it or "" for the game itself, fonts included, the events, atlases and templates its strings name, the CVars it
@@ -729,9 +783,15 @@ def static_checks(addon, sources, shipped, needs_path, runner):
               "through ns.Call")
         return problems
 
+    def raw():
+        problems, looked = raw_payload_problems(shipped)
+        print(f"raw: {looked} handlers given an event's values as the game sent them, {len(problems)} reading one "
+              "before it is made plain")
+        return problems
+
     out = StaticChecks([("api", api), ("globals", globals_), ("methods", methods), ("enums", enums),
                         ("needs", needs_), ("package", package), ("nan", nan), ("secret", secret),
-                        ("hidden", hidden), ("refused", refused)])
+                        ("hidden", hidden), ("refused", refused), ("raw", raw)])
     out.found = found
     return out
 
@@ -981,20 +1041,142 @@ def label_problems(lua, addon, dialog):
     return misfits
 
 
-def after_smoke(lua, addon, dialog):
+def after_smoke(lua, addon, dialog, runtime):
     """What every runner checks of the game a whole smoke session left: the shared code's checks, the labels, the
-    globals the files wrote."""
+    globals the files wrote. Then, in a game of its own, the login with the saved data refused."""
     failures = shared_smoke(lua, addon)
     print(f"shared: {'PASS' if not failures else 'FAIL'}")
-    return failures + label_problems(lua, addon, dialog) + leaks(lua)
+    return failures + label_problems(lua, addon, dialog) + leaks(lua) + refused_login_problems(runtime, addon)
 
 
 def shared_part(runtime, addon):
-    """The shared code's checks after a login alone: a break of the shared code in seconds."""
+    """The shared code's checks after a login alone: a break of the shared code in seconds. Then the login with the
+    saved data refused (refused_login_problems), a game of its own."""
     lua = logged_in(runtime, addon)
     failures = shared_smoke(lua, addon)
     print(f"shared: {'PASS' if not failures else 'FAIL'}, after a login alone")
-    return failures + leaks(lua)
+    return failures + leaks(lua) + refused_login_problems(runtime, addon)
+
+
+def saved_tables(addon):
+    """The saved tables an addon's .toc declares, its debug records apart (opened whatever they hold)."""
+    names = []
+    for line in (ADDONS / addon / f"{addon}.toc").read_text(encoding="utf-8").splitlines():
+        found = re.match(r"##\s*SavedVariables(?:PerCharacter)?:\s*(.*)", line)
+        if found:
+            names += [name.strip() for name in found.group(1).split(",") if name.strip()]
+    return [name for name in names if not name.endswith("DevDB")]
+
+
+# What the game sends with an event, for the handlers that can't do without it (refused_login_problems' round); the
+# others are sent bare.
+PAYLOADS = {
+    "ACTIVE_TALENT_GROUP_CHANGED": [1, 2], "ADDON_ACTION_BLOCKED": ["AnotherAddon", "Frame:SetPoint()"],
+    "ADDON_ACTION_FORBIDDEN": ["AnotherAddon", "CastSpellByName()"], "BAG_UPDATE": [0],
+    "CHARACTER_POINTS_CHANGED": [-1], "GET_ITEM_INFO_RECEIVED": [6948, True], "GLOBAL_MOUSE_DOWN": ["LeftButton"],
+    "LEARNED_SPELL_IN_SKILL_LINE": [2018, 164, False], "LOOT_READY": [False], "LUA_WARNING": [0, "a warning"],
+    "MODIFIER_STATE_CHANGED": ["LSHIFT", 1], "NEW_RECIPE_LEARNED": [2018], "PLAYERBANKSLOTS_CHANGED": [1],
+    "PLAYER_ENTERING_WORLD": [False, False], "PLAYER_EQUIPMENT_CHANGED": [16, False], "PLAYER_LEVEL_UP": [12],
+    "QUEST_ACCEPTED": [100], "SPELL_TEXT_UPDATE": [133], "TRAIT_CONFIG_UPDATED": [1], "TRAIT_NODE_CHANGED": [1],
+    "UNIT_AURA": ["player"], "UNIT_INVENTORY_CHANGED": ["player"], "UNIT_LEVEL": ["player", 12],
+    "UNIT_PET": ["player"],
+}
+# The words typed after each of the addon's commands in that round.
+TYPED = ("", "help", "status", "errors", "report", "config", "test", "lock", "redraw")
+REFUSED_ROUND = r"""
+local addon, first, commands, payloads, typed = ...
+local F = FakeWoW
+local dev = _G[addon .. "Dev"]
+local ns = dev and dev.ns
+local out = { disabled = ns and ns.disabled ~= nil and tostring(ns.disabled) or nil, sent = 0, typed = 0,
+    said = #F.printed, errors = {} }
+-- every event a frame made since the addon began to load still listens to: the login's own apart, the logout last
+local events, last = {}, false
+for i = first + 1, #F.frames do
+    for event in pairs(F.frames[i].events) do
+        if event == "PLAYER_LOGOUT" then
+            last = true
+        elseif event ~= "PLAYER_LOGIN" and event ~= "ADDON_LOADED" then
+            events[event] = true
+        end
+    end
+end
+local names = {}
+for event in pairs(events) do
+    names[#names + 1] = event
+end
+table.sort(names)
+local function send(event)
+    local with = payloads[event]
+    if with then
+        F.Fire(event, unpack(with))
+    else
+        F.Fire(event)
+    end
+    F.RunTimers()
+    out.sent = out.sent + 1
+end
+for _, event in ipairs(names) do
+    send(event)
+end
+-- its commands, each with every word; its entry in the game's addon list
+for name, run in pairs(SlashCmdList) do
+    if not commands[name] then
+        for _, word in pairs(typed) do
+            local ok, err = pcall(run, word)
+            if not ok then
+                out.errors[#out.errors + 1] = "command " .. name .. " " .. word .. ": " .. tostring(err)
+            end
+            F.RunTimers()
+            out.typed = out.typed + 1
+        end
+    end
+end
+local click = _G[addon .. "_OnAddonCompartmentClick"]
+if click then
+    local ok, err = pcall(click, addon, "LeftButton")
+    if not ok then
+        out.errors[#out.errors + 1] = "the addon list's click: " .. tostring(err)
+    end
+    F.RunTimers()
+end
+if last then
+    send("PLAYER_LOGOUT")
+end
+local kept = _G[addon .. "DevDB"]
+for message in pairs(type(kept) == "table" and type(kept.errors) == "table" and kept.errors or {}) do
+    out.errors[#out.errors + 1] = tostring(message)
+end
+for _, message in ipairs(F.errors) do
+    out.errors[#out.errors + 1] = "to the game's handler: " .. tostring(message)
+end
+table.sort(out.errors)
+return out
+"""
+
+
+def refused_login_problems(runtime, addon):
+    """The addon with its saved data refused, written by a later version: it says so and does nothing, whatever the
+    game sends it afterwards. What its files registered as they loaded still hears the game then, with no saved data
+    to read: every event it still listens to is sent to it, its commands are typed, and nothing is kept as an error
+    (the review of 2026-12-21: KaLi HUD's folders raised one at each fight's start, said to the player besides the
+    refusal)."""
+    lua, load_addon = runtime()
+    first = lua.eval("#FakeWoW.frames")
+    commands = lua.eval("(function() local t = {} for name in pairs(SlashCmdList) do t[name] = true end return t end)()")
+    for name in saved_tables(addon):
+        lua.execute(f"{name} = {{ version = 99999 }}")
+    load_addon(addon)
+    lua.execute(LOGIN.format(addon=addon))
+    payloads = lua.table_from({event: lua.table_from(with_) for event, with_ in PAYLOADS.items()})
+    out = lua.execute(REFUSED_ROUND, addon, first, commands, payloads, lua.table_from(TYPED))
+    problems = [f"refused: with the saved data refused: {message[:300]}" for message in out.errors.values()]
+    if not out.disabled:
+        problems.append("refused: saved data written by a later version is opened")
+    if out.said == 0:
+        problems.append("refused: nothing says the saved data is refused")
+    print(f"refused: {out.sent} events and {out.typed} commands with the saved data refused, {len(problems)} problems")
+    return problems
 
 
 def labels_part(runtime, addon, dialog, opens):
