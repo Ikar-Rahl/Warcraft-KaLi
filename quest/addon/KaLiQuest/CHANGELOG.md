@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A click on a quest opens its details on Blizzard's map again, as before 0.9.7.
+
 ## 0.9.7 (2026-12-28)
 
 - Fixed: putting a quest in a group, or no longer tracking a quest, a recipe or an achievement from KaLi Quest, could make Blizzard's own tracker fail later in a fight and stop updating until a reload.

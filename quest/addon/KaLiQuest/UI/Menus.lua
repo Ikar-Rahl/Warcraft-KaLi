@@ -161,42 +161,21 @@ end
 
 -- Blizzard's map plays the reading emote as it opens (WorldMapMixin:OnShow), which the game refuses to an addon's
 -- click while it restricts addons, in an encounter or a PvP match; Blizzard's chat then says an addon's action failed
--- (the probe, 2026-12-08: four « PerformEmote() » under KaLiQuest), and the game's own opening is one of the functions
--- it restricts. Which of its restrictions refuse them isn't known: any of them counts, the map open already or not.
-local function mapOpens()
-    return #ns.Debug.Restrictions() == 0
-end
-
--- The map on the quest's zone, opened by the game itself: Blizzard's QuestMapFrame_OpenToQuestDetails, called from
--- here, ran all of Blizzard's map as this addon until a reload (the probe's sweeps, 2026-12-24 and 28), and this way
--- comes clean (/kqprobe map, 2026-12-28). Nothing clean opens a quest's details: they are a click further, in the
--- map's list. Another quest's details open on the same zone would stay there: Blizzard closes them when the map
--- leaves it, so it goes by the zone's parent.
-local function showMap(q)
-    local map = GetQuestUiMapID(q.id)
-    if not map or map == 0 then
-        C_Map.OpenWorldMap()
-        return
-    end
-    local details = QuestMapFrame and QuestMapFrame.DetailsFrame
-    if details and details:IsShown() and details.questID ~= q.id and details.questMapID == map then
-        local info = C_Map.GetMapInfo(map)
-        if info and (info.parentMapID or 0) ~= 0 then
-            C_Map.OpenWorldMap(info.parentMapID)
-        end
-    end
-    C_Map.OpenWorldMap(map)
+-- (the probe, 2026-12-08: four « PerformEmote() » under KaLiQuest). Going to a quest in a map already open plays
+-- nothing. Which of the game's restrictions refuses the emote isn't known, all six were on then: any of them counts.
+local function mapOpensClean()
+    return WorldMapFrame and WorldMapFrame:IsShown() or #ns.Debug.Restrictions() == 0
 end
 
 -- The game's quest windows can't open in combat from an addon, so the click says why instead of failing. While the
--- map can't open, the quest opens in Blizzard's quest window, as the menu's « Ouvrir les détails de la quête ».
+-- map can't open cleanly, the quest opens in Blizzard's quest window, as the menu's « Ouvrir les détails de la quête ».
 local function openMap(q)
     if InCombatLockdown() then
         refuse("combat")
-    elseif mapOpens() then
-        showMap(q)
-    elseif QuestUtil and QuestUtil.OpenQuestDetails then
+    elseif not mapOpensClean() and QuestUtil and QuestUtil.OpenQuestDetails then
         QuestUtil.OpenQuestDetails(q.id)
+    elseif QuestMapFrame_OpenToQuestDetails then
+        QuestMapFrame_OpenToQuestDetails(q.id)
     end
 end
 
@@ -241,7 +220,7 @@ function Menus.Quest(owner, q)
                 toggleQuestDetails(q)
             end)
         end
-        if mapOpens() then
+        if mapOpensClean() then
             button(description, ns.G("OBJECTIVES_SHOW_QUEST_MAP", "Ouvrir la carte des quêtes"), function()
                 openMap(q)
             end)

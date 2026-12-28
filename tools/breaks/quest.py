@@ -248,26 +248,21 @@ BREAKS = [
     # Blizzard's map opened by a click while the game restricts addons: its opening emote refused and blamed on the
     # addon (the probe, 2026-12-08: four « PerformEmote() » under KaLiQuest).
     ("menus: a click opens the map while the game restricts addons", MENUS,
-     "    elseif mapOpens() then\n", "    elseif true then\n", "test:smoke@while the game restricts addons, a click"),
+     "    elseif not mapOpensClean() and QuestUtil and QuestUtil.OpenQuestDetails then", "    elseif false then"),
     ("menus: the quest's menu offers the map while the game restricts addons", MENUS,
-     "        if mapOpens() then\n", "        if true then\n"),
-    # The map opened by Blizzard's own function from a click, all of it this addon's until a reload (the probe's sweeps,
-    # 2026-12-24 and 28).
-    ("menus: the map opened as the addon", MENUS,
-     "        showMap(q)\n", "        QuestMapFrame_OpenToQuestDetails(q.id)\n",
-     "test:smoke@a click opens the map on the quest's zone"),
-    ("menus: another quest's details left over the zone's map", MENUS,
-     "            C_Map.OpenWorldMap(info.parentMapID)\n", "",
-     "test:smoke@another quest's details open on the same zone stay"),
-    ("menus: the quest's own details closed by its click", MENUS,
-     " and details.questID ~= q.id and", " and", "test:smoke@the quest's own details, open already, are closed"),
-    ("menus: a quest on no zone opens no map", MENUS,
-     "    if not map or map == 0 then\n", "    if not map then\n",
-     "test:smoke@a quest the game puts on no zone"),
+     "        if mapOpensClean() then\n", "        if true then\n"),
+    # A click shows the quest's details: 0.9.7 opened its zone alone (Ikar, 2026-12-28: "Kali quest stopepd showing quest
+    # detail when clicking").
+    ("menus: a click opens the map without the quest's details", MENUS,
+     "        QuestMapFrame_OpenToQuestDetails(q.id)\n", "        C_Map.OpenWorldMap(GetQuestUiMapID(q.id))\n",
+     "test:smoke@a click opens the quest's details"),
     ("probe sweep: the map's pins an addon made not named", PROBE,
      "                by[who][tostring(template)] = true\n", "", "test:smoke@the sweep doesn't say whose the map's pins"),
     ("probe sweep: the map's details an addon emptied not named", PROBE,
      '            found[#found + 1] = key .. " (" .. by .. ")"\n', "", "test:smoke@nor who emptied the map's details"),
+    ("menus: a map already open not gone to while the game restricts addons", MENUS,
+     "    return WorldMapFrame and WorldMapFrame:IsShown() or #ns.Debug.Restrictions() == 0",
+     "    return #ns.Debug.Restrictions() == 0"),
     # The options page's button to Edit Mode, where the size and look went (Ikar, 2026-11-13: "comme dans flare")
     ("Edit Mode button: missing from the options page", OPTIONS,
      "tip = L.OPTION_EDIT_MODE_TIP, click = ns.EditFrame.OpenEditMode }", "tip = L.OPTION_EDIT_MODE_TIP, click = function() end }"),

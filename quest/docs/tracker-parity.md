@@ -252,7 +252,7 @@ Plan values:
 | K1 | Any click with chat open inserts a quest link, checked first | `ChatFrameUtil.TryInsertQuestLinkForQuestID` | Same call |
 | K2 | Modified click untracks | `QUESTWATCHTOGGLE`, `CanRemoveQuestWatch` | Same, taking the quest out of its group. **Changed:** on an untracked quest under Journal, it tracks it |
 | K3 | Click on a complete auto-complete quest opens the turn-in | `ShowQuestComplete` | Same call |
-| K4 | Otherwise click opens the quest | `QuestMapFrame_OpenToQuestDetails` | `C_Map.OpenWorldMap` on the quest's zone since 2026-12-28: Blizzard's call ran its map as the addon. Refused in combat. While the game restricts addons, Blizzard's quest window (`QuestUtil.OpenQuestDetails`), unless the map is open: its opening plays an emote the game refuses to addons then (2026-12-20) |
+| K4 | Otherwise click opens the quest | `QuestMapFrame_OpenToQuestDetails` | Same call. Refused in combat. While the game restricts addons, Blizzard's quest window (`QuestUtil.OpenQuestDetails`), unless the map is open: its opening plays an emote the game refuses to addons then (2026-12-20) |
 | K5 | Right-click menu titled with the quest's name | `MenuUtil.CreateContextMenu`, tag `MENU_QUEST_OBJECTIVE_TRACKER` | Same tag, plus `{questID}` as context |
 | K6 | Menu: Focalisation or Supprimer le marquage | `SUPER_TRACK_QUEST`, `C_SuperTrack` | Same |
 | K7 | Menu: Ouvrir or Fermer les détails de la quête | `OBJECTIVES_VIEW_IN_QUESTLOG`, `QuestUtil.OpenQuestDetails` | Same |

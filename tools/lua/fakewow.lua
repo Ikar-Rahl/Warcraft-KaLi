@@ -1865,7 +1865,7 @@ function F.OpenMap()
     end
     WorldMapFrame:Show()
 end
--- (Blizzard's own opening: from an addon's code it runs the whole map as that addon, so no click may come here)
+-- (Blizzard's own opening, on the quest's details: from an addon's code it runs the whole map as that addon)
 function QuestMapFrame_OpenToQuestDetails(id)
     F.OpenMap()
     F.opened = id

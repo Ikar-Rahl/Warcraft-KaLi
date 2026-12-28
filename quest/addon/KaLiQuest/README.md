@@ -68,7 +68,7 @@ The options' **Tips** page lists every shortcut, and what doesn't show at first 
 ## Questions
 
 **Does it change the quest log or the map?**
-No. KaLi Quest only draws the objective tracker. A click on a quest opens Blizzard's map on the quest's zone.
+No. KaLi Quest only draws the objective tracker. A click on a quest opens it on Blizzard's map.
 
 **How do I move or resize the tracker?**
 Open **Edit Mode** and click the tracker. The options page and the gear's menu have a button that opens Edit Mode with the tracker already picked.

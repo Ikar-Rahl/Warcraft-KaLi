@@ -30,14 +30,21 @@ What went wrong in the addons, why nothing said so, and what says so now. Kept s
 
 ## The entries
 
+### 2026-12-28 · A feature taken away for a fault nobody had seen
+KaLi Quest 0.9.7 opened the map on the quest's zone, no longer on its details, to keep the addon's traces off
+Blizzard's map. The traces are real; no error in the records ever came from them. The details are back.
+- Found: Ikar, in game ("Kali quest stopepd showing quest detail when clicking o naquest, why is that ?"). Missed: the
+  choice was asked, not answered, and taken anyway; and a check held the zone alone as right.
+- Kind: said. Guard: `menus: a click opens the map without the quest's details`.
+
 ### 2026-12-28 · What the addon tracks heard by Blizzard's tracker as the addon
 The game sends QUEST_WATCH_LIST_CHANGED, TRACKED_RECIPE_UPDATE and CONTENT_TRACKING_UPDATE inside the call that causes
 them, so Blizzard's frames answered KaLi Quest's own tracking as KaLi Quest. Ten quests put in groups at 10:44 to
 10:46 left Blizzard's tracker the addon's for the session, and at 10:53:02, at a level-up, its aura read failed
 (« Auras cannot be accessed when secret while tainted by 'KaLiQuest' »): it stops updating till a reload. Blizzard's
 sections, its map and the map's quest list don't hear the events of the addon's own calls any more. The map opened by
-a click on a quest ran as the addon too, and the one KaLi HUD's zone and coordinates open: the game opens both now
-(`C_Map.OpenWorldMap`), which `/kqprobe map` saw come clean.
+KaLi HUD's zone and coordinates ran as the addon too: the game opens it now (`C_Map.OpenWorldMap`), which `/kqprobe
+map` saw come clean. A click on a quest still does, with no error seen from it: the clean way hasn't its details.
 - Found: The probe: its sweeps and the game's log, read on 2026-12-28. Missed: the README said « No taint » and I had
   told Ikar so after two sessions with two quests tracked; the fake game sent the quests' event to no frame of
   Blizzard's, and nothing at all when a recipe or an achievement was no longer tracked.
@@ -45,8 +52,7 @@ a click on a quest ran as the addon too, and the one KaLi HUD's zone and coordin
   `taint 12-28: Blizzard's frames hear the quest the addon stops tracking`,
   `taint 12-28: Blizzard's frames hear the recipe the addon stops tracking`,
   `taint 12-28: Blizzard's frames hear the achievement the addon stops tracking`,
-  `taint 12-28: the map hears what the addon tracks`, `menus: the map opened as the addon`,
-  `map: opened as the addon`.
+  `taint 12-28: the map hears what the addon tracks`, `map: opened as the addon`.
 
 ### 2026-12-28 · A retired attribute's line shown beside the one in its place
 KaLi HUD 0.9.4 gave the bonuses against a kind of creature two lines, the attack power's and the spells', and retired
@@ -304,7 +310,7 @@ addons; Blizzard's chat then says an addon's action failed, once a session. KaLi
   what else was forgotten. Missed: after play, only the HUD's records were read; the design's risk 15 named the calls in
   and out of a fight, not under the game's other restrictions; the fake opened the map whatever the game restricted.
 - Kind: unasked. Guard: `menus: a click opens the map while the game restricts addons`, `menus: the quest's menu offers
-  the map while the game restricts addons`,
+  the map while the game restricts addons`, `menus: a map already open not gone to while the game restricts addons`,
   `map: opened from the bar while the game restricts addons`.
 
 ### 2026-12-20 · A timed quest's time hidden with Blizzard's tracker
