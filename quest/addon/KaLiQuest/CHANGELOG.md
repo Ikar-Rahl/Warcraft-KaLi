@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.8 (2026-12-28)
 
 - A click on a quest opens its details on Blizzard's map again, as before 0.9.7.
 
