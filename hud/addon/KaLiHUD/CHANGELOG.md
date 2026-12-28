@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.13 (2026-12-28)
 
 - Fixed: a bonus against a kind of creature (attack power against humanoids, the undead…) could show twice in the attributes, for a player who had KaLi HUD 0.9.2 or 0.9.3. The extra line goes at the next login; a copy of yours on the bar stays.
 - Fixed: in a guild, the item for the guild's message of the day could make the game say that KaLi HUD tried to use a protected function ("UNKNOWN()"), and showed "—" instead of the message. It now takes the message as the game sends it, and says so when it can't be known yet.

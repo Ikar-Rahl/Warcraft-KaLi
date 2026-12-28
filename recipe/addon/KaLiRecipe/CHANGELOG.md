@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.7 (2026-12-28)
 
 - Fixed: in Baganator's bags, identical recipes grouped under one count showed the friend icon in place of the number, when another of your characters held the recipe too. The number keeps its corner, and the friend icon moves to the bottom left of the slot. That second place is a mark of its own in Baganator's corner settings, to move or remove.
 - Fixed: an error when hovering a spell in a fight, when the game hides which spell it is.

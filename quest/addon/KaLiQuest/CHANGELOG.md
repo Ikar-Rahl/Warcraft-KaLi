@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.7 (2026-12-28)
 
 - Fixed: putting a quest in a group, or no longer tracking a quest, a recipe or an achievement from KaLi Quest, could make Blizzard's own tracker fail later in a fight and stop updating until a reload.
 - Changed: a click on a quest opens Blizzard's map on the quest's zone, no longer on the quest's details. Opened on the details, the map ran as part of KaLi Quest until a reload, which can make it fail. The details are one click further, in the map's list, or in the quest's right-click menu.
