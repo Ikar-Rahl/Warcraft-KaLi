@@ -147,6 +147,7 @@ OWN.esES = {
     OPT_M_OWNED = "En este personaje",
     OPT_M_OWNED_TIP = "El icono del banquero abajo a la izquierda, cuando este personaje la tiene, en las bolsas o en el banco.",
     OPT_M_ALT = "En otro personaje",
+    OPT_M_ALT_COUNTED = "En otro personaje, junto a una cantidad",
     OPT_M_ALT_TIP = "El icono de amigo abajo a la derecha, cuando otro de tus personajes la tiene. Los dos pueden verse a la vez. Y los vendedores que otro visitó cuentan como visitados.",
     OPT_M_CRAFT = "Objetos fabricados",
     OPT_M_CRAFT_TIP = "El pequeño icono de la profesión arriba a la izquierda de los objetos que fabrica una receta conocida: vivo si este personaje sabe hacerlo, atenuado si no.",

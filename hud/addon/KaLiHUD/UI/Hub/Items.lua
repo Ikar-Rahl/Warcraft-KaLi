@@ -63,13 +63,17 @@ function Items.ToggleMap()
     -- Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's click while it restricts
     -- addons, and Blizzard's chat then says an addon's action failed (KaLi Quest's clicks, the probe 2026-12-08). The
     -- map is left to its key then; it still closes from here, which plays nothing restricted.
-    if not (WorldMapFrame and WorldMapFrame:IsShown()) and #ns.Debug.Restrictions() > 0 then
+    if WorldMapFrame and WorldMapFrame:IsShown() then
+        ToggleWorldMap()
+    elseif #ns.Debug.Restrictions() > 0 then
         if UIErrorsFrame and UIErrorsFrame.AddExternalErrorMessage then
             UIErrorsFrame:AddExternalErrorMessage(L.MAP_RESTRICTED)
         end
-        return
+    else
+        -- The game opens it, not Blizzard's ToggleWorldMap called from here, which would run all of the map as this
+        -- addon until a reload (KaLi Quest's clicks did; its probe, 2026-12-28: this way comes clean).
+        C_Map.OpenWorldMap()
     end
-    ToggleWorldMap()
 end
 
 local function where()

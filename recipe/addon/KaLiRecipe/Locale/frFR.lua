@@ -154,6 +154,7 @@ OWN.frFR = {
     OPT_M_OWNED = "Sur ce personnage",
     OPT_M_OWNED_TIP = "L'icône du banquier en bas à gauche, quand ce personnage l'a, dans ses sacs ou en banque.",
     OPT_M_ALT = "Sur un autre personnage",
+    OPT_M_ALT_COUNTED = "Sur un autre personnage, à côté d'un nombre",
     OPT_M_ALT_TIP = "L'icône d'ami en bas à droite, quand un autre de vos personnages l'a. Les deux peuvent se voir ensemble. Et les marchands qu'un autre a visités comptent comme visités.",
     OPT_M_CRAFT = "Objets fabriqués",
     OPT_M_CRAFT_TIP = "La petite icône du métier en haut à gauche des objets qu'une recette connue fabrique : vive si ce personnage sait le faire, atténuée sinon.",

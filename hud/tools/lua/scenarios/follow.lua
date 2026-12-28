@@ -750,6 +750,34 @@ F.itemStats[11] = nil
 equipped()
 expect(spellsOnly == ns.L.CREATURE_UNDEAD .. " " .. ns.Infos.Color("+25", ns.Infos.GOOD),
     "the old creature type's copy doesn't show its spells' bonus alone: " .. tostring(spellsOnly))
+-- the old key where a build that listed it left it (0.9.2 and 0.9.3), a login with no such bonus since, then a cloak
+-- against humanoids: one line of them in the folder, not the old beside the new (Ikar 2026-12-28: "why do I have
+-- humanboide buff duplicated ?"); one the player has on the bar stays there
+do
+    local stats, old, onBar = ns.Folders.ByRole("stats"), "KaLiHUD_Attr_VS_HUMANOID", "KaLiHUD_Attr_VS_BEAST"
+    ns.Hub.PlaceAt(old, "folder", 490, stats)
+    ns.Hub.PlaceAt(onBar, "left", 900)
+    ns.Hub.Changed()
+    ns.Seeds.Run()
+    F.RunTimers()
+    F.itemStats[11] = { ITEM_MOD_ATTACK_POWER_VS_HUMANOID_SHORT = 4, ITEM_MOD_ATTACK_POWER_VS_BEAST_SHORT = 4 }
+    equipped()
+    local lines = {}
+    for _, e in ipairs(ns.Hub.InFolder(stats)) do
+        if not e.isSeparator and tostring(e.obj.label) == ns.L.CREATURE_HUMANOID then
+            lines[#lines + 1] = e.name
+        end
+    end
+    local bar = ns.Hub.Entry(onBar)
+    expect(#lines == 1 and lines[1] == "KaLiHUD_Attr_VS_AP_HUMANOID",
+        "a retired line left in the attributes' folder shows beside the one in its place: " .. table.concat(lines, ", "))
+    expect(bar and bar.side == "left", "a retired line the player has on the bar is taken off it at a login")
+    F.itemStats[11] = nil
+    ns.Hub.Forget(old)
+    ns.Hub.Forget(onBar)
+    ns.Hub.Changed()
+    equipped()
+end
 -- the item level, a two-handed weapon of 76 worn, the off hand empty: counted for both hands (the game's 62 over
 -- sixteen slots); a chest of 76 tried, 63
 local linkOf, levelOf, average = GetInventoryItemLink, C_Item.GetDetailedItemLevelInfo, GetAverageItemLevel

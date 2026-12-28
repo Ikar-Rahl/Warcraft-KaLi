@@ -12,6 +12,9 @@ end
 local World = {}
 Tracking.World = World
 
+-- What the game sends inside its own two calls below, which Blizzard's tracker and map mustn't hear (Host.Unheard).
+local WATCH_EVENTS = { "QUEST_WATCH_LIST_CHANGED" }
+
 function World:IsWatched(questID)
     return C_QuestLog.GetQuestWatchType(questID) ~= nil
 end
@@ -37,7 +40,7 @@ function World:AddWatch(questID)
     if self:IsWatched(questID) then
         return true
     end
-    local ok = C_QuestLog.AddQuestWatch(questID)
+    local ok = ns.Host.Unheard(WATCH_EVENTS, C_QuestLog.AddQuestWatch, questID)
     log("AddQuestWatch(%d) -> %s", questID, tostring(ok))
     if ok or self:IsWatched(questID) then
         return true
@@ -56,7 +59,7 @@ function World:RemoveWatch(questID)
         log("RemoveQuestWatch(%d) refused by CanRemoveQuestWatch", questID)
         return false
     end
-    local ok = C_QuestLog.RemoveQuestWatch(questID)
+    local ok = ns.Host.Unheard(WATCH_EVENTS, C_QuestLog.RemoveQuestWatch, questID)
     log("RemoveQuestWatch(%d) -> %s", questID, tostring(ok))
     return ok
 end

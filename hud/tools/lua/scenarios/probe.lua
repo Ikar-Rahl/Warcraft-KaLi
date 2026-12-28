@@ -76,13 +76,22 @@ end
 settle({})
 
 -- Strength of Earth's 8 (8076), as its points say: kept once, with all that was read before and after
-settle({ aura("Force de la Terre", 8076, { 8 }) }, 129)
+do
+    local earth, level = aura("Force de la Terre", 8076, { 8 }), UnitLevel
+    earth.sourceUnit = "nameplate3"
+    UnitLevel = function(unit)
+        return unit == "nameplate3" and 14 or level(unit)
+    end
+    settle({ earth }, 129)
+    UnitLevel = level
+end
 do
     local e = list()["aura 8076"]
     local states = KaLiHUDProbeDB.changes.states
     expect(e and e.kind == "aura" and e.id == 8076 and e.times == 1 and not e.off and e.class == "WARRIOR"
         and e.level == 23 and e.version == ns.VERSION, "a buff the cards say right isn't kept: "
         .. StatCheck.Literal(list()))
+    expect(e and e.caster == 14, "the level of who cast it isn't kept: " .. tostring(e and e.caster))
     local before = e and states[e.before]
     expect(before and before.stats[1][2] == 121 and #before.auras.HELPFUL == 0 and count(states) == 1,
         "what was read without it isn't kept")

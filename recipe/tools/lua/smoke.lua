@@ -508,6 +508,83 @@ expect(c.bank[2406] == nil and c.bags[2406] == 1 and c.bank[728] == nil, "neithe
 F.Fire("BANKFRAME_CLOSED")
 F.bags[Enum.BagIndex.Keyring], F.bags[Enum.BagIndex.AccountBankTab_1] = nil, nil
 
+-- ---------- Baganator's bags: the friend icon and the slot's count ----------
+-- Ikar, 2026-12-21: "alt icon conflict with numbers". Baganator shows one widget per corner, the first of its list
+-- with something to show, and the friend icon went in ahead of the count, bottom right. No recipe stacks, but
+-- Baganator's category view groups identical items under one count (its default): two of a recipe another character
+-- holds too showed the friend icon and no number.
+do
+    local m, db, B = ns.book, ns.db, F.baganator
+    expect(ns.Markers.baganator == true and B.widgets.kalirecipe_state ~= nil and B.widgets.kalirecipe_alt ~= nil,
+        "Baganator there at login: the state's widget and the other character's registered")
+    expect(B.corners.bottom_right[1] == "kalirecipe_alt" and B.corners.bottom_right[2] == "quantity",
+        "setup: the friend icon's widget ahead of the count in its corner, as an installed copy has it")
+    local other = "Player-1234-0B22"
+    db.chars[other] = { name = "Elorah", class = "MAGE", seen = 100, known = {}, bags = { [2889] = 1 }, bank = {},
+        profs = {}, maxRanks = {} }
+    m:Invalidate()
+    local slot, corners = F.BaganatorSlot(), B.corners
+    local alt, counted, state = slot.widgets.kalirecipe_alt, slot.widgets.kalirecipe_alt_counted,
+        slot.widgets.kalirecipe_state
+    local function put(count)
+        return F.BaganatorSet(slot, { itemID = 2889, itemCount = count })
+    end
+    local shown = put(1)
+    local topLeft = shown.top_left
+    expect(shown.bottom_right == "kalirecipe_alt" and alt.o.alt:IsShown(),
+        "one recipe another character holds too: the friend icon, bottom right")
+    expect(shown.bottom_left == nil and not state.o.alt:IsShown(), "and once: in no other of the addon's marks")
+    shown = put(2)
+    expect(shown.bottom_right == "quantity",
+        "two of it grouped under one count: the number keeps its corner, got " .. tostring(shown.bottom_right))
+    expect(shown.bottom_left == "kalirecipe_alt_counted" and counted.o.alt:IsShown() and not state.o.alt:IsShown(),
+        "and the friend icon moves to the bottom left: " .. tostring(shown.bottom_left))
+    expect(shown.top_left == topLeft, "the top left's own mark stays as it was: " .. tostring(shown.top_left))
+    shown = put(1)
+    expect(shown.bottom_right == "kalirecipe_alt" and alt.o.alt:IsShown() and shown.bottom_left == nil,
+        "the count gone, the friend icon is back in its corner, once")
+    -- the corners are the player's: the count moved bottom left, then the friend icon with it, then taken out of all
+    corners.bottom_right = { "kalirecipe_alt" }
+    corners.bottom_left = { "kalirecipe_alt_counted", "quantity" }
+    shown = put(2)
+    expect(shown.bottom_left == "quantity" and shown.bottom_right == "kalirecipe_alt",
+        "the count moved to the bottom left: it keeps that corner, the friend icon its own: "
+            .. tostring(shown.bottom_left) .. ", " .. tostring(shown.bottom_right))
+    corners.bottom_right, corners.bottom_left = {}, { "kalirecipe_alt_counted", "kalirecipe_alt", "quantity" }
+    shown = put(2)
+    expect(shown.bottom_left == "quantity", "all three in one corner: the number, got " .. tostring(shown.bottom_left))
+    corners.bottom_right, corners.bottom_left = { "quantity" }, { "kalirecipe_alt_counted" }
+    shown = put(2)
+    expect(shown.bottom_right == "quantity" and shown.bottom_left == nil,
+        "the friend icon taken out of the corners by the player: none beside a count either")
+    corners.bottom_right = {}
+    shown = put(2)
+    expect(shown.bottom_left == nil, "the friend icon and the count both taken out of the corners: none comes back")
+    corners.bottom_right, corners.bottom_left = { "kalirecipe_alt" }, { "kalirecipe_alt_counted" }
+    shown = put(2)
+    expect(shown.bottom_right == "kalirecipe_alt" and shown.bottom_left == nil,
+        "the count taken out of the corners: the friend icon stays in its own")
+    -- (a Baganator that can't say where a mark is: each in the corner it was registered for)
+    corners.bottom_right, corners.bottom_left = { "kalirecipe_alt", "quantity" }, { "kalirecipe_alt_counted" }
+    local ask = Baganator.API.GetCurrentCornerForWidget
+    Baganator.API.GetCurrentCornerForWidget = nil
+    shown = put(2)
+    expect(shown.bottom_right == "quantity" and shown.bottom_left == "kalirecipe_alt_counted",
+        "a Baganator that doesn't say the corners: " .. tostring(shown.bottom_right) .. ", "
+            .. tostring(shown.bottom_left))
+    Baganator.API.GetCurrentCornerForWidget = ask
+    db.options.mAlt = false
+    shown = put(2)
+    expect(shown.bottom_right == "quantity" and shown.bottom_left == nil,
+        "« Sur un autre personnage » off: the count alone")
+    db.options.mAlt = nil
+    shown = F.BaganatorSet(slot, { itemID = 159, itemCount = 20 })
+    expect(shown.bottom_right == "quantity" and shown.top_left == nil and shown.bottom_left == nil,
+        "a stack of water: its count, and no mark")
+    db.chars[other] = nil
+    m:Invalidate()
+end
+
 -- ---------- The professions window ----------
 F.openProfession = 185
 F.windowRecipes = { 2795, 2541 }
@@ -1168,6 +1245,37 @@ for _, fn in ipairs(F.postCalls[0]) do
     fn(ShoppingTooltip1, { type = 0, id = 728, lines = {} })
 end
 expect(#F.tooltip.lines == 0, "no lines on the comparison tooltips")
+-- An item's or a spell's id the game hides (Ikar's error of 2026-12-24, a spell hovered in a fight: "attempted to index
+-- a table that cannot be indexed with secret keys"): as in the game, a table asked with one as its key errs.
+do
+    local keyed, hidden = { ns.RECIPES, ns.RECIPE_ITEMS }, F.Secret("number")
+    local errors = ns.Count(KaLiRecipeDevDB.errors or {})
+    for _, t in ipairs(keyed) do
+        setmetatable(t, { __index = function(_, k)
+            if issecretvalue(k) then
+                error("attempted to index a table that cannot be indexed with secret keys", 2)
+            end
+        end })
+    end
+    GameTooltip:SetOwner(UIParent)
+    for kind = 0, 1 do
+        for _, fn in ipairs(F.postCalls[kind]) do
+            fn(GameTooltip, { type = kind, id = hidden, lines = {} })
+        end
+    end
+    local service = C_TooltipInfo.GetTrainerService
+    C_TooltipInfo.GetTrainerService = function()
+        return { id = hidden, lines = {} }
+    end
+    local ok, spell = pcall(ns.Scan.TrainerSpell, 1, nil, 185)
+    C_TooltipInfo.GetTrainerService = service
+    for _, t in ipairs(keyed) do
+        setmetatable(t, nil)
+    end
+    expect(ns.Count(KaLiRecipeDevDB.errors or {}) == errors and #F.tooltip.lines == 0,
+        "a tooltip whose id the game hides errs: " .. tostring(next(KaLiRecipeDevDB.errors or {})))
+    expect(ok, "a trainer's service whose id the game hides errs: " .. tostring(spell))
+end
 
 -- The tooltips' lines are kept until the notebook changes (the game sets a hovered item's tooltip again every 0.2 s):
 -- a vendor's name the notebook takes anew, and a name that loads, show at the next tooltip.

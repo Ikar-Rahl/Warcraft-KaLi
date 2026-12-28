@@ -462,6 +462,7 @@ OWN.deDE = {
     AND_MORE = "… und %d weitere",
     HINT_GUILD = LEFT_CLICK .. " Gilde · " .. RIGHT_CLICK .. " flüstern, einladen",
     MOTD_NONE = "Keine Nachricht.",
+    MOTD_UNKNOWN = "Das Spiel gibt sie Addons gerade nicht.",
     FRIENDS_NONE = "Kein Freund online.",
     FRIENDS_BNET = "Battle.net online",
     HINT_FRIENDS = LEFT_CLICK .. " Freunde · " .. RIGHT_CLICK .. " flüstern, einladen",

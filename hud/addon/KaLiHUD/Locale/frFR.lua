@@ -467,6 +467,7 @@ OWN.frFR = {
     AND_MORE = "… et %d autres",
     HINT_GUILD = LEFT_CLICK .. " la guilde · " .. RIGHT_CLICK .. " chuchoter, inviter",
     MOTD_NONE = "Aucun message.",
+    MOTD_UNKNOWN = "Le jeu ne le donne pas aux add-ons pour le moment.",
     FRIENDS_NONE = "Aucun ami en ligne.",
     FRIENDS_BNET = "Battle.net en ligne",
     HINT_FRIENDS = LEFT_CLICK .. " les amis · " .. RIGHT_CLICK .. " chuchoter, inviter",

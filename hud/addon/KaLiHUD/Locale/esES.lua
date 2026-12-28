@@ -464,6 +464,7 @@ OWN.esES = {
     AND_MORE = "… y %d más",
     HINT_GUILD = LEFT_CLICK .. " hermandad · " .. RIGHT_CLICK .. " susurrar, invitar",
     MOTD_NONE = "Ningún mensaje.",
+    MOTD_UNKNOWN = "El juego no se lo da a los addons ahora mismo.",
     FRIENDS_NONE = "Ningún amigo conectado.",
     FRIENDS_BNET = "Battle.net conectados",
     HINT_FRIENDS = LEFT_CLICK .. " amigos · " .. RIGHT_CLICK .. " susurrar, invitar",

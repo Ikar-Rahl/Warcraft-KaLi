@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: putting a quest in a group, or no longer tracking a quest, a recipe or an achievement from KaLi Quest, could make Blizzard's own tracker fail later in a fight and stop updating until a reload.
+- Changed: a click on a quest opens Blizzard's map on the quest's zone, no longer on the quest's details. Opened on the details, the map ran as part of KaLi Quest until a reload, which can make it fail. The details are one click further, in the map's list, or in the quest's right-click menu.
+- Updated for the game's build 71619.
+
 ## 0.9.6 (2026-12-21)
 
 - A timed quest's time now shows in Blizzard's « Quest Timers » panel above the quests. Until now it showed only while something was tracked, such as a quest in one of your groups.

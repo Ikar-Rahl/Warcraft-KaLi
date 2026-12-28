@@ -2400,7 +2400,7 @@ expect(F.toggled.character == "PaperDollFrame", "clicking repairs doesn't open t
 F.combat = true
 click("KaLiHUD_Location", "LeftButton")
 F.combat = false
-expect(not F.toggled.map, "the map opened in a fight")
+expect(not F.toggled.map and not F.mapCalls, "the map opened in a fight")
 
 -- A layout asked during a fight waits for its end, and what changes meanwhile is still drawn in place: once a folder's
 -- list was opened or shut in a fight, mail came or another addon's button showed, the clock, the coordinates and the
@@ -5649,7 +5649,7 @@ do
     F.RunScript(Buttons.Get("KaLiHUD_Today"), "OnLeave")
     -- an event whose title and kind the game hides: passed over, the others shown, nothing errs (Ikar's error log of
     -- 2026-11-25, its kind compared: "attempt to compare field 'calendarType' (a secret string value")
-    F.dayEvents[2] = { title = F.SECRET, calendarType = F.SECRET, startTime = { hour = F.SECRET, minute = 0 } }
+    F.dayEvents[2] = { title = F.SECRET, calendarType = F.SECRET, startTime = { hour = F.Secret("number"), minute = 0 } }
     local calendarErrors = ns.Count(KaLiHUDDevDB.errors)
     F.RunScript(Buttons.Get("KaLiHUD_Today"), "OnEnter")
     local hiddenTip = table.concat(F.tooltip.lines, "\n")
@@ -5662,6 +5662,8 @@ do
     expect(F.toggled.calendar == calendar + 1, "today's click doesn't open the calendar")
 
     -- the guild: online, its message cut to a few words; whisper from its menu; the friends
+    F.Fire("GUILD_MOTD", F.guild.motd)
+    F.RunTimers()
     expect(text("KaLiHUD_Guild") == "2" and text("KaLiHUD_GuildMotd"):find("…$") and text("KaLiHUD_Friends") == "3",
         "guild, its message, friends: " .. tostring(text("KaLiHUD_Guild")) .. ", " .. tostring(text("KaLiHUD_GuildMotd")))
     click("KaLiHUD_Guild", "RightButton")
@@ -5670,6 +5672,109 @@ do
         run(lysa.choose)
     end
     expect(lysa and F.toldTo == "Lysa-Forever", "the guild's menu doesn't whisper one online")
+    -- its message under the game's restrictions (a player's report of 2026-12-27: "KaLiHUD tried to use the protected
+    -- function UNKNOWN()", from C_GuildInfo.GetMOTD): the game's event brings it, and the function is asked only while
+    -- the event hasn't and the player looks, never under a restriction, and no more once refused
+    do
+        local MOTD, L = "KaLiHUD_GuildMotd", ns.L
+        local first, blocked, asked = F.guild.motd, #F.blocked, 0
+        local chat, real = Enum.AddOnRestrictionType.Chat, C_GuildInfo.GetMOTD
+        C_GuildInfo.GetMOTD = function()
+            asked = asked + 1
+            return real()
+        end
+        local function told(event, ...)
+            F.Fire(event, ...)
+            F.RunTimers()
+            return text(MOTD)
+        end
+        -- (its tooltip, the text drawn on the bar after it)
+        local function look()
+            F.RunScript(Buttons.Get(MOTD), "OnEnter")
+            local lines = table.concat(F.tooltip.lines, "\n")
+            F.RunScript(Buttons.Get(MOTD), "OnLeave")
+            return lines, told("GUILD_ROSTER_UPDATE", false)
+        end
+        local function says(tip, words)
+            return tip:find(words, 1, true) ~= nil
+        end
+        local button = Buttons.Get(MOTD)
+        local visible = button.IsVisible
+        button.IsVisible = function()
+            return false
+        end
+        told("GUILD_MOTD", "Un")
+        -- known: nobody's change makes it asked again, an empty one no more than another
+        F.guild.motd = "Autre"
+        told("PLAYER_GUILD_UPDATE", "party1")
+        look()
+        expect(asked == 0 and text(MOTD) == "Un",
+            "the guild's message known is asked for again at another member's change: " .. asked .. ", " .. text(MOTD))
+        told("GUILD_MOTD", "")
+        local none = look()
+        expect(asked == 0 and says(none, L.MOTD_NONE) and text(MOTD) == "—",
+            "a guild without a message: asked for again, or told as unknown: " .. asked .. ", " .. none)
+        -- a guild left: its message goes, and the next guild's is asked for once looked at
+        told("GUILD_MOTD", "Un")
+        local guild = F.guild
+        F.guild = nil
+        local left = told("PLAYER_GUILD_UPDATE", "player")
+        F.guild = guild
+        F.guild.motd = "Deux"
+        local joined = told("PLAYER_GUILD_UPDATE", "player")
+        expect(left == "—" and joined == "—" and asked == 0,
+            "a guild left keeps its message, or the next one's is asked for with nobody looking: " .. left .. ", "
+                .. joined .. ", " .. asked)
+        -- (another addon's refusal isn't the message's)
+        F.Fire("ADDON_ACTION_BLOCKED", "AutreAddon", "UNKNOWN()")
+        F.restrictions[chat] = 2
+        local under = look()
+        F.restrictions[chat] = nil
+        F.combat = true
+        look()
+        F.combat = false
+        expect(asked == 0 and #F.blocked == blocked and says(under, L.MOTD_UNKNOWN),
+            "the guild's message asked for while the game restricts addons, or not told as unknown: " .. asked .. ", "
+                .. under)
+        local tip, drawn = look()
+        expect(asked == 1 and says(tip, "Deux") and drawn == "Deux",
+            "the guild's message not read once nothing is restricted, or once another addon was refused: " .. asked
+                .. ", " .. tip .. ", " .. tostring(drawn))
+        -- (nor another addon's after it was read)
+        F.Fire("ADDON_ACTION_BLOCKED", "AutreAddon", "UNKNOWN()")
+        -- on the bar, seen without the mouse
+        button.IsVisible = visible
+        F.restrictions[chat] = 2
+        local sent = told("GUILD_MOTD", "Trois")
+        F.guild.motd = "Quatre"
+        local hidden = told("GUILD_MOTD", F.SECRET)
+        F.restrictions[chat] = nil
+        button.IsVisible = function()
+            return true
+        end
+        local after = told("GUILD_ROSTER_UPDATE", false)
+        expect(sent == "Trois" and hidden == "Trois" and after == "Quatre" and #F.blocked == blocked,
+            "the guild's message from the game's own event, then one it hides: " .. tostring(sent) .. ", "
+                .. tostring(hidden) .. ", " .. tostring(after))
+        -- refused where nothing says it is restricted: asked once, no more of the session; not known then, which isn't
+        -- an old message, nor none; the event still brings it
+        F.motdRefused = true
+        F.guild.motd = "Cinq"
+        told("GUILD_MOTD", F.SECRET)
+        for _ = 1, 3 do
+            told("GUILD_ROSTER_UPDATE", false)
+        end
+        local times = #F.blocked - blocked
+        local lost = look()
+        expect(times == 1 and says(lost, L.MOTD_UNKNOWN) and text(MOTD) == "—",
+            "the guild's message asked for again after the game refused it, or an old one told: " .. times .. " times, "
+                .. lost .. ", " .. text(MOTD))
+        expect(told("GUILD_MOTD", "Six") == "Six", "and the game's event brings it all the same")
+        F.motdRefused, button.IsVisible, C_GuildInfo.GetMOTD = nil, nil, real
+        table.remove(F.blocked)
+        F.guild.motd = first
+        told("GUILD_MOTD", first)
+    end
 
     -- the group: its loot rule once in one; the raid's tools the game's commands
     local group = Folders.ByRole("group")
@@ -5770,7 +5875,7 @@ do
     -- the map the player's key opens (Ikar 2026-11-21: "qhen opening the map, we open the default map, not the one
     -- that open with m shortcut"): the game's, or an addon's that took the key (Zmap's override click)
     do
-        local maps, theirs = F.toggled.map or 0, 0
+        local maps, toggled, theirs = F.mapCalls or 0, F.toggled.map or 0, 0
         local own = CreateFrame("Button", "KaLiHUD_TestOtherMap", UIParent)
         own:SetScript("OnClick", function()
             theirs = theirs + 1
@@ -5780,24 +5885,29 @@ do
             F.RunScript(self, "OnClick", button, false)
         end
         click("KaLiHUD_Location", "LeftButton")
-        local game = (F.toggled.map or 0) == maps + 1
+        -- (by the game: Blizzard's own function, called from here, runs the whole map as this addon)
+        expect(F.mapCalls == maps + 1 and (F.toggled.map or 0) == toggled and WorldMapFrame:IsShown(),
+            "a click on the coordinates opens the map as this addon, or not at all: " .. tostring(F.mapCalls) .. ", "
+                .. tostring(F.toggled.map))
+        click("KaLiHUD_Location", "LeftButton")
+        expect(F.mapCalls == maps + 1 and not WorldMapFrame:IsShown(), "a second click doesn't close it")
         F.overrides.M = "CLICK KaLiHUD_TestOtherMap:LeftButton"
         click("KaLiHUD_Location", "LeftButton")
         click("KaLiHUD_ZonePvP", "LeftButton")
         F.overrides.M = nil
-        expect(game and theirs == 2 and (F.toggled.map or 0) == maps + 1,
+        expect(theirs == 2 and F.mapCalls == maps + 1,
             "the map opened isn't the one the player's key opens")
     end
     -- Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's click while it restricts
     -- addons, and Blizzard's chat then says an addon's action failed (KaLi Quest's clicks, the probe 2026-12-08): the
     -- map is left to its key then, and still closes from here
     do
-        local restriction, maps = Enum.AddOnRestrictionType.Chat, F.toggled.map or 0
+        local restriction, maps = Enum.AddOnRestrictionType.Chat, F.mapCalls or 0
         local errors, blocked = #F.uiErrors, #F.blocked
         F.restrictions[restriction] = 2
         WorldMapFrame:Hide()
         click("KaLiHUD_Location", "LeftButton")
-        local refused = (F.toggled.map or 0) == maps and #F.uiErrors == errors + 1
+        local refused = (F.mapCalls or 0) == maps and #F.uiErrors == errors + 1
         WorldMapFrame:Show()
         click("KaLiHUD_Location", "LeftButton")
         F.restrictions[restriction] = nil
@@ -9957,7 +10067,7 @@ do
     F.Fire("PLAYER_TARGET_CHANGED")
     local glancingChance = GetGlancingBlowChance
     GetGlancingBlowChance = function()
-        return F.SECRET
+        return F.Secret("number")
     end
     for _, e in ipairs({ { "MISS", "" }, { "DODGE", "" }, { "WOUND", "GLANCING" }, { "WOUND", "CRITICAL" }, { "WOUND", "" } }) do
         F.Fire("UNIT_COMBAT", "target", e[1], e[2], 10, 1)
@@ -9972,12 +10082,12 @@ do
     -- (the critical strike, the defence and the dodge kept secret a blow: each as last read plain, counted so)
     local critChance, defenseSkill, dodgeChance = GetCritChance, UnitDefenseSkill, GetDodgeChance
     GetCritChance, GetDodgeChance = function()
-        return F.SECRET
+        return F.Secret("number")
     end, function()
-        return F.SECRET
+        return F.Secret("number")
     end
     UnitDefenseSkill = function()
-        return F.SECRET, F.SECRET
+        return F.Secret("number"), F.Secret("number")
     end
     F.Fire("UNIT_COMBAT", "target", "WOUND", "", 10, 1)
     F.Fire("UNIT_COMBAT", "player", "BLOCK", "", 0, 1)
@@ -10070,9 +10180,9 @@ do
     F.Fire("PLAYER_TARGET_CHANGED")
     local rangedCrit, spellCrit = GetRangedCritChance, GetSpellCritChance
     GetRangedCritChance, GetSpellCritChance = function()
-        return F.SECRET
+        return F.Secret("number")
     end, function()
-        return F.SECRET
+        return F.Secret("number")
     end
     F.Fire("START_AUTOREPEAT_SPELL")
     F.Fire("UNIT_COMBAT", "target", "WOUND", "", 10, 16)
@@ -10155,7 +10265,7 @@ do
     local m, sat = (KaLiHUDProbeDB.regenMeasures or {})[1] or {}, table.concat(emotes, " ")
     -- the health the game keeps secret: its own figures alone, standing and sitting, nothing measured
     UnitHealth = function()
-        return F.SECRET
+        return F.Secret("number")
     end
     emotes = {}
     KaLiHUDProbeDB.regenMeasures = nil

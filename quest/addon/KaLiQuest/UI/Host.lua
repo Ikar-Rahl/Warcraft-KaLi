@@ -34,6 +34,39 @@ local function log(fmt, ...)
     ns.Debug.Log("host", fmt, ...)
 end
 
+-- The game sends some events inside the call that causes them (SynchronousEvent in its documentation), so Blizzard's
+-- frames handle them as the addon that called. A quest tracked from here marked Blizzard's tracker for an update as the
+-- addon: that update left topModulePadding the addon's, which every later one reads first, and the first aura read in a
+-- fight stopped the tracker till a reload (General.log, 2026-12-28 10:53:02; the probe's sweep of 10:51 names the four
+-- sections that hear QUEST_WATCH_LIST_CHANGED). So Blizzard's sections, its map and the map's quest list don't hear the
+-- events of the call `fn(...)`: they are taken off them before it and put back after it, error or not. Every other
+-- frame hears them. They catch up at the game's next QUEST_LOG_UPDATE, which it sends by itself.
+local MAP_FRAMES = { "WorldMapFrame", "QuestMapFrame" }
+local function hearAgain(deaf, ok, ...)
+    for i = 1, #deaf, 2 do
+        deaf[i]:RegisterEvent(deaf[i + 1])
+    end
+    if not ok then
+        error((...), 0)
+    end
+    return ...
+end
+function Host.Unheard(events, fn, ...)
+    local deaf = {}
+    for _, names in ipairs({ sections(), MAP_FRAMES }) do
+        for _, name in ipairs(names) do
+            local f = _G[name]
+            for _, event in ipairs(events) do
+                if f and f:IsEventRegistered(event) then
+                    f:UnregisterEvent(event)
+                    deaf[#deaf + 1], deaf[#deaf + 2] = f, event
+                end
+            end
+        end
+    end
+    return hearAgain(deaf, pcall(fn, ...))
+end
+
 function Host.Available()
     return ObjectiveTrackerFrame ~= nil
 end

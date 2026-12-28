@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: in Baganator's bags, identical recipes grouped under one count showed the friend icon in place of the number, when another of your characters held the recipe too. The number keeps its corner, and the friend icon moves to the bottom left of the slot. That second place is a mark of its own in Baganator's corner settings, to move or remove.
+- Fixed: an error when hovering a spell in a fight, when the game hides which spell it is.
+
 ## 0.9.6 (2026-12-21)
 
 - **Forget a character:** in the options, a menu lists the other characters of the notebook; the one you choose leaves it, asked first, with what it knew, held and visited. For a character deleted, whose recipes still showed on the others' lists. It doesn't come back with another character's copy of the notebook; if you log in with it again, it is noted anew.

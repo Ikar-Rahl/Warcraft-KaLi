@@ -43,7 +43,7 @@ Install it and the tracker is there. Type `/kq options`, or open **Options > Add
 ## Safe with the game
 
 - **Blizzard's tracker comes back by itself** if the addon meets an error, or if a tracker section it doesn't draw fills.
-- **No taint:** Blizzard's tracker keeps its own size, so its updates never run tainted by the addon, in a fight or out of it.
+- **Blizzard's tracker stays Blizzard's:** it keeps its own size and doesn't react to the tracking changes the addon makes, so those never make it run as the addon, in a fight or out of it.
 - **Your data is kept safe:** groups are saved per character, and saved data the addon can't read, or that a newer version wrote, is left untouched.
 - **Back to Blizzard's any time:** untick "KaLi Quest's tracker" in the options, or type `/kq tracker off`.
 - **Nothing else to install:** no libraries, no dependencies.
@@ -68,7 +68,7 @@ The options' **Tips** page lists every shortcut, and what doesn't show at first 
 ## Questions
 
 **Does it change the quest log or the map?**
-No. KaLi Quest only draws the objective tracker. A click on a quest opens it on Blizzard's map.
+No. KaLi Quest only draws the objective tracker. A click on a quest opens Blizzard's map on the quest's zone.
 
 **How do I move or resize the tracker?**
 Open **Edit Mode** and click the tracker. The options page and the gear's menu have a button that opens Edit Mode with the tracker already picked.

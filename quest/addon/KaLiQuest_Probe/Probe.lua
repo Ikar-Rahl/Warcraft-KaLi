@@ -396,10 +396,66 @@ local function sweepQuests(counts)
         #parts > 0 and table.concat(parts, "; ") or "none")
 end
 
--- What two sweeps are compared by: their lines without how many fields and quests there were, which change all along
--- (a field of Blizzard's set and cleared) with nothing written by an addon.
+-- The map's pins: one made while the map ran as an addon stays that addon's, and the game refuses its calls in a fight
+-- whoever opens the map (FlareUI's own note, which found C_Map.OpenWorldMap no cleaner on an earlier build). The
+-- templates of each addon's, without how many, which change with every zone.
+local function sweepPins(counts)
+    local pools = WorldMapFrame and WorldMapFrame.pinPools
+    if type(pools) ~= "table" then
+        return "WorldMapFrame pins: missing"
+    end
+    local n, by = 0, {}
+    for template, pool in pairs(pools) do
+        for pin in pool:EnumerateActive() do
+            n = n + 1
+            local secure, who = secureOf(pin, "pinTemplate")
+            if not secure then
+                who = tostring(who)
+                counts[who] = (counts[who] or 0) + 1
+                by[who] = by[who] or {}
+                by[who][tostring(template)] = true
+            end
+        end
+    end
+    local parts = {}
+    for who, templates in pairs(by) do
+        local names = {}
+        for template in pairs(templates) do
+            names[#names + 1] = template
+        end
+        table.sort(names)
+        parts[#parts + 1] = string.format("%s (%s)", who, table.concat(names, ", ", 1, math.min(#names, TAINT_NAMED)))
+    end
+    table.sort(parts)
+    return string.format("WorldMapFrame pins: %d pins, made by an addon: %s", n,
+        #parts > 0 and table.concat(parts, "; ") or "none")
+end
+
+-- The map's quest details, which Blizzard empties as the map closes: a map closed by an addon (KaLi HUD's zone and
+-- coordinates) may leave them emptied by it. No value is left there to sweep, so the fields are asked by name.
+local DETAILS = { "questID", "questMapID", "returnMapID" }
+local function sweepDetails(counts)
+    local details = QuestMapFrame and QuestMapFrame.DetailsFrame
+    if type(details) ~= "table" then
+        return "QuestMapFrame.DetailsFrame: missing"
+    end
+    local found = {}
+    for _, key in ipairs(DETAILS) do
+        local secure, by = secureOf(details, key)
+        if not secure then
+            by = tostring(by)
+            counts[by] = (counts[by] or 0) + 1
+            found[#found + 1] = key .. " (" .. by .. ")"
+        end
+    end
+    return "QuestMapFrame.DetailsFrame: written by an addon: " .. (#found > 0 and table.concat(found, ", ") or "nothing")
+end
+
+-- What two sweeps are compared by: their lines without how many fields, quests and pins there were, which change all
+-- along (a field of Blizzard's set and cleared) with nothing written by an addon.
 local function writtenIn(lines)
-    return (table.concat(lines, "\n"):gsub("%d+ fields", "fields"):gsub("%d+ quests", "quests"))
+    return (table.concat(lines, "\n"):gsub("%d+ fields", "fields"):gsub("%d+ quests", "quests")
+        :gsub("%d+ pins", "pins"))
 end
 
 -- One sweep, at a moment ("login", "fight", "blocked: ...", "logout", "asked"). Gives its first line, the addons that
@@ -420,6 +476,8 @@ local function sweepTaint(moment)
         end
     end
     lines[#lines + 1] = sweepQuests(counts)
+    lines[#lines + 1] = sweepPins(counts)
+    lines[#lines + 1] = sweepDetails(counts)
     local who = {}
     for addon, n in pairs(counts) do
         who[#who + 1] = addon .. " " .. n
@@ -459,6 +517,43 @@ local function sweepTaint(moment)
     end
     db.checks.taint = { when = now(), lines = shown, ok = true }
     return lines[1]
+end
+
+-- Risk 19, the map's half: a click on a row opens Blizzard's map by Blizzard's own Lua, run as the addon, which leaves
+-- the map's mapID and its list the addon's (the sweeps of 12-24 and 12-28). C_Map.OpenWorldMap has the game open it
+-- (WORLD_MAP_OPEN, which Blizzard's map answers), as Questie does for that very reason; the game sends that event
+-- inside the call, so whether it comes clean only the game can say. The map opens on the zone's parent, so that its
+-- mapID is written anew, and what is written by the probe on it then is the answer.
+local function testMap()
+    if not (C_Map and C_Map.OpenWorldMap and WorldMapFrame) then
+        say("map : le jeu n'a pas C_Map.OpenWorldMap.")
+        return
+    elseif InCombatLockdown() or WorldMapFrame:IsShown() then
+        say("map : hors combat et carte fermée, puis recommencez.")
+        return
+    end
+    local here = C_Map.GetBestMapForUnit("player")
+    local info = here and C_Map.GetMapInfo(here)
+    local target = info and info.parentMapID and info.parentMapID ~= 0 and info.parentMapID or here
+    check("map", function()
+        add("before: mapID %s, opening %s", tostring(WorldMapFrame.mapID), tostring(target))
+        local ok, err = pcall(C_Map.OpenWorldMap, target)
+        add("C_Map.OpenWorldMap(%s) -> %s %s", tostring(target), ok and "ok" or "ERROR", tostring(err))
+        add("just after: shown %s, mapID %s", tostring(WorldMapFrame:IsShown()), tostring(WorldMapFrame.mapID))
+    end)
+    C_Timer.After(1, function()
+        local lines = db.checks.map.lines
+        local counts = {}
+        lines[#lines + 1] = string.format("1s after: shown %s, mapID %s", tostring(WorldMapFrame:IsShown()),
+            tostring(WorldMapFrame.mapID))
+        for _, name in ipairs({ "WorldMapFrame", "QuestMapFrame" }) do
+            local t = _G[name]
+            local _, found = sweepFields(type(t) == "table" and t or {}, counts)
+            lines[#lines + 1] = name .. " written by an addon: " .. (#found > 0 and table.concat(found, ", ") or "nothing")
+        end
+        lines[#lines + 1] = counts.KaLiQuest_Probe and "answer: opened as the addon" or "answer: opened clean"
+        say("map : " .. (counts.KaLiQuest_Probe and "la carte s'ouvre au nom de l'addon." or "la carte s'ouvre proprement."))
+    end)
 end
 
 local function runPassive()
@@ -988,6 +1083,8 @@ SlashCmdList.KQPROBE = function(input)
         testItem()
     elseif cmd == "watch" then
         testWatch()
+    elseif cmd == "map" then
+        testMap()
     elseif cmd == "collapse" then
         testCollapse()
     elseif cmd == "hide" then
@@ -996,6 +1093,6 @@ SlashCmdList.KQPROBE = function(input)
         wipe(db.checks)
         say("rapport effacé.")
     else
-        say("/kqprobe show | run | taint | park | unpark | row [quête] | item | watch | collapse | hide | reset")
+        say("/kqprobe show | run | taint | park | unpark | row [quête] | item | watch | map | collapse | hide | reset")
     end
 end

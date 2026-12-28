@@ -1,8 +1,8 @@
--- Made by recipe/tools/gen_addon_data.py from the game's own tables, build 1.60.1.71542. Numbers only.
+-- Made by recipe/tools/gen_addon_data.py from the game's own tables, build 1.60.1.71619. Numbers only.
 -- Read only for recipes the player has met, known or held: nothing here is ever listed on its own.
 local _, ns = ...
 
-ns.DATA_BUILD = "1.60.1.71542"
+ns.DATA_BUILD = "1.60.1.71619"
 
 -- [recipe spell] = { skill line, required rank (0: a trainer's), yellow, gray, category, product, reagent, count, ... }
 ns.RECIPES = {

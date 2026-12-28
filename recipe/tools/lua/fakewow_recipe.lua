@@ -821,3 +821,72 @@ function LibStub:GetLibrary(major, silent)
     end
     return lib, lib and 4 or nil
 end
+
+-- Baganator's corner widgets, reduced to what the addon calls (its API/Main.lua and ItemViewCommon/ItemButton.lua,
+-- version 877). Each corner of a slot has a list of widgets and shows one: the first whose update says true. A widget
+-- registered with a place goes into its corner's list at that rank, once. « quantity » is Baganator's own, the slot's
+-- count, shown above one; the other names of its default lists have no widget here and are passed over, as Baganator
+-- passes over a name whose addon is gone.
+F.baganator = { widgets = {}, refreshes = 0, corners = { top_left = { "junk", "item_level" }, top_right = {},
+    bottom_left = { "equipment_set" }, bottom_right = { "quantity" } } }
+Baganator = { API = {} }
+function Baganator.API.RegisterCornerWidget(label, id, onUpdate, onInit, defaultPosition)
+    assert(id and label and onUpdate and onInit and not F.baganator.widgets[id])
+    F.baganator.widgets[id] = { label = label, update = onUpdate, init = onInit }
+    if defaultPosition then
+        local list = F.baganator.corners[defaultPosition.corner]
+        table.insert(list, math.min(defaultPosition.priority, #list + 1), id)
+    end
+end
+function Baganator.API.GetCurrentCornerForWidget(id)
+    for corner, list in pairs(F.baganator.corners) do
+        for _, known in ipairs(list) do
+            if known == id then
+                return corner
+            end
+        end
+    end
+end
+function Baganator.API.RequestItemButtonsRefresh()
+    F.baganator.refreshes = F.baganator.refreshes + 1
+end
+Baganator.API.RegisterCornerWidget("Quantity", "quantity", function(_, details)
+    return details.itemCount > 1
+end, function(slot)
+    return slot.Count
+end)
+-- A slot of Baganator's bags, its widgets made once and hidden (ApplyItemDetailSettings).
+function F.BaganatorSlot()
+    local slot = CreateFrame("Button", nil, UIParent)
+    slot.Count = slot:CreateFontString()
+    slot.widgets = {}
+    for _, list in pairs(F.baganator.corners) do
+        for _, id in ipairs(list) do
+            local widget = F.baganator.widgets[id]
+            if widget then
+                slot.widgets[id] = widget.init(slot)
+                slot.widgets[id]:Hide()
+            end
+        end
+    end
+    return slot
+end
+-- An item set on a slot (GetInfo, then the corners' callbacks): every widget hidden, then in each corner the first
+-- whose update says true is shown and the others of the corner aren't asked. Returns the widget shown by corner.
+function F.BaganatorSet(slot, details)
+    local shown = {}
+    for _, widget in pairs(slot.widgets) do
+        widget:Hide()
+    end
+    for corner, list in pairs(F.baganator.corners) do
+        for _, id in ipairs(list) do
+            local widget = slot.widgets[id]
+            if widget and F.baganator.widgets[id].update(widget, details) then
+                widget:Show()
+                shown[corner] = id
+                break
+            end
+        end
+    end
+    return shown
+end

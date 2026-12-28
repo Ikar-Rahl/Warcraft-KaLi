@@ -467,6 +467,13 @@ local function sync(id, role, made)
             end
         end
     end
+    -- ours that this character doesn't have now, which the hub doesn't list among the members: an attribute's retired
+    -- line came back beside the one in its place once a cloak gave what it shows (Ikar 2026-12-28)
+    for name, s in Hub.EachSaved() do
+        if s.side == "folder" and s.folder == id and not keep[name] and Hub.IsOurs(name) then
+            Hub.Unplace(name)
+        end
+    end
     for i, name in ipairs(order) do
         Hub.PlaceAt(name, "folder", i * 10, id)
     end

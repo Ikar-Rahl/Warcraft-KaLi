@@ -842,6 +842,22 @@ local function schoolWords(ns)
     end
     return out
 end
+-- The level of who cast an aura on the character, while the game tells it: a creature's figure grows with its own level
+-- (Sunder Armor of 2026-12-23, 104 a stack where the data has 8 a level; its words state none), and the cards can't
+-- say it until the game has shown which level it takes.
+local function casterLevel(ns, spell)
+    for _, filter in ipairs({ "HARMFUL", "HELPFUL" }) do
+        for i = 1, 40 do
+            local aura = ns.Plain(ns.Call(C_UnitAuras.GetAuraDataByIndex, "player", i, filter))
+            if type(aura) ~= "table" then
+                break
+            elseif ns.Plain(aura.spellId) == spell then
+                local unit = ns.Plain(aura.sourceUnit)
+                return type(unit) == "string" and ns.Plain(ns.Call(UnitLevel, unit)) or nil
+            end
+        end
+    end
+end
 local lastState
 local function heard(change, off, held)
     -- (the sheet's figures as they stand now, for a fight that would keep them secret)
@@ -871,7 +887,8 @@ local function heard(change, off, held)
     kept.list[key] = { kind = change.kind, id = change.id, n = change.n, from = change.from, name = change.name,
         times = (e and e.times or 0) + 1, last = date("%Y-%m-%d %H:%M:%S"), level = after.level,
         class = after.class[2], version = ns.VERSION, build = select(2, GetBuildInfo()), before = mark,
-        after = difference(ns.StatCheck.Literal, before, after), off = wrong and off or nil }
+        after = difference(ns.StatCheck.Literal, before, after), off = wrong and off or nil,
+        caster = change.kind == "aura" and casterLevel(ns, change.id) or nil }
     prune(kept)
 end
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a bonus against a kind of creature (attack power against humanoids, the undead…) could show twice in the attributes, for a player who had KaLi HUD 0.9.2 or 0.9.3. The extra line goes at the next login; a copy of yours on the bar stays.
+- Fixed: in a guild, the item for the guild's message of the day could make the game say that KaLi HUD tried to use a protected function ("UNKNOWN()"), and showed "—" instead of the message. It now takes the message as the game sends it, and says so when it can't be known yet.
+- Fixed: opening the world map from the zone or the coordinates made Blizzard's map run as part of KaLi HUD until a reload. The game opens it now.
+- Updated for the game's build 71619, in which many foods and drinks restore about a quarter more.
+
 ## 0.9.12 (2026-12-21)
 
 - While the game restricts addons (an encounter, a PvP match, or the restrictions forced for testing), the zone, the coordinates, the zone's PvP state and its levels no longer open the world map: a line says to open it with its key. Opened from an addon then, the map made Blizzard's chat say that an addon's action had failed.

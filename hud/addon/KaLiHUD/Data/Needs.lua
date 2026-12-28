@@ -67,6 +67,7 @@ ns.NEEDS = {
         ["C_Map.GetBestMapForUnit"] = "",
         ["C_Map.GetMapInfo"] = "",
         ["C_Map.GetPlayerMapPosition"] = "",
+        ["C_Map.OpenWorldMap"] = "",
         ["C_PaperDollInfo.GetArmorEffectiveness"] = "",
         ["C_PaperDollInfo.GetArmorEffectivenessAgainstTarget"] = "",
         ["C_PartyInfo.GetLootMethod"] = "",

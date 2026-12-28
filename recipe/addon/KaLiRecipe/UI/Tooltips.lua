@@ -290,8 +290,10 @@ local function keptLines(kind, id, o)
     return lines
 end
 
+-- (the id the game may hide: a number to type(), and an error as a table's key; Ikar's of 2026-12-24, in a fight)
 local function onItem(tooltip, data)
-    if not (ns.book and wanted(tooltip) and data and type(data.id) == "number") then
+    local id = data and ns.Plain(data.id)
+    if not (ns.book and wanted(tooltip) and type(id) == "number") then
         return
     end
     -- « Composant d'artisanat »: its colour is the addon's blue.
@@ -305,15 +307,16 @@ local function onItem(tooltip, data)
             end
         end
     end
-    add(tooltip, keptLines("item", data.id, ns.db.options))
+    add(tooltip, keptLines("item", id, ns.db.options))
 end
 
 -- A trainer's list and the notebook's trainer recipes show the recipe's spell.
 local function onSpell(tooltip, data)
-    if not (ns.book and wanted(tooltip) and data and type(data.id) == "number" and ns.RECIPES[data.id]) then
+    local id = data and ns.Plain(data.id)
+    if not (ns.book and wanted(tooltip) and type(id) == "number" and ns.RECIPES[id]) then
         return
     end
-    add(tooltip, keptLines("spell", data.id, ns.db.options))
+    add(tooltip, keptLines("spell", id, ns.db.options))
 end
 
 -- An NPC under the mouse: the vendor's line, on the game's own tooltip only.

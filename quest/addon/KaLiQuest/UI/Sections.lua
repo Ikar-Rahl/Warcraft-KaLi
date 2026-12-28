@@ -355,13 +355,17 @@ local function chatLink(link)
     return false
 end
 
+-- (what the game sends inside each call, which Blizzard's tracker and map mustn't hear: Host.Unheard)
+local RECIPE_EVENTS = { "TRACKED_RECIPE_UPDATE" }
+local ACHIEVEMENT_EVENTS = { "CONTENT_TRACKING_UPDATE", "TRACKED_ACHIEVEMENT_LIST_CHANGED" }
 local function untrack(e)
     trackedChanged = true
     if e.kind == "recipe" then
-        call(C_TradeSkillUI.SetRecipeTracked, e.id, false, e.recraft)
+        ns.Host.Unheard(RECIPE_EVENTS, call, C_TradeSkillUI.SetRecipeTracked, e.id, false, e.recraft)
     else
         local stop = Enum.ContentTrackingStopType and Enum.ContentTrackingStopType.Manual
-        call(C_ContentTracking.StopTracking, Enum.ContentTrackingType.Achievement, e.id, stop)
+        ns.Host.Unheard(ACHIEVEMENT_EVENTS, call, C_ContentTracking.StopTracking, Enum.ContentTrackingType.Achievement,
+            e.id, stop)
         -- As Blizzard's untrack: an open achievement window shows its tracking box unticked.
         if AchievementFrame and AchievementFrame:IsShown() and AchievementFrameAchievements_ForceUpdate then
             AchievementFrameAchievements_ForceUpdate()

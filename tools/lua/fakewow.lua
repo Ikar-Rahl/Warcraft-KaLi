@@ -42,6 +42,9 @@ end
 function frameMethods:UnregisterEvent(event)
     self.events[event] = nil
 end
+function frameMethods:IsEventRegistered(event)
+    return self.events[event] ~= nil
+end
 -- Every function the game is handed to call later on the player's doing (a frame's script, a hook, a callback of the
 -- game's registry, what a menu's entry does), each once: F.handlers, for a runner to check they are guarded (KaLi
 -- HUD's does: an error in one goes to the game alone, and the addon's own log never has it).
@@ -675,20 +678,33 @@ end
 -- A secret value, as the game gives an addon while what it asks is restricted (a unit's speed in a fight, a unit's
 -- name or GUID where identities are): it can be kept and passed on, and issecretvalue tells it; comparing it, joining
 -- it to text, turning it into text, doing sums with it or looking inside it is an error. F.identitySecret hides every
--- unit's name and GUID but the player's own.
+-- unit's name and GUID but the player's own. type() says what it hides, as in the game, so a test of its type lets it
+-- through (Ikar's error of 2026-12-24, a hidden spell's id): F.Secret("number") hides one, F.SECRET a text.
 local function secretError(what)
     return function()
         error("attempt to " .. what .. " a secret value", 2)
     end
 end
-F.SECRET = setmetatable({}, { __tostring = secretError("convert to a string"), __concat = secretError("concatenate"),
+local secretMeta = { __tostring = secretError("convert to a string"), __concat = secretError("concatenate"),
     __eq = secretError("compare"), __lt = secretError("compare"), __le = secretError("compare"),
     __index = secretError("index"), __newindex = secretError("index"), __call = secretError("call"),
     __add = secretError("perform arithmetic on"), __sub = secretError("perform arithmetic on"),
     __mul = secretError("perform arithmetic on"), __div = secretError("perform arithmetic on"),
-    __unm = secretError("perform arithmetic on"), __len = secretError("get the length of") })
+    __unm = secretError("perform arithmetic on"), __len = secretError("get the length of") }
+local luaType, secrets, hides = type, {}, {}
+function F.Secret(kind)
+    if not secrets[kind] then
+        secrets[kind] = setmetatable({}, secretMeta)
+        hides[secrets[kind]] = kind
+    end
+    return secrets[kind]
+end
+F.SECRET = F.Secret("string")
+function type(v)
+    return v ~= nil and hides[v] or luaType(v)
+end
 function issecretvalue(v)
-    return rawequal(v, F.SECRET)
+    return v ~= nil and hides[v] ~= nil
 end
 -- The game's restrictions of addons, each Inactive (0), Activating (1) or Active (2), RestrictedActionsDocumentation's:
 -- F.restrictions[type], for the ones a test puts on.
@@ -707,7 +723,7 @@ end
 function secretwrap(...)
     local out = {}
     for i = 1, select("#", ...) do
-        out[i] = F.SECRET
+        out[i] = F.Secret(luaType((select(i, ...))))
     end
     return unpack(out, 1, select("#", ...))
 end
@@ -1036,6 +1052,38 @@ for _, name in ipairs({ "ScenarioObjectiveTracker", "UIWidgetObjectiveTracker", 
     end
     ObjectiveTrackerFrame.modules[#ObjectiveTrackerFrame.modules + 1] = section
 end
+-- Blizzard's frames that hear a change of what is tracked. The game sends those events inside the call that makes the
+-- change (SynchronousEvent in its documentation), so what they do then is done as whoever called, an addon as well
+-- (Ikar's game, 2026-12-28: its tracker the addon's for the session, and stopped by the first aura read in a fight).
+-- F.heard[frame][event] counts what each heard, for a test to say in whose call.
+F.heard = {}
+function F.Hears(frame, ...)
+    local counts = {}
+    F.heard[frame:GetName()] = counts
+    for i = 1, select("#", ...) do
+        local event = select(i, ...)
+        counts[event] = 0
+        frame:RegisterEvent(event)
+    end
+    frame:SetScript("OnEvent", function(_, event)
+        counts[event] = counts[event] + 1
+    end)
+end
+function F.Heard(event)
+    local list = {}
+    for name, counts in pairs(F.heard) do
+        if (counts[event] or 0) > 0 then
+            list[#list + 1] = name .. " " .. counts[event]
+            counts[event] = 0
+        end
+    end
+    table.sort(list)
+    return table.concat(list, ", ")
+end
+F.Hears(QuestObjectiveTracker, "QUEST_WATCH_LIST_CHANGED")
+F.Hears(BonusObjectiveTracker, "QUEST_WATCH_LIST_CHANGED")
+F.Hears(WorldQuestObjectiveTracker, "QUEST_WATCH_LIST_CHANGED")
+F.Hears(AdventureObjectiveTracker, "CONTENT_TRACKING_UPDATE")
 function F.UpdateSections()
     for _, module in ipairs(ObjectiveTrackerFrame.modules) do
         if module.Update then
@@ -1714,6 +1762,7 @@ C_TradeSkillUI = {
         for i = #list, 1, -1 do
             if list[i] == id and not on then
                 table.remove(list, i)
+                F.Fire("TRACKED_RECIPE_UPDATE", id, false)
             end
         end
     end,
@@ -1751,10 +1800,11 @@ C_ContentTracking = {
     GetTrackedIDs = function()
         return { unpack(F.achievements) }
     end,
-    StopTracking = function(_, id)
+    StopTracking = function(kind, id)
         for i = #F.achievements, 1, -1 do
             if F.achievements[i] == id then
                 table.remove(F.achievements, i)
+                F.Fire("CONTENT_TRACKING_UPDATE", kind, id, false)
             end
         end
     end,
@@ -1796,6 +1846,13 @@ ChatFrameUtil = {
 -- open plays nothing.
 WorldMapFrame = CreateFrame("Frame", "WorldMapFrame", UIParent)
 WorldMapFrame:Hide()
+-- (the map hears for its own pins, its quest list for itself)
+QuestMapFrame = CreateFrame("Frame", "QuestMapFrame", WorldMapFrame)
+-- (one quest's details, which the map closes as it leaves their zone: QuestLogMixin:Refresh)
+QuestMapFrame.DetailsFrame = CreateFrame("Frame", nil, QuestMapFrame)
+QuestMapFrame.DetailsFrame:Hide()
+F.Hears(WorldMapFrame, "QUEST_WATCH_LIST_CHANGED", "CONTENT_TRACKING_UPDATE")
+F.Hears(QuestMapFrame, "QUEST_WATCH_LIST_CHANGED")
 function F.OpenMap()
     if WorldMapFrame:IsShown() then
         return
@@ -1808,9 +1865,15 @@ function F.OpenMap()
     end
     WorldMapFrame:Show()
 end
+-- (Blizzard's own opening: from an addon's code it runs the whole map as that addon, so no click may come here)
 function QuestMapFrame_OpenToQuestDetails(id)
     F.OpenMap()
     F.opened = id
+end
+-- F.questMaps[id]: the zone a quest is on, 0 as the game says for none.
+F.questMaps = {}
+function GetQuestUiMapID(id)
+    return F.questMaps[id] or 0
 end
 function ShowQuestComplete(id)
     F.shownComplete = id
@@ -1978,7 +2041,29 @@ C_Map = {
     -- Its type is this build's, which the runner reads from UiMap.csv into F.MAP_TYPES (1415, the Eastern Kingdoms, a
     -- continent: 2; 1436, Westfall, a zone: 3).
     GetMapInfo = function(mapID)
-        return { mapID = mapID, name = "Marche de l'Ouest", mapType = F.MAP_TYPES[mapID] }
+        return { mapID = mapID, name = "Marche de l'Ouest", mapType = F.MAP_TYPES[mapID],
+            parentMapID = mapID == 947 and 0 or mapID == 1415 and 947 or 1415 }
+    end,
+    -- (the game has Blizzard's map open itself: WORLD_MAP_OPEN, inside the call; on the player's zone without one.
+    -- One of the functions the docs say it restricts: refused here in a fight and under any restriction.)
+    OpenWorldMap = function(mapID)
+        local refused = F.combat
+        for _, state in pairs(F.restrictions) do
+            refused = refused or state > 0
+        end
+        if refused then
+            F.Blocked("OpenWorldMap()")
+            return
+        end
+        F.OpenMap()
+        F.mapCalls = (F.mapCalls or 0) + 1
+        F.mapOpened = mapID or F.mapID or 1436
+        WorldMapFrame.mapID = F.mapOpened
+        local details = QuestMapFrame.DetailsFrame
+        if details.questMapID and details.questMapID ~= F.mapOpened then
+            details:Hide()
+            details.questID, details.questMapID = nil, nil
+        end
     end,
     -- F.playerPos = { x, y } on map 1436, or nil as in an instance. Every map is 1000 yards across, on continent 0.
     GetPlayerMapPosition = function()

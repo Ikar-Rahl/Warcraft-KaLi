@@ -146,6 +146,7 @@ OWN.enUS = {
     OPT_M_OWNED = "On this character",
     OPT_M_OWNED_TIP = "The banker icon bottom left, when this character has it, in bags or bank.",
     OPT_M_ALT = "On another character",
+    OPT_M_ALT_COUNTED = "On another character, beside a count",
     OPT_M_ALT_TIP = "The friend icon bottom right, when another of your characters has it. Both can show at once. And vendors another of your characters visited count as visited.",
     OPT_M_CRAFT = "Crafted items",
     OPT_M_CRAFT_TIP = "The profession's small icon top left of items a known recipe makes: bright if this character can make it, dimmed otherwise.",

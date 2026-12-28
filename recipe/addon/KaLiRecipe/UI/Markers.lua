@@ -215,7 +215,25 @@ local function hookContainers()
     end
 end
 
--- Baganator draws its own bags: its corner widgets are the way it offers to mark them.
+-- Baganator draws its own bags: its corner widgets are the way it offers to mark them. It shows one widget per corner,
+-- the first of the corner's list with something to show, and a slot's count is one of them (« quantity », bottom
+-- right, where the friend icon goes in ahead of it).
+-- A slot with a number keeps it (Ikar, 2026-12-21: "alt icon conflict with numbers"). No recipe stacks, but Baganator
+-- groups identical items under one count, and the friend icon, first in the count's corner, took the number's place.
+-- There it gives way to the count, and a mark of its own in another corner shows it, which gives way to the count too.
+-- The corners are the player's to change: the friend icon out of them all, or away from the count, needs no second.
+local ALT, ALT_COUNTED = "kalirecipe_alt", "kalirecipe_alt_counted"
+local CORNERS = { [ALT] = "bottom_right", [ALT_COUNTED] = "bottom_left", quantity = "bottom_right" }
+local function cornerOf(id)
+    local ask = Baganator.API.GetCurrentCornerForWidget
+    if ask then
+        return ns.Call(ask, id)
+    end
+    return CORNERS[id]
+end
+local function underCount(id, details)
+    return (details.itemCount or 1) > 1 and cornerOf(id) == cornerOf("quantity")
+end
 local function baganator()
     local API = Baganator and Baganator.API
     if not (API and API.RegisterCornerWidget) then
@@ -234,31 +252,44 @@ local function baganator()
         if not item then
             return nil
         end
-        local any = Markers.Apply(f.o, item, OWN_BAGS)
+        if f.which == "alt" and underCount(ALT, details) then
+            return false
+        elseif f.which == "counted" then
+            -- (only for a friend icon that gave way, still in a corner)
+            if not (underCount(ALT, details) and cornerOf(ALT)) or underCount(ALT_COUNTED, details) then
+                return false
+            end
+        end
+        Markers.Apply(f.o, item, OWN_BAGS)
+        local alt = f.o.alt:IsShown()
         -- One widget per corner: the state or the crafted mark top left, another character's copy bottom right.
         if f.which == "state" then
             f.o.alt:Hide()
             return f.o.check:IsShown() or f.o.badge:IsShown() or f.o.craft:IsShown()
         end
-        local alt = f.o.alt:IsShown()
         hideAll(f.o)
         if alt then
             f.o.alt:ClearAllPoints()
             f.o.alt:SetPoint("CENTER")
             f.o.alt:Show()
         end
-        return any and alt
+        return alt
     end
     API.RegisterCornerWidget(L.CARNET .. " · " .. L.OPT_MARKS, "kalirecipe_state", function(f, details)
         return update(f, details)
     end, function(button)
         return make(button, "state")
     end, { corner = "top_left", priority = 1 })
-    API.RegisterCornerWidget(L.CARNET .. " · " .. L.OPT_M_ALT, "kalirecipe_alt", function(f, details)
+    API.RegisterCornerWidget(L.CARNET .. " · " .. L.OPT_M_ALT, ALT, function(f, details)
         return update(f, details)
     end, function(button)
         return make(button, "alt")
-    end, { corner = "bottom_right", priority = 1 })
+    end, { corner = CORNERS[ALT], priority = 1 })
+    API.RegisterCornerWidget(L.CARNET .. " · " .. L.OPT_M_ALT_COUNTED, ALT_COUNTED, function(f, details)
+        return update(f, details)
+    end, function(button)
+        return make(button, "counted")
+    end, { corner = CORNERS[ALT_COUNTED], priority = 1 })
     return true
 end
 

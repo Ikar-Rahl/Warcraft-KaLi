@@ -146,6 +146,7 @@ OWN.deDE = {
     OPT_M_OWNED = "Auf diesem Charakter",
     OPT_M_OWNED_TIP = "Das Bankiersymbol unten links, wenn dieser Charakter es hat, in Taschen oder Bank.",
     OPT_M_ALT = "Auf einem anderen Charakter",
+    OPT_M_ALT_COUNTED = "Auf einem anderen Charakter, neben einer Anzahl",
     OPT_M_ALT_TIP = "Das Freundessymbol unten rechts, wenn ein anderer Eurer Charaktere es hat. Beide können zugleich erscheinen. Und Händler, die ein anderer besucht hat, gelten als besucht.",
     OPT_M_CRAFT = "Hergestellte Gegenstände",
     OPT_M_CRAFT_TIP = "Das kleine Berufssymbol oben links auf Gegenständen, die ein bekanntes Rezept herstellt: hell, wenn dieser Charakter es herstellen kann, sonst gedämpft.",

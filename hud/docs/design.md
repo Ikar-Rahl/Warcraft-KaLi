@@ -2239,7 +2239,7 @@ The bar's other items, folders and separators (2026-11-16), checked offline only
   parent, `C_Map.GetMapInfo`'s `parentMapID`). Fishing's bases being Forever's too (the original game's: a cast
   getting away below base + 95, none landing below the base); `GetInstanceInfo`'s eighth value a dungeon's map
   (36 the Deadmines); `GetSubZoneText` and `C_Map.GetAreaInfo` naming Azshara's Bay of Storms alike. The statistics by id
-  (`GetAchievementInfo`, `GetStatistic`) known; `C_GuildInfo.GetMOTD` readable (its docs mark it restricted).
+  (`GetAchievementInfo`, `GetStatistic`) known; ~~`C_GuildInfo.GetMOTD` readable (its docs mark it restricted)~~: refused in a player's game (2026-12-27, the last section).
 - The macros of the group's folder: `/wm n` bringing the game's targeting circle, a click on the ground placing a world marker on Forever (`[@cursor]` until 2026-11-20, Ikar: "the cursor will be by definition at the button", never on the ground; saved ones made as now by their locked folder), in the order assumed (1 the
   blue square... 8 the skull), `/cwm` with the game's « tout »; `/cdm` opening the cooldown manager; `/appel`,
   `/countdown 10`.
@@ -5268,3 +5268,44 @@ known reasons).
 - Not answered: no new state was kept (no card with a gap, no change of a new kind), so the fists' skill and a
   creature's aura's own words are still unread. What only the eye tells (the lists across a loading screen, the folded
   meter under the mouse, the bar during a fight) isn't in the records.
+
+**The guild's message refused, 2026-12-28.** A player's report (0.9.12, 2026-12-27 16:17:40): « KaLiHUD tried to use
+the protected function "UNKNOWN()" », from `guildMotd`. `C_GuildInfo.GetMOTD` is one of the functions the API docs mark
+`HasRestrictions`, and they don't say what restricts it. The event of the same text,
+`GUILD_MOTD`, is hidden while chat is restricted (`SecretInChatMessagingLockdown`), which makes chat the likeliest.
+Ikar's characters are in no guild, so the call had never run in their game.
+- **The text is the event's** (`UI/Hub/Infos/Social.lua`). The function is asked only while the item is looked at (its
+  button shown, or its tooltip) and the event hasn't brought it
+  (Blizzard's own chat does the same: "GMOTD may have arrived before this frame registered"), never in a fight nor
+  under a restriction (`Debug.Restrictions`), and no more of the session once refused: the refusal comes as
+  `ADDON_ACTION_BLOCKED` during the call itself. If the game always refuses it, that is one refusal a login at most,
+  where it was one at each of the roster's events. A member's change no longer forgets the text; leaving the guild
+  does. With no text known the tooltip says it can't be known yet (`MOTD_UNKNOWN`), not that there is none.
+- **The other functions marked so that the addons call**, by a list of the docs against the code:
+  `C_PartyInfo.SetLootMethod` (the group's leader, choosing in the loot's menu), `SetPropagateKeyboardInput` and
+  `SetPropagateMouseClicks` (out of a fight). None was reported refused; left as they are.
+- Held: the fake refuses `GetMOTD` as the game did, a smoke block, the breaks « guild: ».
+- Not seen in game: it takes a character in a guild.
+
+**A creature's line twice, 2026-12-28.** Ikar: "why do I have humanboide buff duplicated ?" Their saved places held
+both keys in the attributes' folder, « Humanoïdes » of 0.9.2 and 0.9.3 (`VS_HUMANOID`, order 490) and the attack
+power's since 0.9.4 (`VS_AP_HUMANOID`, order 500), and a worn cloak, « Cape des catacombes », gives 4 attack power
+against humanoids. The bonus counts once; it was shown twice.
+- `Seeds.Sync` takes out of a locked folder what the code no longer puts there, at each login, by `Hub.InFolder`; the
+  hub lists an item with an `available` only while it says true, and these lines say so once the gear has been read.
+  The eight old keys, one a kind of creature, were all still there; the hit's, the crit's and the haste's, with no
+  such condition, had gone.
+- **Each saved place in the folder is looked at** (`Hub.EachSaved`), ours alone: another addon's not loaded this time,
+  and the player's macros, as before. A retired line on the bar stays, as chosen on 2026-11-30 ("fix the 6").
+- Held: a check in the scenario `follow`, seen to fail first with both names, and two breaks « folders: ».
+
+**The map opened by the game, 2026-12-28.** `ToggleWorldMap`, called by a click on the zone or the coordinates, ran
+Blizzard's map as the addon until a reload, as KaLi Quest's click did (its notes, « Taint, 2026-12-28 »). The map is
+opened with `C_Map.OpenWorldMap` now (`UI/Hub/Items.lua`), which the probe saw come clean, and still closed with
+`ToggleWorldMap`: the game has no other way to close it. Held: a smoke check and the breaks « map: ».
+
+**A creature's figure by its caster's level, 2026-12-28.** Sunder Armor (11971) took 312 of armor at 3 stacks from a
+level 13: the data has 8 a level of its caster and a stack, so 104 is a level 14 creature's. The card can't say it: the
+game gives no figure, and neither the words nor the records say who cast it. The probe keeps the caster's level with an
+aura's change from now on (`caster`); if the figures follow it, the card can count them. The records' reader no longer
+calls wrong a talent that moves nothing of the sheet (Redoubt, Spiritual Focus).

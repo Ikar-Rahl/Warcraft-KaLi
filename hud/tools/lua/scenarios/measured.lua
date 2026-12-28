@@ -117,6 +117,10 @@ for _, c in ipairs(corpus.changes or {}) do
     local wrong
     if not ok then
         wrong = "an error: " .. tostring(err)
+    elseif not heard and next(c.after or {}) == nil then
+        -- (a talent no line counts, Redoute's chance when struck, and nothing of the sheet moved as it came: the card
+        -- says nothing of it, and is right)
+        wrong = nil
     elseif not heard or heard.thing ~= Tried.Thing(KINDS[c.kind], c.id, c.n) or not heard.came then
         wrong = "isn't told as the one thing that came: " .. tostring(heard and heard.label)
     elseif held == 0 then
@@ -126,6 +130,7 @@ for _, c in ipairs(corpus.changes or {}) do
     end
     local label = ("%s %d%s%s (%s), level %s %s"):format(c.kind, c.id, c.n and " x" .. c.n or "",
         c.from and " < " .. tostring(c.from) or "", tostring(c.name), tostring(c.level), tostring(c.class))
+        .. (c.caster and (", cast by a level %s"):format(tostring(c.caster)) or "")
     outcome("change", label, wrong)
     words(label, before, after)
 end

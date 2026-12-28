@@ -84,8 +84,8 @@ expect(gone == none, "an aura gone, as the game says it, isn't followed: " .. go
 thorns.points = { 40 }
 F.auras.HELPFUL[#F.auras.HELPFUL + 1] = thorns
 local errorsBefore, hiddenBefore = errors(), ns.HiddenCounts().UNIT_AURA or 0
-F.Fire("UNIT_AURA", "player", { isFullUpdate = false, updatedAuraInstanceIDs = { F.SECRET } })
-local keptHidden = rawget(ns.StatsShared.Tried.updated, F.SECRET) ~= nil
+F.Fire("UNIT_AURA", "player", { isFullUpdate = false, updatedAuraInstanceIDs = { F.Secret("number") } })
+local keptHidden = rawget(ns.StatsShared.Tried.updated, F.Secret("number")) ~= nil
 expect(ns.HiddenCounts().UNIT_AURA == hiddenBefore + 1, "an aura update the game hid isn't counted for the report")
 F.RunTimers()
 local hiddenUpdate = text("THORNS")

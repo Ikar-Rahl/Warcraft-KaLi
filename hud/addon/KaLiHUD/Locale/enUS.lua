@@ -462,6 +462,7 @@ OWN.enUS = {
     AND_MORE = "… and %d more",
     HINT_GUILD = LEFT_CLICK .. " guild · " .. RIGHT_CLICK .. " whisper, invite",
     MOTD_NONE = "No message.",
+    MOTD_UNKNOWN = "The game isn't giving it to addons right now.",
     FRIENDS_NONE = "No friend online.",
     FRIENDS_BNET = "Battle.net online",
     HINT_FRIENDS = LEFT_CLICK .. " friends · " .. RIGHT_CLICK .. " whisper, invite",

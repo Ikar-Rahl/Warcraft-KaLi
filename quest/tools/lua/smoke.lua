@@ -292,8 +292,31 @@ local row = rowOf(12)
 expect(row ~= nil and row.id == 12, "a Journal quest has a row, with the id other addons' hooks read")
 expect(row and row:GetHitRectInsets() < 0, "the whole box takes clicks, badge and background margins included")
 expect(row and row.Badge.atlas == "ui-hud-nameplates-levelindicator", "the level sits on Forever's nameplate level art")
+-- The map opened by the game on the quest's zone: Blizzard's own opening, called from the click, left its map this
+-- addon's until a reload (the probe's sweeps of 2026-12-24 and 28).
+F.questMaps[12] = 1436
 click(row)
-expect(F.opened == 12, "a click opens the quest's details")
+expect(F.mapOpened == 1436 and F.mapCalls == 1 and F.opened == nil,
+    "a click opens the map on the quest's zone, and not as this addon: " .. tostring(F.mapOpened) .. ", "
+        .. tostring(F.opened))
+do
+    local details = QuestMapFrame.DetailsFrame
+    details:Show()
+    details.questID, details.questMapID = 77, 1436
+    click(row)
+    expect(F.mapOpened == 1436 and not details:IsShown(), "another quest's details open on the same zone stay over it")
+    details:Show()
+    details.questID, details.questMapID = 12, 1436
+    local calls = F.mapCalls
+    click(row)
+    expect(details:IsShown() and F.mapCalls == calls + 1, "the quest's own details, open already, are closed")
+    details:Hide()
+    details.questID, details.questMapID = nil, nil
+    F.questMaps[12], F.mapOpened = nil, nil
+    click(row)
+    expect(F.mapOpened == 1436, "a quest the game puts on no zone opens the map on none: " .. tostring(F.mapOpened))
+    F.questMaps[12] = 1436
+end
 F.modifier = "QUESTWATCHTOGGLE"
 click(rowOf(12))
 F.modifier = nil
@@ -302,34 +325,34 @@ expect(shown("moved", function(line)
     return line.quest.id == 12
 end), "and leaves a moved line in its section")
 F.combat = true
-F.opened = nil
+F.mapOpened = nil
 click(rowOf(12))
-expect(F.opened == nil and #F.uiErrors > 0, "in combat, details are refused with the game's message")
+expect(F.mapOpened == nil and #F.uiErrors > 0, "in combat, details are refused with the game's message")
 F.combat = false
 -- Blizzard's map plays the reading emote as it opens, which the game refuses to an addon's click while it restricts
 -- addons, in an encounter or a PvP match, and Blizzard's chat then says an addon's action failed (the probe,
 -- 2026-12-08: four « PerformEmote() » under KaLiQuest).
 do
-    local restriction, opened, details = Enum.AddOnRestrictionType.Chat, F.opened, F.details
+    local restriction, opened, details = Enum.AddOnRestrictionType.Chat, F.mapOpened, F.details
     local mapShown, blocked = WorldMapFrame:IsShown(), #F.blocked
     F.restrictions[restriction] = 2
     WorldMapFrame:Hide()
-    F.opened, F.details = nil, nil
+    F.mapOpened, F.details = nil, nil
     click(rowOf(12))
-    expect(F.details == 12 and F.opened == nil and #F.blocked == blocked,
+    expect(F.details == 12 and F.mapOpened == nil and not WorldMapFrame:IsShown() and #F.blocked == blocked,
         "while the game restricts addons, a click opens Blizzard's quest window, not the map whose opening it "
-        .. "refuses: " .. tostring(F.details) .. " " .. tostring(F.opened) .. " " .. (#F.blocked - blocked))
+        .. "refuses: " .. tostring(F.details) .. " " .. tostring(F.mapOpened) .. " " .. (#F.blocked - blocked))
     F.details, F.lastMenu = nil, nil
     click(rowOf(12), "RightButton")
     expect(F.MenuItem("Ouvrir les détails de la quête") and not F.MenuItem("Ouvrir la carte des quêtes"),
         "and the quest's menu offers that window, not the map")
     WorldMapFrame:Show()
     click(rowOf(12))
-    expect(F.opened == 12 and F.details == nil and #F.blocked == blocked,
-        "with the map open already, the click goes to the quest in it")
+    expect(F.mapOpened == nil and F.details == 12 and #F.blocked == blocked,
+        "and with the map open already, which the game may not move for an addon then")
     F.restrictions[restriction] = nil
     WorldMapFrame:SetShown(mapShown)
-    F.opened, F.details = opened, details
+    F.mapOpened, F.details = opened, details
 end
 
 click(rowOf(12), "RightButton")
@@ -350,8 +373,9 @@ expect(row.lines[1].Text:GetText() == "Quête terminée" and row.lines[1].Dash:G
 click(row)
 expect(F.shownComplete == 12, "clicking it opens the turn-in")
 click(rowOf(12), "RightButton")
+F.mapOpened = nil
 F.MenuItem("Ouvrir la carte des quêtes").choose()
-expect(F.opened == 12, "while the menu's map entry opens the map")
+expect(F.mapOpened == 1436 and F.opened == nil, "while the menu's map entry opens the map")
 entry12.complete, entry12.isAutoComplete = nil, nil
 dataChanged()
 entry12.requiredMoney, F.money = 500, 120
@@ -365,12 +389,12 @@ F.RunTimers()
 expect(rowOf(12).shownLines == 2, "and goes once there's enough")
 entry12.requiredMoney, F.money = nil, 0
 
-local openTo = QuestMapFrame_OpenToQuestDetails
-QuestMapFrame_OpenToQuestDetails = function()
+local openTo = C_Map.OpenWorldMap
+C_Map.OpenWorldMap = function()
     error("smoke: a failing click")
 end
 click(rowOf(12))
-QuestMapFrame_OpenToQuestDetails = openTo
+C_Map.OpenWorldMap = openTo
 local caught
 for msg in pairs(KaLiQuestDevDB.errors) do
     if msg:find("smoke: a failing click", 1, true) then
@@ -1956,6 +1980,7 @@ do
     local foreign = CreateFrame("Frame", nil, recipeHeader)
     foreign:SetSize(100, 22)
     foreign:SetPoint("TOPRIGHT", recipeHeader, "TOPRIGHT", -40, 0)
+    F.Hears(ProfessionsRecipeTracker, "TRACKED_RECIPE_UPDATE")
     ns.RequestRefresh()
     F.RunTimers()
     expect(foreign:GetParent() == barOf("recipes") and recipeHeader.MinimizeButton:GetParent() == recipeHeader,
@@ -1987,13 +2012,18 @@ do
     end
     expect(F.openedRecipe == 2000, "clicking a recipe opens it")
     F.modifier = "QUESTWATCHTOGGLE"
+    F.Heard("CONTENT_TRACKING_UPDATE")
     click(entryOf("a500"))
     F.modifier = nil
     expect(#F.achievements == 0 and not entryOf("a500"), "a modified click stops tracking an achievement")
+    local heard = F.Heard("CONTENT_TRACKING_UPDATE")
+    expect(heard == "", "an achievement no longer tracked is heard by Blizzard's frames in the addon's own call: " .. heard)
     click(entryOf("r2000"), "RightButton")
     F.MenuItem("Arrêter le suivi").choose()
     F.RunTimers()
     expect(#F.recipes[false] == 0 and not barOf("recipes"), "the menu stops tracking a recipe, and an empty section goes")
+    heard = F.Heard("TRACKED_RECIPE_UPDATE")
+    expect(heard == "", "a recipe no longer tracked is heard by Blizzard's frames in the addon's own call: " .. heard)
     expect(foreign:GetParent() == recipeHeader and select(2, foreign:GetPoint()) == recipeHeader and select(4, foreign:GetPoint()) == -40,
         "and the other addon's frame goes back to the header, where it was")
     ProfessionsRecipeTracker = nil
@@ -2475,13 +2505,13 @@ expect(#db.groups == groupCount + 1 and ns.model:GroupOf(1579) == db.groups[#db.
 F.RunScript(tracker.frames.renameBox, "OnEscapePressed")
 SlashCmdList.KALIQUEST("group del " .. db.groups[#db.groups].id)
 F.RunTimers()
-F.opened = nil
+F.mapOpened = nil
 F.RunScript(rowOf(1579), "OnDragStart", "LeftButton")
 F.cursorX, F.cursorY = 50, 1000 - 5000
 F.RunScript(rowOf(1579), "OnDragStop")
 F.RunScript(rowOf(1579), "OnClick", "LeftButton")
 F.RunTimers()
-expect(not ns.model:GroupOf(1579) and F.opened == nil, "dropped outside the groups, nothing happens, not even a click")
+expect(not ns.model:GroupOf(1579) and F.mapOpened == nil, "dropped outside the groups, nothing happens, not even a click")
 F.combat = true
 errorsNow = #F.uiErrors
 F.RunScript(rowOf(1579), "OnDragStart", "LeftButton")
@@ -2559,14 +2589,14 @@ do
     local function pickedRow(id)
         return rowOf(id) ~= nil and rowOf(id).Picked:IsShown()
     end
-    F.opened = nil
+    F.mapOpened = nil
     F.ctrl = true
     click(rowOf(p1))
     click(rowOf(p2))
     click(rowOf(p3))
     click(rowOf(p3))
     F.ctrl = nil
-    expect(pickedRow(p1) and pickedRow(p2) and not pickedRow(p3) and F.opened == nil,
+    expect(pickedRow(p1) and pickedRow(p2) and not pickedRow(p3) and F.mapOpened == nil,
         "Ctrl+click picks a row and again unpicks it, opening nothing")
     expect(table.concat(ns.Rows.Picked(), ",") == p1 .. "," .. p2, "the picked quests, top to bottom")
     click(rowOf(p2), "RightButton")
@@ -2659,10 +2689,10 @@ do
     tracker.Refresh()
     local leaving = rowOf(214)
     expect(leaving and not ns.Items.Buttons()[214] and not leaving.ItemSlot:IsShown(), "a row fading out of the log keeps no item")
-    F.opened = nil
+    F.mapOpened = nil
     F.RunScript(leaving, "OnDragStart", "LeftButton")
     F.RunScript(leaving, "OnClick", "LeftButton")
-    expect(not ns.Drag.Active() and F.opened == nil, "and can't be dragged or clicked")
+    expect(not ns.Drag.Active() and F.mapOpened == nil, "and can't be dragged or clicked")
     F.RunTimers()
     table.insert(F.entries, at214, entry)
     F.Fire("QUEST_LOG_UPDATE")
@@ -3434,6 +3464,38 @@ do
     expect(limit and limit.looked == lookedBefore + 1
         and table.concat(limit.wrong, " | "):find("AddQuestWatch(4242) refused with ", 1, true),
         "a refusal under the game's 25 is named, and kept for the build")
+    -- Blizzard's frames hear what is tracked inside the call that changes it, so as the addon when it calls: its tracker
+    -- was the addon's for the session, and its first aura read in a fight stopped it (Ikar's game, 2026-12-28 10:53).
+    -- None hears the addon's own changes, everyone else does, and all of them hear the game's afterwards.
+    do
+        local WATCH = "QUEST_WATCH_LIST_CHANGED"
+        local others = 0
+        local other = CreateFrame("Frame")
+        other:RegisterEvent(WATCH)
+        other:SetScript("OnEvent", function()
+            others = others + 1
+        end)
+        F.Heard(WATCH)
+        expect(World:AddWatch(4242) == true and World:IsWatched(4242), "a quest off the game's list is put on it")
+        local heard = F.Heard(WATCH)
+        expect(heard == "", "a quest the addon tracks is heard by Blizzard's frames in the addon's own call: " .. heard)
+        expect(World:RemoveWatch(4242) == true and not World:IsWatched(4242), "and taken off it")
+        heard = F.Heard(WATCH)
+        expect(heard == "", "one it stops tracking is heard by Blizzard's frames in the addon's own call: " .. heard)
+        expect(others == 2, "another addon's frame doesn't hear what the addon tracks: " .. others)
+        C_QuestLog.AddQuestWatch = function()
+            error("refus")
+        end
+        expect(not pcall(World.AddWatch, World, 4242), "an error of the game's call is swallowed")
+        C_QuestLog.AddQuestWatch = addWatch
+        C_QuestLog.AddQuestWatch(4242)
+        C_QuestLog.RemoveQuestWatch(4242)
+        heard = F.Heard(WATCH)
+        expect(heard == "BonusObjectiveTracker 2, QuestMapFrame 2, QuestObjectiveTracker 2, WorldMapFrame 2, "
+            .. "WorldQuestObjectiveTracker 2", "Blizzard's frames no longer hear what the game tracks: " .. heard)
+        other:UnregisterEvent(WATCH)
+        F.RunTimers()
+    end
     local all, failing = ns.SelfCheck.Assumptions()
     local sum = 0
     for _, a in ipairs(all) do
@@ -4083,6 +4145,56 @@ do
     SlashCmdList.KQPROBE("taint")
     expect(#log == before + 3 and log[#log].again == 1, "a sweep with a field more, nothing written by an addon, is kept anew")
     ObjectiveTrackerFrame.smokeField = nil
+end
+
+-- The map's pins and its emptied details, which the sweep names by whose code made them.
+do
+    local mine, theirs = {}, {}
+    local function each(list)
+        return { EnumerateActive = function()
+            return pairs(list)
+        end }
+    end
+    local log = KaLiQuestProbeDB.taintLog
+    local function swept(what)
+        SlashCmdList.KQPROBE("taint")
+        for _, line in ipairs(log[#log].lines) do
+            if line:find(what, 1, true) == 1 then
+                return line
+            end
+        end
+    end
+    WorldMapFrame.pinPools = { QuestPinTemplate = each({ [mine] = true }), AreaPOIPinTemplate = each({ [theirs] = true }) }
+    F.tainted[mine] = { pinTemplate = "KaLiQuest" }
+    F.tainted[QuestMapFrame.DetailsFrame] = { questID = "KaLiHUD" }
+    local pins, details = swept("WorldMapFrame pins"), swept("QuestMapFrame.DetailsFrame")
+    expect(pins == "WorldMapFrame pins: 2 pins, made by an addon: KaLiQuest (QuestPinTemplate)",
+        "the sweep doesn't say whose the map's pins are: " .. tostring(pins))
+    expect(details == "QuestMapFrame.DetailsFrame: written by an addon: questID (KaLiHUD)",
+        "nor who emptied the map's details: " .. tostring(details))
+    WorldMapFrame.pinPools, F.tainted[QuestMapFrame.DetailsFrame] = nil, nil
+    SlashCmdList.KQPROBE("taint")
+end
+
+-- The probe's try of the game's own way to the map: what is the probe's on it a second later is the answer.
+do
+    WorldMapFrame:Hide()
+    SlashCmdList.KQPROBE("map")
+    F.RunTimers()
+    local function answer()
+        local c = KaLiQuestProbeDB.checks.map
+        return c and c.ok ~= false and c.lines[#c.lines] or "no answer: " .. tostring(c and c.lines[#c.lines])
+    end
+    expect(F.mapOpened == 1415 and answer() == "answer: opened clean",
+        "the probe's try of the map doesn't open it, or finds it written: " .. answer())
+    WorldMapFrame:Hide()
+    F.tainted[WorldMapFrame] = { mapID = "KaLiQuest_Probe" }
+    SlashCmdList.KQPROBE("map")
+    F.RunTimers()
+    expect(answer() == "answer: opened as the addon", "a map opened as the addon isn't told: " .. answer())
+    F.tainted[WorldMapFrame] = nil
+    WorldMapFrame:Hide()
+    WorldMapFrame.mapID = nil
 end
 
 -- A nan that reached the options, as the game's Lua lets one through, isn't written: the file would no longer read.

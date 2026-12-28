@@ -787,7 +787,8 @@ function GetFramerate()
 end
 function GetUnitSpeed()
     if F.speedSecret then
-        return F.SECRET, F.SECRET, F.SECRET, F.SECRET
+        local hidden = F.Secret("number")
+        return hidden, hidden, hidden, hidden
     end
     return F.speed or 7, 7, 0, 4.72
 end
@@ -2027,7 +2028,7 @@ local function stat(...)
         local n = select("#", ...)
         local out = {}
         for i = 1, n do
-            out[i] = F.SECRET
+            out[i] = F.Secret(type((select(i, ...))))
         end
         return unpack(out, 1, n)
     end
@@ -2911,7 +2912,17 @@ C_GuildInfo = C_GuildInfo or {}
 C_GuildInfo.GuildRoster = function()
     F.rosterAsked = (F.rosterAsked or 0) + 1
 end
+-- (restricted, its docs say, and not when: refused here in a fight, under any restriction, and always with
+-- F.motdRefused; a refusal is no error, only the event that blames the addon, as in a player's game on 2026-12-27)
 C_GuildInfo.GetMOTD = function()
+    local refused = F.motdRefused or F.combat
+    for _, state in pairs(F.restrictions) do
+        refused = refused or state > 0
+    end
+    if refused then
+        F.Blocked("UNKNOWN()")
+        return
+    end
     return F.guild and F.guild.motd or ""
 end
 function ToggleGuildFrame()

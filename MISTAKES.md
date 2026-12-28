@@ -30,6 +30,72 @@ What went wrong in the addons, why nothing said so, and what says so now. Kept s
 
 ## The entries
 
+### 2026-12-28 · What the addon tracks heard by Blizzard's tracker as the addon
+The game sends QUEST_WATCH_LIST_CHANGED, TRACKED_RECIPE_UPDATE and CONTENT_TRACKING_UPDATE inside the call that causes
+them, so Blizzard's frames answered KaLi Quest's own tracking as KaLi Quest. Ten quests put in groups at 10:44 to
+10:46 left Blizzard's tracker the addon's for the session, and at 10:53:02, at a level-up, its aura read failed
+(« Auras cannot be accessed when secret while tainted by 'KaLiQuest' »): it stops updating till a reload. Blizzard's
+sections, its map and the map's quest list don't hear the events of the addon's own calls any more. The map opened by
+a click on a quest ran as the addon too, and the one KaLi HUD's zone and coordinates open: the game opens both now
+(`C_Map.OpenWorldMap`), which `/kqprobe map` saw come clean.
+- Found: The probe: its sweeps and the game's log, read on 2026-12-28. Missed: the README said « No taint » and I had
+  told Ikar so after two sessions with two quests tracked; the fake game sent the quests' event to no frame of
+  Blizzard's, and nothing at all when a recipe or an achievement was no longer tracked.
+- Kind: guard. Guard: `taint 12-28: Blizzard's frames hear the quest the addon tracks`,
+  `taint 12-28: Blizzard's frames hear the quest the addon stops tracking`,
+  `taint 12-28: Blizzard's frames hear the recipe the addon stops tracking`,
+  `taint 12-28: Blizzard's frames hear the achievement the addon stops tracking`,
+  `taint 12-28: the map hears what the addon tracks`, `menus: the map opened as the addon`,
+  `map: opened as the addon`.
+
+### 2026-12-28 · A retired attribute's line shown beside the one in its place
+KaLi HUD 0.9.4 gave the bonuses against a kind of creature two lines, the attack power's and the spells', and retired
+the one line of 0.9.2 and 0.9.3. A locked folder is cleared at each login of what the code no longer puts in it, by the
+hub's list, which leaves out what the character doesn't have then: no bonus against humanoids at login, so the old line
+kept its place, and came back with the new one once a cloak gave the bonus (« Humanoïdes » twice). The clearing goes
+by the saved places now.
+- Found: Ikar, in game ("why do I have humanboide buff duplicated ?"). Missed: the old lines were tested alone, under
+  their own names, never left in the folder; the hit's, the crit's and the haste's, always there, had gone as meant.
+- Kind: case. Guard: `folders: what an earlier build left in a locked one stays while the character doesn't have it`,
+  `folders: a retired line on the bar taken off it at a login`.
+
+### 2026-12-28 · The guild's message asked of a function the game refuses to addons
+KaLi HUD read the guild's message of the day with `C_GuildInfo.GetMOTD` at login and at each of the roster's events.
+The game's docs mark it restricted, without saying when; refused, it gives no error, blames the addon (« KaLiHUD tried
+to use the protected function "UNKNOWN()" ») and the item showed « — ». The text is now the game's own event's; the
+function is asked only until that has come, never in a fight nor under a restriction, and no more once refused.
+The first fix, read again before its release, still asked at any member's change, kept a message once out of date and
+told one it didn't know as « Aucun message ».
+- Found: A player, by an error addon's report of 2026-12-27. Missed: the design notes had « readable (its docs mark it
+  restricted) » to see in play since 2026-11-16, and no character of Ikar's is in a guild: it never ran, and nothing
+  said the question was still open.
+- Kind: case. Guard: `guild: its message asked for while the game restricts addons`,
+  `guild: its message asked for again once refused`, `guild: its message not taken from the game's event`,
+  `guild: any member's change forgets the message`, `guild: an old message told once a new one can't be known`,
+  `guild: a message not known told as none`.
+
+### 2026-12-28 · A tooltip's id used as a key while the game hides it
+KaLi Recipe checked a tooltip's id with `type(id) == "number"` and looked it up in its recipes: hidden, it is still a
+number to `type()`, and an error as a table's key. One error, a spell hovered in a fight; an item's id and a trainer's
+service had the same. Each is read through `ns.Plain` now.
+- Found: The probe: the error Ikar's game kept on 2026-12-24, read on 2026-12-28. Missed: the fake game's hidden value
+  is a table to `type()`, so a check of a number never let one by. The three suites, run once with hidden values
+  numbers then texts to `type()`, found no other. The fake's hidden values say the type of what they hide since.
+- Kind: guard. Guard: `tooltips: a hidden spell's id looked up`, `tooltips: a hidden item's id looked up`,
+  `trainer: a hidden service's id looked up`.
+
+### 2026-12-21 · The friend icon in the place of a slot's count, in Baganator's bags
+Baganator shows one widget per corner of a slot, the first of the corner's list with something to show, and KaLi
+Recipe's friend icon went in ahead of the count, bottom right. No recipe stacks, but Baganator's category view groups
+identical items under one count: two of a recipe another character holds too showed the icon and no number. With a
+count the number keeps its corner, and the icon goes to the slot's bottom left, by a widget of its own. The first fix
+had the state's widget draw it there, which covered a count the player had moved to that corner.
+- Found: Ikar, in game ("alt icon conflict with numbers"). Missed: the tests had no Baganator at all, so its corners
+  were never played; and « no recipe stacks » was taken for « no recipe's slot has a number ».
+- Kind: case. Guard: `Baganator: the friend icon in the count's place on a grouped slot`,
+  `Baganator: the friend icon not drawn beside a slot's count`,
+  `Baganator: the friend icon in the place of a count the player moved`.
+
 ### 2026-12-21 · A release could go out over failing tests
 Publishing checked the package and nothing else: neither `tools/release.py` nor the workflow ran the suite, and a tag
 pushed over failing tests would have published them. None did. The dry run now runs the whole suite and stops where it
@@ -238,7 +304,7 @@ addons; Blizzard's chat then says an addon's action failed, once a session. KaLi
   what else was forgotten. Missed: after play, only the HUD's records were read; the design's risk 15 named the calls in
   and out of a fight, not under the game's other restrictions; the fake opened the map whatever the game restricted.
 - Kind: unasked. Guard: `menus: a click opens the map while the game restricts addons`, `menus: the quest's menu offers
-  the map while the game restricts addons`, `menus: a map already open not gone to while the game restricts addons`,
+  the map while the game restricts addons`,
   `map: opened from the bar while the game restricts addons`.
 
 ### 2026-12-20 · A timed quest's time hidden with Blizzard's tracker

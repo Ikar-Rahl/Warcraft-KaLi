@@ -491,3 +491,31 @@ Potion...) Blizzard corrected live, in the client's hotfixes alone, which no tab
 - In play, 2026-12-21 (Ikar: "done"): `/kr test` passes, 81 of 81 on build 71542; the API check's 290 with none
   failing; no error kept. The probe at login: the game answered for all 1,289 recipes noted, none otherwise than the
   data. Forgetting a character wasn't tried.
+
+**Baganator's count, 2026-12-21.** Ikar: "kali receipe bug, alt icon conflict with numbers", and, asked where: the
+friend icon in the place of the item count, in Baganator's bags. Baganator shows one widget per corner of a slot, the
+first of the corner's list with something to show (its `ItemViewCommon/ItemButton.lua`, version 877), and a slot's count
+is one of them, « quantity ». The addon's two widgets go in at the head of their corners: the state's top left, the
+friend icon's bottom right, ahead of the count. No recipe stacks (the game's item table: a stack of 1 and a vendor's
+count of 1 for each), so the icon and a number never met in the game's own bags. But Baganator's category view groups
+identical items under one count (« Group identical items », its default, and Ikar's setting): two of a recipe another
+character holds too showed the friend icon and no number.
+- **With a count, the number keeps its corner.** The friend icon's widget shows nothing then, whatever the corners'
+  order, and a second one, `kalirecipe_alt_counted`, shows it at the slot's bottom left (`UI/Markers.lua`), as long as
+  the first is among the player's corners. Each gives way to a count in its own corner, wherever the player has put
+  either (`Baganator.API.GetCurrentCornerForWidget`). Until 2026-12-28 the state's widget drew it, over a count moved
+  to that corner, and in the place of Baganator's own mark.
+- Held: a fake of Baganator's corners, which the tests never had (`recipe/tools/lua/fakewow_recipe.lua`), a smoke
+  block, the breaks « Baganator ».
+- Of the same family, read in the code and left as they are (Ikar was asked about each and named the count alone):
+  - the state's widget goes in ahead of Baganator's item level, top left: on crafted gear the profession's icon shows
+    and the level doesn't. The corners' order is the player's, in Baganator's settings;
+  - at a vendor, the state's mark is drawn where the game writes a limited stock, « (1) », top left. Not seen in game;
+  - in the game's own slots the friend icon is where a count would be written, and no recipe has one.
+- Not seen in game yet.
+
+**A hidden id, 2026-12-28.** The one error in Ikar's records since 0.9.6 (2026-12-24 09:42:12, in a fight): a hovered
+spell's tooltip whose id the game hid, looked up in `ns.RECIPES`: "attempted to index a table that cannot be indexed
+with secret keys". `type()` says « number » of a hidden number, so the check before it let it by. An item's id
+(`UI/Tooltips.lua`) and a trainer's service's (`Core/Scan.lua`) had the same; the three go through `ns.Plain`, and the
+tooltip gets no line then. Held: a smoke block, where `type()` and the tables answer as the game's do, and three breaks.

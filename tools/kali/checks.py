@@ -370,6 +370,11 @@ def on_event_body(code, strings, frame):
     return None
 
 
+# Registrations that are Blizzard's own, given back to its frames as they were: Blizzard's handlers read those payloads,
+# none of the addon's. The file, and the name the event is read from there.
+GIVEN_BACK = {("KaLiQuest/UI/Host.lua", "deaf")}
+
+
 def hidden_payload_problems(sources):
     """Every frame told to send an event whose payload the game may hide (game.secret_events: UNIT_AURA's, hidden as
     a fight starts, was a player's error of 2026-12-06), or one named only at run time, hands the payload on through
@@ -384,6 +389,8 @@ def hidden_payload_problems(sources):
         for m in REGISTERS.finditer(code):
             event = strings[int(m.group(1))] if m.group(1) is not None else None
             if event is not None and event not in events:
+                continue
+            if event is None and any(path.as_posix().endswith(f) and m.group(2) == name for f, name in GIVEN_BACK):
                 continue
             looked += 1
             frame = re.search(r"([A-Za-z_][\w.]*)$", code[:m.start()])

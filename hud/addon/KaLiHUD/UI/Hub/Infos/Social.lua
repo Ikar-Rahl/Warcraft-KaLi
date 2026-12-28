@@ -52,10 +52,43 @@ end
 
 local GUILD, MOTD = "KaLiHUD_Guild", "KaLiHUD_GuildMotd"
 
--- Its message of the day, as the guild's window reads it.
-local function guildMotd()
-    local motd = ns.Plain(ns.Call(C_GuildInfo.GetMOTD))
-    return type(motd) == "string" and motd or ""
+-- Its message of the day. The game's docs say C_GuildInfo.GetMOTD is restricted, not when, and a refusal is no error
+-- ns.Call could catch: the game blames the addon (a player's report of 2026-12-27: "KaLiHUD tried to use the protected
+-- function UNKNOWN()"). So the game's own event brings the text; the function is asked only while the event hasn't (it
+-- may have come before a reload) and the player looks (`seen`), never in a fight nor under one of the game's
+-- restrictions, and no more of the session once refused. Meanwhile the last text stands; once refused, a text the
+-- addon can't know (nil) isn't told as an old one, nor as none.
+local motd, motdKnown, asking, refused = nil, false, false, false
+local function guildMotd(seen)
+    if seen and not (motdKnown or refused or InCombatLockdown()) and #ns.Debug.Restrictions() == 0 then
+        asking = true
+        local text = ns.Plain(ns.Call(C_GuildInfo.GetMOTD))
+        asking = false
+        if type(text) == "string" then
+            motd, motdKnown = text, true
+        end
+    end
+    if refused and not motdKnown then
+        return nil
+    end
+    return motd
+end
+-- (nil: hidden by the game, the chat restricted; asked for once it no longer is)
+ns.On("GUILD_MOTD", function(_, text)
+    motdKnown = type(text) == "string"
+    motd = motdKnown and text or motd
+end)
+-- (sent for any member's change, other players' too: only a guild left forgets its message)
+ns.On("PLAYER_GUILD_UPDATE", function()
+    if not IsInGuild() then
+        motd, motdKnown = nil, false
+    end
+end)
+-- (sent during the refused call itself: SynchronousEvent)
+for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+    ns.On(event, function()
+        refused = refused or asking
+    end)
 end
 
 -- Its members online: { name, label, level, zone, class }, and how many in all; with `counted`, how many online alone,
@@ -123,8 +156,8 @@ Hub.Add(MOTD, {
     label = ns.G("GUILD_MOTD_LABEL", "Message of the Day"),
     OnTooltipShow = function(tooltip)
         Infos.Title(tooltip, ns.G("GUILD_MOTD_LABEL", "Message of the Day"))
-        local motd = IsInGuild() and guildMotd() or ""
-        Infos.Text(tooltip, motd ~= "" and motd or L.MOTD_NONE)
+        local text = not IsInGuild() and "" or guildMotd(true)
+        Infos.Text(tooltip, not text and L.MOTD_UNKNOWN or text ~= "" and text or L.MOTD_NONE)
         Infos.Hint(tooltip, L.HINT_GUILD)
     end,
     OnClick = Infos.Opener(function()
@@ -134,8 +167,9 @@ Hub.Add(MOTD, {
 
 local function updateGuild()
     Hub.Set(GUILD, "text", IsInGuild() and tostring((guildOnline(true))) or "—")
-    local motd = IsInGuild() and guildMotd() or ""
-    Hub.Set(MOTD, "text", motd ~= "" and letters(motd, MOTD_LETTERS) or "—")
+    local b = ns.HubButtons.Get(MOTD)
+    local text = IsInGuild() and guildMotd(b and b:IsVisible()) or ""
+    Hub.Set(MOTD, "text", text ~= "" and letters(text, MOTD_LETTERS) or "—")
 end
 
 -- The roster asked of the server at login and every minute or so (the game answers at its own pace).

@@ -184,9 +184,10 @@ end
 -- name among the trainer's profession's recipes.
 function Scan.TrainerSpell(i, name, skill)
     local data = ns.Call(C_TooltipInfo and C_TooltipInfo.GetTrainerService, i)
-    if data and type(data.id) == "number" then
+    local id = data and ns.Plain(data.id)
+    if type(id) == "number" then
         -- A spell that isn't a recipe: the profession's next rank, a gathering skill.
-        return ns.RECIPES[data.id] and data.id or nil, ns.RECIPES[data.id] and "tooltip" or "other"
+        return ns.RECIPES[id] and id or nil, ns.RECIPES[id] and "tooltip" or "other"
     end
     local item = Game.ItemFromLink(ns.Call(GetTrainerServiceItemLink, i))
     local makers = item and ns.book:SpellsMaking(item)
