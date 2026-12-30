@@ -52,6 +52,10 @@ do
         "a debuff's stacks that leave no armour: a rest is said beside them")
     expect(row and type(row.worth) == "number" and row.worth == row.worth and row.worth < -100 and row.worth > -1e6,
         "what a debuff that leaves nothing takes isn't all there was: " .. tostring(row and row.worth))
+    -- (nothing left of it, never less than nothing: what a piece tried adds would be taken off)
+    local _, tally = Shared.tallyWith(stat("ARMOR"), nil)
+    expect(tally and tally.whole == 0, "stacks past all of the armour leave less than nothing of it: "
+        .. tostring(tally and tally.whole))
     -- (held against one line less than three stacks are, which leave a tenth: of the armour nothing can be told)
     local held = {}
     Measure.heard = function(_, _, n) held[#held + 1] = n or 0 end
@@ -135,12 +139,39 @@ do
     readAnew()
 end
 
--- a haste of nothing, lowered by a tenth: -10 %; a parry one has no weapon for stays 0 whatever is tried
+-- a heal of a share of the most health (3 % every 4 s), stamina tried: no source of the regeneration changes, its line
+-- does, by the most health alone
+do
+    F.auras.HELPFUL[1] = { name = "Endurance corrompue", spellId = 18790, icon = 1, applications = 0,
+        auraInstanceID = 79 }
+    tries = tries + 1
+    ns.EFFECTS[tries] = "1,1;29:2:0:0:100"
+    readAnew()
+    Tried.NewPass()
+    local what, s = { uses = { tries }, name = "Essai", icon = 136000 }, stat("HEALTH_REGEN")
+    local tried = Tried.With(what)
+    local line = Stats.RegenLineWould(s, tried, Shared.wouldBe(s, what, tried))
+    F.auras.HELPFUL[1] = nil
+    readAnew()
+    expect(line, "a heal of the most health, stamina tried: the regeneration's line said the same")
+end
+
+-- a haste of nothing, the time between two attacks a tenth longer: 100 for 110, -9.09 %, and with a quarter longer
+-- -20 % (Transi, the probe 2026-12-29: -20 at a haste of 0, -8 beside 15 %, where the card said -25); a parry one has
+-- no weapon for stays 0 whatever is tried
 do
     local haste, parry = GetMeleeHaste, GetParryChance
     GetMeleeHaste, GetParryChance = function() return 0 end, function() return 0 end
     local slowed, raised = would("MELEE_HASTE", "1,1;193:0:0:0:-10"), would("PARRY", "1,1;47:0:0:0:5")
-    expect(slowed and math.abs(slowed + 10) < 1e-6, "a haste tried is held at 0: " .. tostring(slowed))
+    expect(slowed and math.abs(slowed + 100 / 11) < 1e-6, "a haste tried is held at 0, or its slower attacks counted as"
+        .. " points: " .. tostring(slowed))
+    local quarter = would("MELEE_HASTE", "1,1;319:0:0:0:-25")
+    GetMeleeHaste = function() return 15 end
+    readAnew()
+    local beside = would("MELEE_HASTE", "1,1;319:0:0:0:-25")
+    expect(quarter and math.abs(quarter + 20) < 1e-6 and beside and math.abs(beside + 8) < 1e-6,
+        "attacks a quarter slower aren't -20 % of haste, -8 beside 15: " .. tostring(quarter) .. ", "
+        .. tostring(beside))
     expect((raised or 0) == 0, "a chance one doesn't have is raised by what is tried: " .. tostring(raised))
     GetMeleeHaste, GetParryChance = haste, parry
     readAnew()

@@ -5229,8 +5229,9 @@ deliberate break (« review 12-21 » in `tools/breaks/hud.py`); the mistakes are
   « Autres 1 » at nine levels. The point is taken once all that gives it is named (`settle`, asked by `sourcesOf`),
   of what is tried too, by its own sum.
 - **A critical strike with a skill the card can't read** (`Tried.UnreadSkill`). With nothing to shoot with the game
-  counts a skill of 1 against the level's five a level, 0.04 % a point as any weapon's (`NO_RANGED`): named for the
-  classes whose own share was read with it, the paladin's so far, and left with the class's share for the others.
+  counts a skill of 1 (the fists' own, see 2026-12-30) against the level's five a level, 0.04 % a point as any weapon's
+  (`NO_RANGED`): named for the classes whose own share was read with it, the paladin's so far, and left with the class's
+  share for the others.
   With a fishing pole in the main hand the melee's follows the fishing skill late and in part (`POLE_SKILL`): the
   skill's share isn't said apart from the class's. What is left is never « Erreur de l'add-on » there: it had been,
   -1.26 for the ranged at level 10 and -0.22 for the melee with a pole in hand.
@@ -5309,3 +5310,31 @@ level 13: the data has 8 a level of its caster and a stack, so 104 is a level 14
 game gives no figure, and neither the words nor the records say who cast it. The probe keeps the caster's level with an
 aura's change from now on (`caster`); if the figures follow it, the card can count them. The records' reader no longer
 calls wrong a talent that moves nothing of the sheet (Redoubt, Spiritual Focus).
+
+**A poison on the stealth, slower attacks, the fists' skill, 2026-12-30.** Ikar: "toucher de zanzil show nothing in camo
+stat, why is that ?" Asked with it, the records had three gaps more, two of them rules of ours.
+- **The stealth**: 9991 is -15 agility (29) and -50 of kind 16, the stealth's own spells' kind. The generator left 16
+  out whole. What is below 0 of it is written as the stealth's level (154) now, `make_effects.py`'s `kind_of`: 9991 and
+  2425 (« Repéré », -100). One scale: the stealth's spells give 5 points a level, and 154's words say 5 points are a
+  level, so -50 is ten. From the data alone: the game gives no figure of the stealth.
+- **The whole of it** (Ikar, the same day: "why can't we just show total camo level ? instead of just a -50"): for a
+  rogue or a druid, the line is the ability's own points at the character's level (`ns.STEALTHS`, each rank's in
+  `EFFECTS` as kind 16: 5 a level to its last level), hidden or not, and its changes; green or red beside the ability's
+  own, as an attribute. Of the ranks known, the one that gives the most (`Tried.Stealth`); while one is on, the aura's
+  own points in its place. In points still (Ikar, 2026-11-26), the level it comes to on its card. Every other class
+  keeps the changes alone, signed, a night elf's Shadowmeld on or not (Ikar, the same day: "no need for night elves.").
+  The druids' Feral Instinct adds to Prowl's own points (a flat modifier of the spell, 107, where the rogues' talent is
+  a 154): `ns.STEALTH_ADDS`, a row of its own, taken out of the aura's row while prowling (`Tried.AddStealth`), so the
+  total is the same both ways. That the aura's points hold it is the original server's way, not read in play yet. A
+  fight hides the auras: the line stays, unread, as before. Not known: how the server counts Vanish beside the Stealth
+  for its ten seconds (added here, as the original server's sum).
+- **Slower attacks**: Transi (6136, 319 at -25) took the melee's haste from 0 to -20 and from 15 to -8: 100 for 125. A
+  source of haste below 0 is what is left of it (`SOURCES.HASTE.slows`), for every kind of it; read on the melee's (319)
+  alone, the others by their words, « increased by ». The speed's slows are shares already (Transi's -30: 4.9 of 7).
+- **Nothing to shoot with**: the ranged critical strike counts the fists' skill (`NO_RANGED`, the skill line 162), read
+  at 1 and 2 on a paladin and 82 on a shaman, whose own share is then its melee's 1.7. The states made before
+  2026-12-16 (`made`) hold no figure of the game's there and prove nothing: the mage's stays asked.
+- Left: disarmed, the melee's critical strike follows the fists' skill too (-3.64 at 95 less 4 or so of it, 6713), a few
+  seconds in a fight: said here, not on the card. An armor of 160 more, then less, for two seconds: an aura of Devotion
+  swapped, the game's figure an event behind.
+- Not seen in game yet.

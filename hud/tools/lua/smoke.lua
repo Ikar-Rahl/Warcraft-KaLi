@@ -4019,14 +4019,14 @@ do
             return 15
         end
         ok, t = has("SPELL_HASTE", "Berserker", Color("+" .. ns.Format.Percent(0.1), GOOD),
-            "Malédiction des langages", Color("-" .. ns.Format.Percent(0.5), BAD),
+            "Malédiction des langages", Color("-" .. ns.Format.PercentOf(100 / 3), BAD),
             L.STAT_SOURCES .. " (" .. ns.G("SPELLS", "Spells") .. ")")
         expect(ok and not t:find(ns.Format.Percent(0.2), 1, true),
             "the spells' haste doesn't name what changes it alone: " .. t)
         -- what the haste gives, the sheet's own words, its kind's in the card's right column, the spells' casting
         -- speed 15 % ("haste has no description"; each kind its own line since 2026-11-30, no figure of the others);
-        -- and no rest beside its sources, the haste's changes multiplying, not adding up (a curse's -50 % had left
-        -- « Autres +55 % »)
+        -- and no rest beside its sources, the haste's changes multiplying, not adding up (a curse beside a buff had
+        -- left « Autres +55 % »)
         local _, columns = ns.StatCard.Lines()
         expect(table.concat(columns, " ") == "sources effects" and t:find(L.STAT_EFFECTS, 1, true)
             and not t:find(L.STAT_OTHER, 1, true)

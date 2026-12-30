@@ -40,21 +40,21 @@ ns.RULES = {
     -- level read: named without its question where the leftover is it, to the hundredth, and asked where it isn't (so a
     -- figure of this table the game doesn't say is never shown). The dodge's and the melee critical strike's (`m` the
     -- melee's channel) the same, the original game's: the shaman's 1.7 % and the mage's 3.2 % read in play, the others'
-    -- till one is. The ranged's (`r`) where it was read with nothing to shoot with (NO_RANGED): the paladin's, its
-    -- melee's own at nine levels.
-    CLASS_PART = { classes = { SHAMAN = { DODGE = 1.7, m = 1.7 }, MAGE = { DODGE = 3.2, m = 3.2 },
+    -- till one is. The ranged's (`r`) where it was read with nothing to shoot with (NO_RANGED): the paladin's and
+    -- the shaman's, each its melee's own.
+    CLASS_PART = { classes = { SHAMAN = { DODGE = 1.7, m = 1.7, r = 1.7 }, MAGE = { DODGE = 3.2, m = 3.2 },
         PRIEST = { DODGE = 3, m = 3 }, WARLOCK = { DODGE = 2, m = 2 }, DRUID = { DODGE = 0.9, m = 0.9 },
         PALADIN = { DODGE = 0.7, m = 0.7, r = 0.7 } }, known = "measured",
         from = "Ikar's cards of a shaman at levels 26 to 28, 2026-11-23 to 27; the probe, the shaman at 28 to 30, "
             .. "the mage at 1 to 10 and the paladin at 1 to 10; the others the original game's, wowsims/forever's "
             .. "ClassBaseDodge the same" },
-    -- The ranged critical strike of a character with nothing to shoot with: the game counts a skill of 1 there against
-    -- the level's five a level, 0.04 % a point as any weapon's (a dwarf paladin's at levels 1 to 6 and 8 to 10, the
-    -- probe 2026-12-20: its figure less its agility's is 0.74 less 0.2 a level, where the card had said « Paladin
-    -- 0.54 ? » at level 1 and « Erreur de l'add-on » from level 4). Named for the classes whose own share was read with
-    -- it (CLASS_PART's `r`) alone: a shaman's at 30, a totem in the slot, answers a skill of 82, which nothing read
-    -- explains (its fists' skill wasn't kept: a state keeps it since, State.lua); the others' is left with their share.
-    NO_RANGED = { skill = 1, known = "measured", from = "the probe, 2026-12-20: a paladin's nine levels" },
+    -- The ranged critical strike of a character with nothing to shoot with: the game counts the fists' skill there (its
+    -- skill line) against the level's five a level, 0.04 % a point as any weapon's. Read to the hundredth on a paladin
+    -- whose fists' skill was 1 at levels 1 to 19, then 2, and on a shaman whose own was 82, at 30 and 31, a totem in
+    -- the slot (a flat 1 had been taken for the rule from the paladin's alone, till 2026-12-30: « ? » at its 2). Named
+    -- for the classes whose own share was read with it (CLASS_PART's `r`) alone: the others' is left with their share.
+    NO_RANGED = { 162, known = "measured",
+        from = "the probe, 2026-12-20 to 29: a paladin's at levels 1 to 20, a shaman's" },
     -- A fishing pole in the main hand: the melee's critical strike follows the fishing skill late and in part (the
     -- same paladin at 10, the probe 2026-12-20: a figure that answered a skill of 34 at 34, of 26 once a lure added 25
     -- to it, of 52 at 52 and still at 75, of 34 again as a world buff came at 52). What is measured is that it

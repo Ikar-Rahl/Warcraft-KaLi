@@ -28,7 +28,7 @@ from kali.kept import files, kept, stamps  # noqa: E402
 SHARES = {80, 137, 166, 167, 598, 580, 101, 142, 466, 268, 79, 174, 175, 317, 136, 133, 178, 319, 9, 140, 557, 192, 342,
           65, 216, 193, 110, 88, 272, 31, 129, 171, 32, 130, 172, 58, 33, 118, 87, 10, 134, 116, 280}
 KINDS = SHARES | {29, 99, 124, 674, 22, 83, 30, 98, 13, 135, 34, 230, 250, 35, 418, 54, 55, 52, 57, 290, 49, 47, 51, 189,
-                  85, 161, 274, 240, 123, 115, 14, 15, 154, 17, 102, 131, 180}
+                  85, 161, 274, 240, 123, 115, 14, 15, 16, 154, 17, 102, 131, 180}
 LEAST_SHARE, MOST_SHARE, MOST_POINTS = -90, 1000, 3000
 # Spirit Weapons turns over with Rockbiter in hand (the scenario `lines`); Judgement's share, its misc of no school.
 BY_HAND = {16268, 428490}
@@ -203,7 +203,8 @@ def talents_of(wanted):
 
 
 def raw():
-    """{"spells", "items", "enchants", "sets", "talents", "passives"}: the tables' own rows."""
+    """{"spells", "items", "enchants", "sets", "talents", "passives", "stealths"}: the tables' own rows; the stealths
+    each with the classes that learn it, their mask."""
     wanted = {s for s in effects()[0] if dealt(s)}
     sets, talents = sets_of(wanted), talents_of(wanted)
     taught = {int(r["SpellID"] or 0) for r in game.rows("TraitDefinition")} | {
@@ -211,7 +212,10 @@ def raw():
     return {"spells": spells_of(wanted), "items": items_of(wanted, sets), "enchants": enchants_of(wanted), "sets": sets,
             "talents": talents, "passives": sorted({
                 int(r["Spell"]) for r in table("SkillLineAbility")
-                if int(r["Spell"]) in wanted and game.attributes().get(int(r["Spell"]), 0) & PASSIVE} - taught)}
+                if int(r["Spell"]) in wanted and game.attributes().get(int(r["Spell"]), 0) & PASSIVE} - taught),
+            "stealths": sorted((int(r["Spell"]), int(r["ClassMask"] or 0)) for r in table("SkillLineAbility")
+                               if int(r["Spell"]) in wanted and int(r["ClassMask"] or 0)
+                               and any(e[0] == 16 for e in effects()[0][int(r["Spell"])]))}
 
 
 def lua(v):

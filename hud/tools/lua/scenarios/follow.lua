@@ -931,6 +931,117 @@ F.RunTimers()
 expect(learnt and not inFolder("STEALTH"), "a talent's stealth doesn't show its line once learnt, or stays once gone")
 expect(stealthCard:find(ns.L.STAT_STEALTH_LEVEL, 1, true), "the stealth's card doesn't say 5 points make a level: "
     .. stealthCard)
+-- a poison that lowers it by the stealth's own kind of effect, 16 (Ikar 2026-12-30: "toucher de zanzil show nothing in
+-- camo stat"): its line shows, its 50 points less named on the card, alone for a character that can't take the stealth
+do
+    local list = F.auras.HARMFUL
+    list[#list + 1] = { name = "Toucher de Zanzil", spellId = 9991, icon = 1, applications = 0, auraInstanceID = 9402,
+        isHarmful = true, isFromPlayerOrPlayerPet = false }
+    refresh()
+    local poisoned = inFolder("STEALTH")
+    local lines = poisoned and card("STEALTH") or ""
+    list[#list] = nil
+    refresh()
+    expect(poisoned and lines:find("Toucher de Zanzil", 1, true) and lines:find(ns.StatsShared.number(-50), 1, true),
+        "a poison's 50 points of stealth less aren't on the stealth's line and card: " .. lines)
+    expect(not inFolder("STEALTH"), "the stealth's line stays once the poison is gone")
+end
+-- the whole stealth of a character that can take it (Ikar 2026-12-30: "why can't we just show total camo level ?
+-- instead of just a -50"): its best rank's points at its level, whether it is on or not, never both; red once
+-- something takes some off, green once something adds some; the level it comes to on the card
+do
+    local BAD, GOOD, number = ns.Infos.BAD, ns.Infos.GOOD, ns.StatsShared.number
+    local unitLevel, level = UnitLevel, 23
+    UnitLevel = function()
+        return level
+    end
+    local function learn(...)
+        F.known[1784], F.known[1785] = ...
+        F.Fire("SPELLS_CHANGED")
+        F.RunTimers()
+    end
+    local function said()
+        return inFolder("STEALTH") and raw("STEALTH"):gsub("^" .. ns.L.STAT_STEALTH .. " ", "") or "no line"
+    end
+    local function on(list, aura)
+        list[#list + 1] = aura
+        aura.icon, aura.applications = 1, 0
+        refresh()
+        local line, lines = said(), card("STEALTH")
+        list[#list] = nil
+        refresh()
+        return line, lines
+    end
+    local seen, want = {}, {}
+    local function check(what, line, text)
+        seen[#seen + 1], want[#want + 1] = what .. ": " .. line, what .. ": " .. text
+    end
+    learn(true, nil)
+    check("the first rank, past its last level", said(), number(95))
+    learn(true, true)
+    check("the second rank", said(), number(115))
+    local whole, kept = card("STEALTH"), table.concat(ns.Stats.ReadState().known, " ")
+    local line, lines = on(F.auras.HARMFUL, { name = "Toucher de Zanzil", spellId = 9991, auraInstanceID = 9404,
+        isHarmful = true, isFromPlayerOrPlayerPet = false })
+    check("poisoned", line, ns.Infos.Color(number(65), BAD))
+    check("hidden", (on(F.auras.HELPFUL, { name = "Camouflage", spellId = 1785, auraInstanceID = 9405,
+        points = { 0, 115, -40 } })), number(115))
+    check("with a bonus", (on(F.auras.HELPFUL, { name = "Camouflage 05", spellId = 1293068, auraInstanceID = 9406 })),
+        ns.Infos.Color(number(120), GOOD))
+    local function reach(to)
+        level = to
+        F.Fire("PLAYER_LEVEL_UP", to)
+        F.RunTimers()
+    end
+    reach(24)
+    check("a level more", said(), number(120))
+    -- (a druid's Feral Instinct, 2 of 3, on Prowl itself: the same total prowling, whose aura holds it, and not; and
+    -- its next rank tried, 5 more either way. The review of 2026-12-30)
+    learn(nil, nil)
+    F.known[5215], F.talents[#F.talents + 1] = true, { spell = 16947, rank = 2, ranks = 3 }
+    F.Fire("CHARACTER_POINTS_CHANGED")
+    learn(nil, nil)
+    local prowl = { name = "Rôder", spellId = 5215, icon = 1, applications = 0, auraInstanceID = 9408,
+        points = { 130, -40 } }
+    for _, what in ipairs({ "able to prowl", "prowling" }) do
+        F.auras.HELPFUL[#F.auras.HELPFUL + 1] = what == "prowling" and prowl or nil
+        refresh()
+        check(what, said(), ns.Infos.Color(number(130), GOOD))
+        local rows = card("STEALTH")
+        check(what .. ", its card", tostring(rows:find(number(120), 1, true) ~= nil
+            and rows:find("+" .. number(10), 1, true) ~= nil), "true")
+        F.Hover("Spell", { id = 16947 })
+        F.RunTimers()
+        check(what .. ", a rank more", text("STEALTH"):gsub("^.- |", "|"), BLUE .. number(135) .. "|r")
+        gone()
+    end
+    F.auras.HELPFUL[#F.auras.HELPFUL], F.talents[#F.talents], F.known[5215] = nil, nil, nil
+    F.Fire("CHARACTER_POINTS_CHANGED")
+    learn(nil, nil)
+    check("none to take", said(), "no line")
+    -- (a night elf's Shadowmeld, known then on: the changes alone, as before; Ikar: "no need for night elves.")
+    F.known[20580] = true
+    learn(nil, nil)
+    check("an elf", said(), "no line")
+    F.known[21009] = true
+    learn(nil, nil)
+    check("an elf's own bonus, Shadowmeld on", (on(F.auras.HELPFUL, { name = "Camouflage dans l'ombre", spellId = 20580,
+        auraInstanceID = 9407, points = { 110, 0 } })), ns.Infos.Color("+" .. number(5), GOOD))
+    F.known[20580], F.known[21009] = nil, nil
+    learn(nil, nil)
+    UnitLevel = unitLevel
+    F.Fire("PLAYER_LEVEL_UP", UnitLevel("player"))
+    F.RunTimers()
+    expect(table.concat(seen, "; ") == table.concat(want, "; "), "the whole stealth: " .. table.concat(seen, "; ")
+        .. " in place of " .. table.concat(want, "; "))
+    expect(whole:find(string.format(ns.L.STAT_STEALTH_AS, number(115), number(23)), 1, true)
+        and whole:find("Sort 1785", 1, true) and lines:find("Toucher de Zanzil", 1, true)
+        and lines:find(number(-50), 1, true)
+        and lines:find(string.format(ns.L.STAT_STEALTH_AS, number(65), number(13)), 1, true),
+        "the stealth's card doesn't name its ability, what lowers it and the level it comes to: " .. whole .. lines)
+    expect(kept:find("1785", 1, true) and not kept:find("1784", 1, true),
+        "a kept state doesn't say the stealth the character can take: " .. kept)
+end
 -- the main hand empty, 20 % of melee haste: a sword tried strikes at its speed so hastened, the game's haste (no worn
 -- weapon there to compare its speed with; Ikar 2026-11-26: "Why does it ignore haste ?")
 local linkOf16, meleeHaste, lines16 = GetInventoryItemLink, GetMeleeHaste, F.itemLines[16]

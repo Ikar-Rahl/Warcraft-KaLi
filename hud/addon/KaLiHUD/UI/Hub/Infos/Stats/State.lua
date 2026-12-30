@@ -165,6 +165,9 @@ function Stats.ReadState()
     for _, spell in ipairs(knownPassives()) do
         state.known[#state.known + 1] = spell
     end
+    if Tried.Stealth() then
+        state.known[#state.known + 1] = Tried.Stealth()
+    end
     -- (the sheet's CR_ kinds, those the character has any of)
     for kind = 1, 32 do
         local rating, bonus = ns.Plain(ns.Call(GetCombatRating, kind)), ns.Plain(ns.Call(GetCombatRatingBonus, kind))
@@ -191,8 +194,8 @@ function Stats.ReadState()
                 name = ns.Plain(info.name) }
         end
     end
-    -- (the fists' own, whatever is held: whether it is the skill the game counts for the ranged critical strike with
-    -- nothing to shoot with isn't known, Rules.lua's NO_RANGED: the next states read say)
+    -- (the fists' own, whatever is held: the skill the game counts for the ranged critical strike with nothing to shoot
+    -- with, Rules.lua's NO_RANGED)
     local fists = not state.skills[162] and C_SkillInfo and ns.Plain(ns.Call(C_SkillInfo.GetSkillLineInfoByID, 162))
     if type(fists) == "table" then
         state.skills[162] = { rank = ns.Plain(fists.rank), modifier = ns.Plain(fists.modifier),

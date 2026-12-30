@@ -12,7 +12,8 @@
 -- A character: { level, class = { name, FILE, id }, race, created = the five attributes, health, mana (the class's at
 -- its level), form, pet, place, difficulty, indoors, trades = { [line] = rank }, skill (its weapons' and defence's),
 -- shield (its block), gear = { [slot] = { item, enchant, stats = { [name] = amount } } }, oils = { [slot] = enchantment },
--- quiver = item, auras = { { spell, stacks } }, talents = { { spell, rank } }, passives = { spell } }.
+-- quiver = item, auras = { { spell, stacks } }, talents = { { spell, rank } }, passives = { spell },
+-- stealths = { spell } (those it can take) }.
 local raw = ...
 local floor, max, min = math.floor, math.max, math.min
 
@@ -63,6 +64,10 @@ function Sum:mod(line, way, v)
     if not m then
         m = { base = 0, basePct = 1, flat = 0, pct = 1 }
         self.mods[line] = m
+    end
+    if v < 0 and way == "flat" and line:find("_HASTE", 1, true) then
+        -- (the time longer by so much: Transi's -25, a time of 125 for 100, the game's -20 %; the probe, 2026-12-29)
+        v = (100 / (100 - v) - 1) * 100
     end
     if way == "base" or way == "flat" then
         m[way] = m[way] + v
@@ -352,6 +357,14 @@ local KINDS = {
     [115] = to("HEALTAKEN_FLAT"), [87] = ifPhysical("DAMAGETAKEN"),
     [14] = ifPhysical("DAMAGETAKEN_POINTS"), [10] = ifPhysical("THREAT"), [15] = to("THORNS"),
     [154] = ifNone("STEALTH"), [17] = ifNone("STEALTH_DETECT"),
+    -- (the stealth itself, of a class that has one, and what a poison takes off anyone's: one sum, `hid` while
+    -- something of it is on)
+    [16] = function(s, misc, _, v)
+        if misc == 0 and (v < 0 or s.c.stealths and s.c.stealths[1]) then
+            s:mod("STEALTH", "flat", v)
+            s.hid = s.hid or v >= 0
+        end
+    end,
     [102] = against("VS_AP_"), [131] = against("VS_RANGED_"), [180] = against("VS_SPELLS_"),
 }
 KINDS[98] = KINDS[30]
@@ -667,6 +680,21 @@ function Server.Run(c)
     for _, id in ipairs(c.passives or {}) do
         forGood(id, "spell:" .. id)
     end
+    -- (hidden by nothing yet: what its best rank would give)
+    local best, by
+    for _, id in ipairs(not s.hid and c.stealths or {}) do
+        local spell = spellOf(id)
+        for _, e in ipairs((effectsOf(c, spell))) do
+            local v = e[1] == 16 and pointsOf(c, spell, e)
+            if v and (not best or v > best) then
+                best, by = v, id
+            end
+        end
+    end
+    if best then
+        s.source = "spell:" .. by
+        s:mod("STEALTH", "flat", best)
+    end
     return Server.Sheet(s, shown)
 end
 
@@ -722,6 +750,12 @@ function Server.Sheet(s, shown)
         power = { c.power, ({ [0] = "MANA", "RAGE", [3] = "ENERGY" })[c.power] }, stats = {}, auras = { HELPFUL = {}, HARMFUL = {} }, items = {},
         enchants = {}, talents = {}, known = c.passives or {}, skills = {}, place = c.place or "none",
         difficulty = c.difficulty, indoors = c.indoors, shield = c.shield, move = {}, moving = { mounted = c.mounted } }
+    if c.stealths and c.stealths[1] then
+        state.known = { unpack(state.known) }
+        for _, id in ipairs(c.stealths) do
+            state.known[#state.known + 1] = id
+        end
+    end
     for _, a in ipairs(shown) do
         local list = state.auras[a.harmful and "HARMFUL" or "HELPFUL"]
         a.harmful = nil
@@ -806,9 +840,14 @@ function Server.Sheet(s, shown)
     local function pastMost(slot)
         local line = lineOf(slot)
         if not line then
-            -- (nothing to shoot with: a skill of 1 against the level's most, as a paladin's ranged critical strike
-            -- answered at nine levels; the probe, 2026-12-20)
-            return slot == RANGED and (1 - c.level * 5) * 0.04 or 0
+            -- (nothing to shoot with: the fists' skill against the level's most, as the ranged critical strike of a
+            -- paladin and a shaman answers; the probe, to 2026-12-29. Fists hardly used, a weapon in hand)
+            if slot ~= RANGED then
+                return 0
+            end
+            local fists = lineOf(MAIN) == 162 and skill or c.level * 2 + 1
+            state.skills[162] = { rank = fists, modifier = s.skills[162] or 0, name = "Mains nues" }
+            return (fists + (s.skills[162] or 0) - c.level * 5) * 0.04
         end
         state.skills[line] = { rank = skill, modifier = s.skills[line] or 0, name = "Arme " .. line }
         return (skill + (s.skills[line] or 0) - c.level * 5) * 0.04

@@ -182,9 +182,10 @@ end
 -- The skill line of the weapon in a slot, as the Skills tab's (WEAPON_SKILL_LINES), a druid in a form its feral
 -- combat's, nothing in the main hand its unarmed's: its value with its bonus, the level's most (five a level), its
 -- name; false with no weapon of a skill there (no ranged weapon), nil when it can't be read. The weapon tried in the
--- slot while what would be is read (wornLink): an axe tried in place of a mace, the axes' skill.
-local function weaponSkill(slot)
-    local line = Tried.SkillLineOf(slot)
+-- slot while what would be is read (wornLink): an axe tried in place of a mace, the axes' skill. (`line`: that skill's
+-- instead.)
+local function weaponSkill(slot, line)
+    line = line or Tried.SkillLineOf(slot)
     if not line then
         return false
     end
@@ -426,8 +427,10 @@ local PARTS = {
                 -- (a skill the card can't say the share of: left with the class's own, Tried.Confirm)
                 have = nil
             elseif have == false and channel == "r" then
-                -- (nothing to shoot with: a skill of 1 against the level's most, Rules.lua's NO_RANGED)
-                have, most, name = ns.RULES.NO_RANGED.skill, (UnitLevel("player") or 0) * 5, L.STAT_NO_RANGED
+                -- (nothing to shoot with: the fists' skill, Rules.lua's NO_RANGED; one that can't be read left with the
+                -- class's own, Tried.Confirm)
+                have, most = weaponSkill(18, ns.RULES.NO_RANGED[1])
+                name = L.STAT_NO_RANGED
             end
             local v = have and (have - most) * PERCENT_PER_DEFENSE
             if v and (v >= 0.005 or v <= -0.005) then

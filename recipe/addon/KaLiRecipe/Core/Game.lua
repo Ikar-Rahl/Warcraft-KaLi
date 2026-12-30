@@ -463,12 +463,15 @@ end
 
 -- A profession's recipe the data doesn't know: the game's recipe class, in a profession's subclass. Not a book
 -- (subclass 0): this build's 900 books hold 8 of the data's recipes, the rest a class's or a pet's own (Item.csv,
--- 2026-11-27), so a book the data lacks says nothing of it.
+-- 2026-11-27), so a book the data lacks says nothing of it. Nor one of the three that open a profession's next rank,
+-- which the game files with its recipes: Expert Cookbook, Expert Fishing, Expert First Aid (the last in Ikar's bags had
+-- the check ask for the data to be made again, 2026-12-29).
+local RANK_BOOKS = { [16072] = true, [16083] = true, [16084] = true }
 function Game.UnknownRecipe(item)
     local class, subclass = Game.ItemClass(item)
     return class ~= nil and class == (Enum and Enum.ItemClass and Enum.ItemClass.Recipe or 9) and subclass ~= nil
         and subclass ~= (Enum and Enum.ItemRecipeSubclass and Enum.ItemRecipeSubclass.Book or 0)
-        and not ns.RECIPE_ITEMS[item]
+        and not ns.RECIPE_ITEMS[item] and not RANK_BOOKS[item]
 end
 
 -- Returns whether anything changed, and the recipe items now in the bags.

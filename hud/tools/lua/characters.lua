@@ -173,6 +173,17 @@ local function character(n)
     for _ = 1, 6 do
         learn(take("passive"))
     end
+    -- (the stealths of its class it has the level of, the last rank not learnt yet by one in two)
+    c.stealths = {}
+    for _, of in ipairs(raw.stealths) do
+        local mine = floor(of[2] / 2 ^ (class[3] - 1)) % 2 == 1
+        if mine and Server.Row("spells", of[1]).levels[2] <= level then
+            table.insert(c.stealths, of[1])
+        end
+    end
+    if n % 2 == 0 and #c.stealths > 1 then
+        table.remove(c.stealths)
+    end
     return c
 end
 

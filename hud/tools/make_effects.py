@@ -232,6 +232,8 @@ ANY = {133, 135, 34, 230, 250, 54, 55, 52, 57, 290, 49, 47, 51, 319, 192, 140, 3
 MAIN_HEALS = {6: (2050, 2054, 2060, 2061, 139, 596), 7: (5185, 8936, 774, 740), 11: (331, 8004, 1064),
               10: (635, 19750)}
 HEAL_SHARE, HEALING_DONE = 108, 136
+# The stealth itself, whose own spells give 5 points a level, and what raises its level, 5 points one too.
+STEALTH, STEALTH_LEVEL = 16, 154
 # The combat ratings the sheet shows a value of, as aura 189's mask has them: the bit of the game's CR_ number less
 # one (defence 2, dodge 3, parry 4, block 5, hit 6 to 8, critical strike 9 to 11, haste 18 to 20, expertise 24: the
 # tier 1 sets' four pieces of a tank).
@@ -413,6 +415,14 @@ def names():
     return {int(r["ID"]): r["Name_lang"] for r in rows("SpellName.frFR")}
 
 
+def kind_of(aura, points):
+    """An effect's kind as the file has it: what takes points off the stealth itself (the Touch of Zanzil's -50) is the
+    stealth's level's, a change of the line; the stealth taken, above 0, stays the stealth, what the line's total
+    stands on. Any other its own."""
+    aura = int(aura)
+    return STEALTH_LEVEL if aura == STEALTH and float(points or 0) < 0 else aura
+
+
 def kept(aura, misc, second=0):
     """Whether an aura of this kind on this misc (and its second) changes one of the sheet's attributes or a skill the
     tooltips name sources of."""
@@ -441,7 +451,7 @@ def kept(aura, misc, second=0):
     if aura in (35, 418):
         # (418 the same on this build's newer spells: the Flask of Distilled Wisdom's 2,000 mana)
         return True
-    if aura in (85, 110, 134):
+    if aura in (85, 110, 134, STEALTH):
         return misc == 0
     if aura == 189:
         return misc & RATINGS != 0
@@ -518,14 +528,15 @@ def heal_talents():
 # A spell modifier's operations on an effect's points (aura 108, a share; its first misc SpellModOp's): the first
 # effect's, the second's, the third's (PointsIndex0 to 2), every effect's (Points).
 POINTS_OPS = {3: "0", 12: "1", 23: "2", 8: "*"}
-SPELL_SHARE = 108
+SPELL_SHARE, SPELL_POINTS = 108, 107
 
 
-def spell_shares(imbues):
+def spell_shares(imbues, aura=SPELL_SHARE):
     """The talents that raise an enchantment's spell's points by a share (aura 108 on them, the talent's class codes
     taking the spell in): Elemental Weapons on Rockbiter, 7 % a rank (Ikar 2026-11-28: "Check talents. Some raise
     rockbitter values."; the probe: 193 at level 28, 203 at 29, the data's 161.4 and 169.5 by 1.2). By the spell,
-    "<talent>:<its effect index raised, * every one>:<the talent's effect index>;..."."""
+    "<talent>:<its effect index raised, * every one>:<the talent's effect index>;...". Or by so many points (`aura`
+    107: Feral Instinct on Prowl)."""
     def masks(r, prefix):
         return [int(r[f"{prefix}{i}"] or 0) & 0xFFFFFFFF for i in range(4)]
     options = {int(r["SpellID"]): (int(r["SpellClassSet"]), masks(r, "SpellClassMask_"))
@@ -534,7 +545,7 @@ def spell_shares(imbues):
     out = defaultdict(set)
     for r in rows("SpellEffect"):
         spell, op = int(r["SpellID"]), int(r["EffectMiscValue_0"] or 0)
-        if (r["DifficultyID"] != "0" or r["EffectAura"] != str(SPELL_SHARE) or op not in POINTS_OPS
+        if (r["DifficultyID"] != "0" or r["EffectAura"] != str(aura) or op not in POINTS_OPS
                 or spell not in talents):
             continue
         code, kind = masks(r, "EffectSpellClassMask_"), options.get(spell, (None,))[0]
@@ -562,7 +573,7 @@ def effects_of(spell, found, healers):
     assert not missing, f"spell {spell} has no effect {sorted(missing)} in {BUILD} (effects_read.py's SCRIPTS)"
     parts, given = [], {}
     for place, r in enumerate(auras):
-        aura, misc = int(r["EffectAura"]), int(r["EffectMiscValue_0"] or 0)
+        aura, misc = kind_of(r["EffectAura"], r["EffectBasePointsF"]), int(r["EffectMiscValue_0"] or 0)
         second = int(r["EffectMiscValue_1"] or 0)
         if int(r["EffectIndex"]) in script:
             # (a scripted talent's: what its words say it comes to, its own misc where none is given)
@@ -619,7 +630,8 @@ def stacking(spells):
     for spell in sorted(spells):
         if by.get(spell, 0) > 1:
             once = [int(r["EffectAttributes"] or 0) & ONCE != 0 for r in by_spell()[spell]
-                    if kept(int(r["EffectAura"]), int(r["EffectMiscValue_0"] or 0), int(r["EffectMiscValue_1"] or 0))]
+                    if kept(kind_of(r["EffectAura"], r["EffectBasePointsF"]), int(r["EffectMiscValue_0"] or 0),
+                            int(r["EffectMiscValue_1"] or 0))]
             assert not any(once) or all(once), f"spell {spell}: an effect adds up and another doesn't"
             if not any(once):
                 out.append(spell)
@@ -771,6 +783,28 @@ def passives(kept_spells, talents):
     instead = {s for script in SCRIPTS.values() for s in script.get("instead", ())}
     assert instead <= passive, f"effects_read.py's SCRIPTS: {sorted(instead - passive)} no passive spells in {BUILD}"
     return sorted((passive & learnt() & set(kept_spells)) - talents - instead)
+
+
+def stealths(found):
+    """The stealth a class can take, each rank of it (the rogues' and the druids'), kept with its points: what a
+    character's whole stealth stands on while none is on (Ikar 2026-12-30: "why can't we just show total camo level ?";
+    not a race's, Shadowmeld: "no need for night elves."). A class's spell has a code of its own among its spells
+    (SpellClassOptions' masks): Shadowmeld and the pets' have none."""
+    coded = {int(r["SpellID"]) for r in rows("SpellClassOptions")
+             if any(int(r[f"SpellClassMask_{i}"] or 0) for i in range(4))}
+    return sorted(s for s in learnt() & coded & set(found)
+                  if any(p.startswith(f"{STEALTH}:") for p in found[s].split(";")[1:]))
+
+
+def stealth_adds(hides, found):
+    """The talents that add points to a class's stealth itself, by its spell, as spell_shares writes them: the druids'
+    Feral Instinct on Prowl, 5 a rank (« comme si vous aviez gagné 1 niveau »). The rogues' own is a level's (154)."""
+    def own(spell, part):
+        index = part.split(":")[1]
+        return index == "*" or any(p.startswith(f"{STEALTH}:0:{index}:") for p in found[spell].split(";")[1:])
+    adds = {spell: ";".join(p for p in text.split(";") if own(spell, p))
+            for spell, text in spell_shares(set(hides), SPELL_POINTS).items()}
+    return {spell: text for spell, text in adds.items() if text}
 
 
 def targets():
@@ -990,7 +1024,7 @@ def to_read(kept_spells, reach, twins, asked, wants):
             lines += [f"{spell} {names().get(spell)} ({how}): {what} (SAID_OTHERWISE)" for what in said
                       if spell not in otherwise]
         for r in by_spell().get(spell, []):
-            aura, index = int(r["EffectAura"]), int(r["EffectIndex"])
+            aura, index = kind_of(r["EffectAura"], r["EffectBasePointsF"]), int(r["EffectIndex"])
             if not aura or how == "buff" and elsewhere(aimed[spell].get(r["EffectIndex"], (0, 0))):
                 continue
             if aura in DUMMIES and index not in SCRIPTS.get(spell, {}) and spell not in twins:
@@ -1054,7 +1088,8 @@ def unread_columns(of):
 
 def of_a_kind_kept(head, line):
     """Whether a line of SpellEffect is an effect kept."""
-    aura, misc, second = (int(line[head.index(c)] or 0) for c in ("EffectAura", "EffectMiscValue_0", "EffectMiscValue_1"))
+    misc, second = (int(line[head.index(c)] or 0) for c in ("EffectMiscValue_0", "EffectMiscValue_1"))
+    aura = kind_of(line[head.index("EffectAura")] or 0, line[head.index("EffectBasePointsF")])
     return kept(aura, misc, second)
 
 
@@ -1217,7 +1252,9 @@ def build():
     twins = scripted(found)
     gives = enchants(found)
     shares = spell_shares({int(p[2:]) for v in gives.values() for p in v.split(";") if p.startswith("s:")})
-    raisers = {int(p.split(":")[0]) for v in shares.values() for p in v.split(";")}
+    hides = stealths(found)
+    adds = stealth_adds(hides, found)
+    raisers = {int(p.split(":")[0]) for v in [*shares.values(), *adds.values()] for p in v.split(";")}
     points, talents = talent_points(set(found) | raisers)
     sets = item_sets(found)
     trades = set_needs(sets)
@@ -1315,6 +1352,15 @@ def build():
     lines += ["-- The passive spells a race or a class learns, the talents' left out.", "ns.PASSIVES = {"]
     for i in range(0, len(known), 12):
         lines.append("    " + " ".join(f"{s}," for s in known[i:i + 12]))
+    lines += ["}", ""]
+    lines += ["-- The stealth a class can take, by rank: its points in EFFECTS (16).", "ns.STEALTHS = {"]
+    lines.append("    " + " ".join(f"{s}," for s in hides))
+    lines += ["}", ""]
+    lines += [
+        "-- A stealth's spell whose points a talent adds to, as SPELL_SHARES: the points by rank in TALENT_POINTS.",
+        "ns.STEALTH_ADDS = {",
+    ]
+    lines += [f'    [{s}] = "{text}",' for s, text in adds.items()]
     lines += ["}", ""]
     # (the talents' words are read at their rank, in their own tooltip)
     silent = unstated((sources | {int(s) for v in used.values() for s in v.split(";")}) - talents, found)

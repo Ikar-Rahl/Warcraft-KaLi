@@ -20,15 +20,16 @@ local mergeRows = Shared.mergeRows
 -- share of a whole its rows make in percent (a product: they multiply each other), their points (a sum), and how many
 -- rows have no figure. None in a fight, when the game hides the auras' figures.
 function Tried.Tally(holder, what)
-    local share, points, unknown = 1, 0, 0
+    local share, points, unknown, stands = 1, 0, 0, nil
     for _, e in ipairs((tallyWith(holder, what))) do
         if type(e.points) == "number" and not e.idle then
             share, points = share * (1 + e.points / 100), points + e.points
+            stands = e.stands and (stands or 0) + e.points or stands
         elseif not e.idle and not e.other then
             unknown = unknown + 1
         end
     end
-    return (share - 1) * 100, points, unknown
+    return (share - 1) * 100, points, unknown, stands
 end
 
 -- A share and points as the line writes them (« +10 % + 7 »): a part at 0 left out, « 0 » for none; the share green
@@ -331,34 +332,36 @@ Tried.AddLine(Tried.Dual({ key = "DAMAGETAKEN", name = function() return L.STAT_
     tip = function() return L.STAT_DAMAGETAKEN_TIP end }))
 
 -- A value its sources alone make, a sum or a share: its line, what it would be (a tally with what is tried), its card's
--- sources the spec's own.
+-- sources the spec's own. (`write` is given what the value stands on too, `spec.stands`, nil where it has none.)
 function Tried.SumLine(key, name, spec, write, tip, available)
     local s = { key = key, name = name, sources = spec, tip = tip, available = available }
     local holder = Tried.Holder(key, spec)
     local function figure(what)
-        local share, points, unknown = Tried.Tally(holder, what)
-        return spec.multiplies and share or points, unknown
+        local share, points, unknown, stands = Tried.Tally(holder, what)
+        return spec.multiplies and share or points, unknown, stands
     end
     s.value = function()
         if ns.InCombat() then
             return nil
         end
-        return write((figure(nil)))
+        local v, _, stands = figure(nil)
+        return write(v, stands)
     end
     s.would = function(tried)
         local now, nowUnknown = figure(nil)
-        local would, wouldUnknown = figure(tried)
+        local would, wouldUnknown, stands = figure(tried)
         if wouldUnknown > nowUnknown then
             return UNKNOWN
         end
-        local text = write(would)
+        local text = write(would, stands)
         if plainText(text) == plainText((read(s))) then
             return nil
         end
         return Tried.WithArrow(Infos.Color(plainText(text), WOULD_HEX), would - now)
     end
     s.figure = function()
-        return (figure(nil))
+        local v, _, stands = figure(nil)
+        return v, stands
     end
     return Tried.AddLine(s)
 end
@@ -411,11 +414,34 @@ Tried.SumLine("THORNS", function() return L.STAT_THORNS end, { gear = {}, flat =
 function Tried.OfStealth(misc)
     return misc == 0
 end
+-- The whole of it for a rogue or a druid (Ikar 2026-12-30: "why can't we just show total camo level ?
+-- instead of just a -50"), its ability's own points at its level whether it is on or not (Tried.Stealth), green or red
+-- as something raises or lowers it, as an attribute; the changes alone, signed, for any other.
 -- (in the game's points, the tooltips' levels a fifth of them: the note on its card; Ikar 2026-11-26, "add a note that
--- 1 level correspond to 5 points")
-Tried.SumLine("STEALTH", function() return L.STAT_STEALTH end, { gear = {}, flat = { [154] = true }, noBase = true,
-    misc = Tried.OfStealth }, Tried.Signed, function() return L.STAT_STEALTH_TIP .. " " .. L.STAT_STEALTH_LEVEL end,
-    Tried.WhenSome("STEALTH"))
+-- 1 level correspond to 5 points"; the level the whole comes to said there too)
+Tried.STEALTH = 16
+function Tried.StealthText(v, stands)
+    if not stands then
+        return Tried.Signed(v)
+    end
+    local text = Tried.Points(v)
+    return v ~= stands and Infos.Color(text, Tried.Hue(v - stands)) or text
+end
+function Tried.StealthTip()
+    local v, stands
+    if not ns.InCombat() then
+        v, stands = STAT_BY_KEY.STEALTH.figure()
+    end
+    if not stands then
+        return L.STAT_STEALTH_TIP .. " " .. L.STAT_STEALTH_LEVEL
+    end
+    local level = floor(v * 2 + 0.5) / 10
+    return L.STAT_STEALTH_TOTAL_TIP .. " " .. L.STAT_STEALTH_LEVEL .. " " .. string.format(L.STAT_STEALTH_AS,
+        Tried.Points(v), level == floor(level) and number(level) or Format.Decimal(level, 1))
+end
+Tried.SumLine("STEALTH", function() return L.STAT_STEALTH end, { gear = {},
+    flat = { [154] = true, [Tried.STEALTH] = true }, stands = Tried.STEALTH, noBase = true, misc = Tried.OfStealth },
+    Tried.StealthText, function() return Tried.StealthTip() end, Tried.WhenSome("STEALTH"))
 Tried.SumLine("STEALTH_DETECT", function() return L.STAT_STEALTH_DETECT end, { gear = {}, flat = { [17] = true },
     noBase = true, misc = Tried.OfStealth }, Tried.Signed,
     function() return L.STAT_STEALTH_DETECT_TIP .. " " .. L.STAT_STEALTH_LEVEL end, Tried.WhenSome("STEALTH_DETECT"))

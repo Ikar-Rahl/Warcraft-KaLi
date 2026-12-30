@@ -357,6 +357,9 @@ local function sourcesOf(s, withNext, full)
             addSpell(t, spell, Tried.PassiveName, ownPoints)
         end
     end
+    if spec.stands and Tried.Stealth() then
+        Tried.AddStealth(t)
+    end
     -- (what a value's own rule makes of all that is named, once it is: the block value's point less, Parts.lua)
     if spec.settle then
         spec.settle(list, t)

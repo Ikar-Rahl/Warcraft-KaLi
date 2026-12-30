@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Stealth:** rogues and druids now see their whole stealth, not only the bonuses to it: what your ability gives at your level, plus your items, talents and buffs, less any debuff, whether you are stealthed or not. Its card names each part and says what level the total is worth.
+- Fixed: a debuff that lowers your stealth (Touch of Zanzil, -50) wasn't counted. The Stealth line now shows it, for every class.
+- Fixed: a debuff that slows your attacks or casts counted too much against your haste. Attacks that take 25% longer are -20% haste, as the game counts them, not -25%.
+- Fixed: with no ranged weapon, a paladin's or a shaman's ranged critical strike now counts the Unarmed skill, as the game does. The card had asked where part of it came from.
+
 ## 0.9.13 (2026-12-28)
 
 - Fixed: a bonus against a kind of creature (attack power against humanoids, the undead…) could show twice in the attributes, for a player who had KaLi HUD 0.9.2 or 0.9.3. The extra line goes at the next login; a copy of yours on the bar stays.

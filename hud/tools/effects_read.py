@@ -103,7 +103,7 @@ IGNORED = {
     "experience, rest, reputation, gold, craft, durability, flights":
         (139, 156, 200, 291, 338, 349, 386, 388, 447, 620, 656, 657),
     "sight, tracking, languages, looks, size": (1, 19, 44, 45, 56, 61, 75, 76, 106, 120, 151, 152, 244, 260, 299, 635),
-    "the stealth itself (what raises its level is read)": (16, 18, 68),
+    "the invisibility, and a mark that keeps one in sight: no line": (18, 68),
     "a form, a mount, the body in water or the air: what they give is another effect":
         (36, 78, 82, 104, 105, 144, 155, 201, 305, 409, 527),
     "the reach of a blow, combo points, a room's preparation": (153, 215, 311, 560, 668),

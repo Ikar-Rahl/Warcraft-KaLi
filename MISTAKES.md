@@ -30,6 +30,40 @@ What went wrong in the addons, why nothing said so, and what says so now. Kept s
 
 ## The entries
 
+### 2026-12-30 · A talent that adds to the stealth's own spell unread
+The druids' Feral Instinct adds 5, 10 or 15 points to Prowl itself (a flat modifier of a spell, 107), not to the
+stealth's level as the rogues' does (154): the new total left it out until one prowled, whose aura holds it. Not
+published.
+- Found: A review, before the release, by a list of all that modifies the stealth's spells. Missed: the talents were
+  looked for by the kinds that change the line, not by the spells the line now stands on.
+- Kind: unread. Guard: `stealth: a talent that adds to the ability itself unread`,
+  `stealth: what a talent adds counted twice while hidden`.
+
+### 2026-12-30 · A poison's stealth taken for the stealth itself
+The Touch of Zanzil takes 50 off the stealth by kind 16, the stealth's own spells' kind, which the data's reader left
+out whole as « the stealth itself »: « Camouflage » said nothing. Below 0 it is read now, as the line's own points; two
+spells of the game are such, this one and « Repéré » (-100).
+- Found: Ikar, in game ("toucher de zanzil show nothing in camo stat, why is that ?"). Missed: a kind was left out by
+  its name, its spells not looked at one by one, and no figure of the game's stands against the stealth.
+- Kind: unread. Guard: `stealth: what a poison takes off it left out`.
+
+### 2026-12-30 · Slower attacks said as so many points of haste
+« Temps entre les attaques augmenté de 25 % » (Transi) is -20 % of haste, 100 for 125: the game's figure went to -20
+from 0 and to -8 from 15. The card said -25, for every slow of attacks or casts, and the simulated server had the same
+sum.
+- Found: The probe: `measures.py` left it unexplained three times on a paladin. Missed: no slow had been read in play
+  before, and the server was written from the card's rule, not from the game's.
+- Kind: rule. Guard: `haste: slower attacks counted as so many points`.
+
+### 2026-12-30 · A skill of 1 taken for the rule, the fists' of one character
+With nothing to shoot with, the game counts the fists' skill for the ranged critical strike. The paladin's was 1 at
+every level read, and 1 was written as the rule; at 2 the card asked its question again, and a shaman's 82 had stood
+unexplained.
+- Found: The probe, once a state kept the fists' skill and the paladin's had moved. Missed: one character's constant
+  isn't a rule; the shaman's reading said so and was set aside.
+- Kind: rule. Guard: `ranged: the skill counted with nothing to shoot with isn't the fists'`,
+  `ranged: the shaman's ranged share isn't known`.
+
 ### 2026-12-28 · A feature taken away for a fault nobody had seen
 KaLi Quest 0.9.7 opened the map on the quest's zone, no longer on its details, to keep the addon's traces off
 Blizzard's map. The traces are real; no error in the records ever came from them. The details are back.
@@ -142,7 +176,7 @@ together, asked, never the addon's mistake.
   `review 12-21: what is tried's block value isn't settled by its own sum`,
   `review 12-21: a kept card's own point less counted a second time`,
   `review 12-21: nothing to shoot with, no skill counted where the class's share was read`,
-  `review 12-21: the skill counted with nothing to shoot with is 0`,
+  `ranged: the skill counted with nothing to shoot with isn't the fists'`,
   `review 12-21: the paladin's ranged share isn't known`,
   `review 12-21: a fishing pole's skill counted as any weapon's`,
   `review 12-21: what a skill unread leaves below 0 is the addon's mistake`,

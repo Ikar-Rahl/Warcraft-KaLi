@@ -514,6 +514,12 @@
    "part": "smoke"
   }
  },
+ "recipe items: a rank's book taken for a recipe the data lacks": {
+  "recipe": {
+   "at": "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't:",
+   "part": "smoke"
+  }
+ },
  "recipe items: one at a vendor not noted": {
   "recipe": {
    "at": "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't:",

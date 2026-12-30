@@ -476,6 +476,10 @@ SOURCES.CRITCHANCE.mainHand = true
 -- Values whose changes multiply each other, not add up: what their sources leave isn't a figure of anything, and
 -- none is said (a curse's -50 % of haste beside a buff's +10 % had left « Autres +55 % »)
 SOURCES.HASTE.multiplies, SOURCES.MOVESPEED.multiplies = true, true
+-- What slows attacks or casts says how much longer they take: the haste left of it (OtherSources.lua), as the game
+-- answers (the probe 2026-12-29, Transi's « temps entre les attaques augmenté de 25 % »: -20 % at a haste of 0, -8 %
+-- beside 15 %, three times each way; the card had said -25)
+SOURCES.HASTE.slows = true
 -- The healing taken (Ikar 2026-11-24: "add the healing taken"), the effects on the character: 118 by a share of each
 -- heal, of which the strongest raise and the strongest reduction alone count, one multiplying the other (`strongest`:
 -- two servers' rebuilding of the original game, CMaNGOS's and TrinityCore's SpellHealingBonusTaken; two -50 % had been

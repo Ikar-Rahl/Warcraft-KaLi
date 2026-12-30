@@ -1377,8 +1377,9 @@ do
     F.itemClass[90001], F.itemSubclass[90001] = 9, 5
     F.itemClass[90002], F.itemSubclass[90002] = 9, 0
     F.itemClass[90003], F.itemSubclass[90003] = 9, 2
+    F.itemClass[16084], F.itemSubclass[16084] = 9, 7
     local merchantBefore = F.merchant
-    F.merchant = { 90001, 90002 }
+    F.merchant = { 90001, 90002, 16084 }
     F.Fire("MERCHANT_SHOW")
     F.RunTimers()
     F.Fire("MERCHANT_CLOSED")
@@ -1399,7 +1400,7 @@ do
         end
     end
     expect(unknown[90001] and unknown[90003] and not unknown[90002] and said and said:find("item 90001", 1, true)
-        and said:find("item 90003", 1, true) and not said:find("90002", 1, true),
+        and said:find("item 90003", 1, true) and not said:find("90002", 1, true) and not said:find("16084", 1, true),
         "a profession's recipe the data lacks is noted at a vendor and in the bags, a book isn't: " .. tostring(said))
     unknown[90001], unknown[90003] = nil, nil
 end

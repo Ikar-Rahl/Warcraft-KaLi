@@ -62,7 +62,7 @@ local function compareLine(c, run, name, s)
     local list, t = tallyWith(s, nil)
     local want, got, unsure, base = run.rows[name] or {}, {}, false, 0
     for _, e in ipairs(list) do
-        if (not e.base or e.key or e.item) and not e.other and not e.idle then
+        if (not e.base or e.key or e.item or e.stands) and not e.other and not e.idle then
             local thing = thingOf(e, c)
             thing = name == "MOVESPEED" and run.same[thing] or thing
             local r = got[thing] or { points = 0, share = 0, keep = 0 }

@@ -107,6 +107,10 @@ CASES = [
      {"has": ('    [2000] = "1,1;29:0:0:0:12@0.5,10,10,20",',)}),
     ("an amount of nothing", worn(2000, "Increases your Strength by $s1.", (29, 0, 0)),
      {"has": ('    [2000] = "1,1;29:0:0:0:0",',)}),
+    ("what lowers the stealth, by the stealth's own kind", spell(2000, "", (29, 1, -15), (16, 0, -50), a0=0),
+     {"has": ('    [2000] = "2,2;29:1:0:0:-15;154:0:1:1:-50",',)}),
+    ("the stealth itself, its own kind, what the line stands on", spell(2000, "", (29, 1, 4), (16, 0, 50), a0=0),
+     {"has": ('    [2000] = "2,2;29:1:0:0:4;16:0:1:1:50",',)}),
     ("its place among the auras", worn(2000, "Increases your Strength by $s2.", (0, 0, 0), (29, 0, 4)),
      {"has": ('    [2000] = "2,1;29:0:1:0:4",',)}),
     # what it says of a condition, of stacks, of a raid

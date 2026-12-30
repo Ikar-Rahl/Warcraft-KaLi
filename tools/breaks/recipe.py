@@ -288,6 +288,7 @@ BREAKS = [
     # The class of an item read through ns.Call, which gives back three values (Ikar 2026-11-27: "Yes, fix it")
     ('recipe items: the class read through ns.Call, always nil, nothing noted', GAME, '        local ok, _, _, _, _, _, classID, subclassID = pcall(C_Item and C_Item.GetItemInfoInstant, item)\n', '        local ok, _, _, _, _, _, classID, subclassID = true, ns.Call(C_Item.GetItemInfoInstant, item)\n'),
     ('recipe items: a book the data lacks noted', GAME, '        and subclass ~= (Enum and Enum.ItemRecipeSubclass and Enum.ItemRecipeSubclass.Book or 0)\n', ''),
+    ("recipe items: a rank's book taken for a recipe the data lacks", GAME, ' and not RANK_BOOKS[item]\n', '\n'),
     ('recipe items: one at a vendor not noted', SCAN, '        elseif item and Game.UnknownRecipe(item) then\n            Game.unknownRecipeItems[item] = true\n', '        elseif false then\n            Game.unknownRecipeItems[item] = true\n'),
     ('recipe items: one in the bags not noted', GAME, '            elseif item and Game.UnknownRecipe(item) then\n                unknownRecipes[item] = true\n', '            elseif false then\n                unknownRecipes[item] = true\n'),
     # The notebook open while item names load (Ikar 2026-11-27, in game: "kali receipt 18mb when opened"): what holds

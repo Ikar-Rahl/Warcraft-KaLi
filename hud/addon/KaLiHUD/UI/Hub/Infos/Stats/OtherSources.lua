@@ -228,12 +228,14 @@ local function ownPoints(_, _, _, _, fixed, _, spell)
 end
 
 -- The talents that raise an enchantment's spell's points by a share (Data/Effects.lua's SPELL_SHARES: Elemental Weapons
--- on Rockbiter), read with those whose own spell changes a value: their share is named where the enchantment's is
--- (Tried.AddShares).
+-- on Rockbiter), or add to a stealth's (STEALTH_ADDS: Feral Instinct on Prowl), read with those whose own spell changes
+-- a value: their part is named where the enchantment's or the stealth's is (Tried.AddShares, Tried.AddStealth).
 Tried.RAISERS = {}
-for _, text in pairs(ns.SPELL_SHARES or {}) do
-    for raiser in text:gmatch("(%d+):[^;]+") do
-        Tried.RAISERS[tonumber(raiser)] = true
+for _, spells in ipairs({ ns.SPELL_SHARES or Tried.NONE, ns.STEALTH_ADDS or Tried.NONE }) do
+    for _, text in pairs(spells) do
+        for raiser in text:gmatch("(%d+):[^;]+") do
+            Tried.RAISERS[tonumber(raiser)] = true
+        end
     end
 end
 
@@ -316,6 +318,31 @@ for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_T
         talentList, takenList, knownList = nil, nil, nil
     end)
 end
+-- The stealth the character can take (Data/Effects.lua's STEALTHS: a rogue's, a druid's; no night elf's, Ikar
+-- 2026-12-30: "no need for night elves."), of the ranks it knows the one that gives the most: what its whole stealth
+-- stands on while none is on (the same day: "why can't we just show total camo level ?"); false for none. Read again
+-- when its spells change.
+local stealth
+function Tried.Stealth()
+    if stealth ~= nil then
+        return stealth
+    end
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    if type(isKnown) ~= "function" then
+        return false
+    end
+    local best, most = false, nil
+    for _, spell in ipairs(ns.STEALTHS or Tried.NONE) do
+        for _, e in ipairs(ns.Call(isKnown, spell) == true and Tried.EffectsOf(spell) or Tried.NONE) do
+            local v = e[1] == Tried.STEALTH and fixedPoints(e[5])
+            if v and (not most or v > most) then
+                best, most = spell, v
+            end
+        end
+    end
+    stealth = best
+    return best
+end
 -- The spells changed (one learnt or unlearnt; the game's event for others too, a form's, an icon's): the passives read
 -- again and compared, the tallies let go only where they are others. (Each of its events had let them go, every
 -- line's sources read again.) The talents have their own events, above.
@@ -336,11 +363,19 @@ function Tried.SamePassives(list)
     return n == #list
 end
 ns.On("SPELLS_CHANGED", function()
-    if knownList and Tried.SamePassives(knownList) then
+    local had = stealth
+    stealth = nil
+    local same = had == nil or Tried.Stealth() == had
+    if knownList and Tried.SamePassives(knownList) and same then
         return
     end
     knownList = nil
     Tried.Changed()
+    -- (the stealth's line comes with the first one learnt, its figure with each: no event of the sheet's says it)
+    if not same then
+        Tried.Watch()
+        Shared.reread()
+    end
 end)
 
 -- One spell's share of the value, as a source named `name`: each of its effects that changes it (Data/Effects.lua),
@@ -481,6 +516,13 @@ function Tried.TalentValue(_, _, index, _, fixed, t)
     local v = talentValue(t.talent, index, fixed)
     return v and t.talent.spell == SPIRIT_WEAPONS and Tried.Rockbiter() and -v or v
 end
+-- (an ability's own: its name, its points as the data has them, its words saying nothing of them)
+function Tried.SpellName(_, spell)
+    return iconed(spellIcon(spell), spellName(spell))
+end
+function Tried.DataPoints(_, _, _, _, fixed)
+    return fixedPoints(fixed)
+end
 function Tried.PassiveName(_, spell)
     return iconed(spellIcon(spell), spellName(spell)) .. " " .. G("PASSIVE_PARENS", "(Passive)")
 end
@@ -542,6 +584,10 @@ local function addSpell(t, spell, name, valueOf, into, why)
             and not Tried.Met(ns.EFFECT_NEEDS and ns.EFFECT_NEEDS[spell], MAIN_HAND) then
             way = nil
         end
+        -- (the stealth itself, of who has it by class alone: an elf's or an item's leaves the line its changes)
+        if way and spec.stands == kind and not Tried.Stealth() then
+            way = nil
+        end
         -- (an effect with needs of its own, in this form or with this weapon alone; an aura's the game's to say)
         local needs = way and not (t.aura or t.use) and Tried.PartNeeds(spell, index)
         if needs and not Tried.Met(needs) then
@@ -562,6 +608,10 @@ local function addSpell(t, spell, name, valueOf, into, why)
             -- (of points alone: a share of the armour ignored is said as it is, Serrated Blades' 9 %, red and « -9 % »
             -- till 2026-12-16)
             v = v * scale * (spec.negate and way == "flat" and -1 or 1)
+            if spec.slows and v < 0 and kind ~= RATING_AURA then
+                -- (a time so much longer, as the haste left of it: SOURCES.HASTE)
+                v = 100 / (1 - v / 100) - 100
+            end
         end
         -- a share of an attribute, as points: what it gives now (Spiritual Guidance, a share of the spirit)
         local ofStat = way == "ofStat"
@@ -591,6 +641,10 @@ local function addSpell(t, spell, name, valueOf, into, why)
             elseif way == "flat" or way == "base" then
                 entry.points = (entry.points or 0) + v
                 t.flat = t.flat + v
+                if spec.stands == kind and not t.talent then
+                    -- (what the whole stands on, no change of it: the stealth itself; Tried.AddStealth)
+                    entry.base, entry.stands, t.hidden = true, true, { entry = entry, spell = spell }
+                end
                 if t.rated and kind == RATING_AURA then
                     t.rated = t.rated + v
                 elseif t.product then
@@ -709,6 +763,37 @@ function Tried.AddShares(t, spell)
                 end, nil, L.STAT_WHY_TALENT)
                 t.talent, t.kind = nil, kind
                 t.seen[raiser] = true
+            end
+        end
+    end
+end
+
+-- The stealth itself on its line (Tried.Stealth): the one the character can take where none is on, whose aura gives its
+-- own points; then a row for each talent that adds to it (STEALTH_ADDS: Feral Instinct on Prowl, 5 a rank, which the
+-- review of 2026-12-30 found left out). An aura's points hold those of the rank taken: out of its row, once each.
+function Tried.AddStealth(t)
+    local on = t.hidden
+    local stealthy = on and on.spell or Tried.Stealth()
+    if not on then
+        addSpell(t, stealthy, Tried.SpellName, Tried.DataPoints)
+    end
+    for raiser, raised, own in (ns.STEALTH_ADDS and ns.STEALTH_ADDS[stealthy] or ""):gmatch("(%d+):([^:;]+):(%d+)") do
+        raiser, own = tonumber(raiser), tonumber(own)
+        for _, talent in ipairs(talents()) do
+            if talent.spell == raiser then
+                t.talent = talent
+                addSpell(t, stealthy, Tried.TalentName, function(_, _, index)
+                    return (raised == "*" or tonumber(raised) == index)
+                        and talentPoint(raiser, talent.rank, talent.ranks, own) or 0
+                end, nil, L.STAT_WHY_TALENT)
+                t.talent = nil
+            end
+        end
+        -- (the rank taken, not the one tried)
+        for _, talent in ipairs(on and talentList or Tried.NONE) do
+            local v = talent.spell == raiser and talentPoint(raiser, talent.rank, talent.ranks, own)
+            if v then
+                on.entry.points, t.flat = on.entry.points - v, t.flat - v
             end
         end
     end

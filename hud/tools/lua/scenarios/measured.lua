@@ -151,7 +151,7 @@ for _, name in ipairs(names) do
             -- of, left with the class's own: a fishing pole's, Tried.UnreadSkill)
             local part = ns.RULES.CLASS_PART.classes[state.class[2]]
             local keys = part and { "DODGE", "MELEE_CRIT" } or {}
-            keys[#keys + 1] = part and part.r and "RANGED_CRIT" or nil
+            keys[#keys + 1] = part and part.r and not state.made and "RANGED_CRIT" or nil
             for _, key in ipairs(keys) do
                 local rows = Stats.SourcesOf(stat(key), true) or {}
                 local unread = Tried.UnreadSkill(key == "MELEE_CRIT" and "m" or key == "RANGED_CRIT" and "r")
@@ -173,10 +173,10 @@ for _, name in ipairs(names) do
     end
 end
 
--- (a paladin with nothing to shoot with, as the probe read it at nine levels: its ranged critical strike's class share
--- named without its question beside the skill counted, Rules.lua's NO_RANGED and CLASS_PART's `r`, held here whatever
--- the rule says today; and where the game's figure isn't what they make, 2 less here, the leftover is named the
--- class's and that skill's together, asked, never the addon's mistake: Tried.Confirm)
+-- (whoever has nothing to shoot with, as the probe read a paladin and a shaman: its ranged critical strike's class
+-- share named without its question beside the skill counted, Rules.lua's NO_RANGED and CLASS_PART's `r`, held here
+-- whatever the rule says today; and where the game's figure isn't what they make, 2 less here, the leftover is named
+-- the class's and that skill's together, asked, never the addon's mistake: Tried.Confirm)
 do
     local function card(state)
         return inState(state, function()
@@ -186,14 +186,17 @@ do
                 skill = skill or tostring(e.name):find(ns.L.STAT_NO_RANGED, 1, true) ~= nil
             end
             return { own = rows[1] and rows[1].origin and true or false, asks = rows[1] and rows[1].asks,
-                skill = skill, left = left(rows) }
+                skill = skill, left = left(rows), shoots = Tried.SkillLineOf(18) ~= nil }
         end)
     end
-    local held, wrong = 0, {}
+    local held, wrong, seen = 0, {}, {}
     for _, name in ipairs(names) do
         local state = stateOf(corpus, name)
         local game = state.calls and state.calls.GetRangedCritChance
-        if game and state.class[2] == "PALADIN" and not (state.items or {})[18] then
+        local part = state.class and ns.RULES.CLASS_PART.classes[state.class[2]]
+        -- (a state made of what was known has none of the game's figure: `made`, corpus.lua)
+        if game and part and part.r and not state.made and not select(2, card(state)).shoots then
+            seen[state.class[2]] = true
             held = held + 1
             local ok, now = card(state)
             local other = ns.DeepCopy(state)
@@ -206,7 +209,7 @@ do
             end
         end
     end
-    expect(held > 0 and #wrong == 0, "a paladin's ranged critical strike with nothing to shoot with (" .. held
+    expect(seen.PALADIN and seen.SHAMAN and #wrong == 0, "a ranged critical strike with nothing to shoot with (" .. held
         .. " states): " .. table.concat(wrong, "; "))
 end
 

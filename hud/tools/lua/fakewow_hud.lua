@@ -2807,7 +2807,13 @@ function F.Replay(state)
         end)
     end
     if state.skills then
+        -- (the fists', which a state keeps since 2026-12-21: before it, what Ikar's characters had, the paladin's 1 as
+        -- at its next levels, the shaman's 82 as read at 31)
+        local fists = ({ PALADIN = 1, SHAMAN = 82 })[state.class and state.class[2]]
         field(C_SkillInfo, "GetSkillLineInfoByID", function(line)
+            if line == 162 and not state.skills[162] and fists then
+                return { rank = fists, modifier = 0, name = "Mains nues" }
+            end
             return copy(state.skills[line])
         end)
     end
