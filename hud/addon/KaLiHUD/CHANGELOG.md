@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.14 (2026-12-30)
 
 - **Stealth:** rogues and druids now see their whole stealth, not only the bonuses to it: what your ability gives at your level, plus your items, talents and buffs, less any debuff, whether you are stealthed or not. Its card names each part and says what level the total is worth.
 - Fixed: a debuff that lowers your stealth (Touch of Zanzil, -50) wasn't counted. The Stealth line now shows it, for every class.
