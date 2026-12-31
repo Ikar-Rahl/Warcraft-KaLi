@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.15 (2026-12-31)
 
 - **Stealth:** the card now says which part is your own ability, with its rank ("Ability: Stealth (Rank 2)"), and that it gives 5 points a level.
 - Fixed: the night elves' Quickness showed under the stealth with the wrong icon and "(Passive)" twice. The druids' forms and the warriors' stances said it twice too.
