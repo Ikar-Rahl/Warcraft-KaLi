@@ -9731,6 +9731,20 @@ ns.PASSIVES = {
     1263113, 1263114, 1337545,
 }
 
+-- The hidden half of a passive, a form or a stance: the spell the spellbook shows.
+ns.PASSIVE_OF = {
+    [1178] = 5487,
+    [3025] = 768,
+    [5421] = 1066,
+    [7376] = 71,
+    [7381] = 2458,
+    [9635] = 9634,
+    [21009] = 20582,
+    [21156] = 2457,
+    [21178] = 5487,
+    [24905] = 24858,
+}
+
 -- The stealth a class can take, by rank: its points in EFFECTS (16).
 ns.STEALTHS = {
     1784, 1785, 1786, 1787, 5215, 6783, 9913,

@@ -516,15 +516,32 @@ function Tried.TalentValue(_, _, index, _, fixed, t)
     local v = talentValue(t.talent, index, fixed)
     return v and t.talent.spell == SPIRIT_WEAPONS and Tried.Rockbiter() and -v or v
 end
--- (an ability's own: its name, its points as the data has them, its words saying nothing of them)
-function Tried.SpellName(_, spell)
-    return iconed(spellIcon(spell), spellName(spell))
+-- (the ability's own: said to be one, with its rank once the game has loaded it, its name being the line's too,
+-- « Camouflage 100 »; Ikar 2026-12-30: "camouflage give 100 is a bit misleading, what is this camoufflage ?". Its
+-- points as the data has them, its words saying nothing of them)
+function Tried.AbilityName(_, spell)
+    local name, rank = spellName(spell), C_Spell and ns.Plain(ns.Call(C_Spell.GetSpellSubtext, spell))
+    if type(rank) == "string" and rank ~= "" then
+        name = name .. " (" .. rank .. ")"
+    end
+    return iconed(spellIcon(spell), string.format(L.STAT_ABILITY, name))
 end
 function Tried.DataPoints(_, _, _, _, fixed)
     return fixedPoints(fixed)
 end
+-- (a hidden half's, the name and the icon the spellbook shows, Data/Effects.lua's PASSIVE_OF: « Rapidité (passif)
+-- (Passif) » with Shadowmeld's icon till 2026-12-30; the class's, for one the game names for itself alone, in no
+-- language: « Rogue Passive (DND) »)
+function Tried.ShownSpell(spell)
+    return ns.PASSIVE_OF and ns.PASSIVE_OF[spell] or spell
+end
 function Tried.PassiveName(_, spell)
-    return iconed(spellIcon(spell), spellName(spell)) .. " " .. G("PASSIVE_PARENS", "(Passive)")
+    local shown, passive = Tried.ShownSpell(spell), " " .. G("PASSIVE_PARENS", "(Passive)")
+    local name = spellName(shown)
+    if name:find("(DND)", 1, true) then
+        return (UnitClass("player") or name) .. passive
+    end
+    return iconed(spellIcon(shown), name) .. passive
 end
 -- A row's tooltip, made with its row: the buff's own with its time left (a camp's items' the camp's buff's, which
 -- names them all), the talent's at its rank as the talents' frame shows it, the item in the slot read, else the
@@ -775,7 +792,12 @@ function Tried.AddStealth(t)
     local on = t.hidden
     local stealthy = on and on.spell or Tried.Stealth()
     if not on then
-        addSpell(t, stealthy, Tried.SpellName, Tried.DataPoints)
+        addSpell(t, stealthy, Tried.AbilityName, Tried.DataPoints)
+    end
+    for _, spell in ipairs(on and ns.STEALTHS or Tried.NONE) do
+        if spell == stealthy then
+            on.entry.name = Tried.AbilityName(t, spell)
+        end
     end
     for raiser, raised, own in (ns.STEALTH_ADDS and ns.STEALTH_ADDS[stealthy] or ""):gmatch("(%d+):([^:;]+):(%d+)") do
         raiser, own = tonumber(raiser), tonumber(own)

@@ -50,7 +50,7 @@ do
     local out = given("ARMOR", "Peau")
     take(MOONKIN)
     local moonkin = given("ARMOR", "Peau")
-    F.known[24905], F.spellNames[24905] = true, "Forme de sélénien"
+    F.known[24905], F.spellNames[ns.PASSIVE_OF[24905]] = true, "Forme de sélénien"
     readAnew()
     local share = given("ARMOR", "sélénien")
     Tried.NewPass()

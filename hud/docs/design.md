@@ -5337,4 +5337,9 @@ stat, why is that ?" Asked with it, the records had three gaps more, two of them
 - Left: disarmed, the melee's critical strike follows the fists' skill too (-3.64 at 95 less 4 or so of it, 6713), a few
   seconds in a fight: said here, not on the card. An armor of 160 more, then less, for two seconds: an aura of Devotion
   swapped, the game's figure an event behind.
+- **The names on the card** (Ikar, on 0.9.14: "the icon for elfe rapiditer is wrong, also, why it write rapiditer passif
+  passif ? And camouflage give 100 is a bit misleading, what is this camoufflage ?"). A hidden half (21009) is named as
+  the spell the spellbook shows (20582), its tooltip too: `ns.PASSIVE_OF`, by the game's own names, ten of them, forms
+  and stances with it. A spell the game names « (DND) » has its class's name. The stealth's ability is « Technique :
+  Camouflage (Rang 2) », hidden or not (`Tried.AbilityName`), and the card says it gives 5 points a level.
 - Not seen in game yet.

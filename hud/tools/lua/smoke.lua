@@ -4242,13 +4242,13 @@ do
         expect(not ok, "a passive spell the character doesn't know is named: " .. t)
         -- an effect of 0 points changes nothing and is no source: Berserker Stance's attack power (7381, 166 at 0),
         -- which had been read as a figure missing, a question mark and nothing left said (the audit of 2026-11-19)
-        -- (in that stance, form 19, which the spell asks)
-        F.known[7381], F.spellNames[7381], F.form = true, "Posture berserker (passif)", 19
+        -- (in that stance, form 19, which the spell asks; named as the stance itself, 2458)
+        F.known[7381], F.spellNames[2458], F.form = true, "Posture berserker", 19
         changed()
         ok, t = has("ATTACK_AP", (F.BASE.levelName .. " (x3)"))
         expect(ns.EFFECTS[7381]:find(";166:0:3:3:0", 1, true) and ok and not t:find("Posture berserker", 1, true)
             and not t:find(ns.Stats.UNKNOWN, 1, true), "an effect of 0 points is named, marked as unknown: " .. t)
-        F.known[7381], F.spellNames[7381], F.form = nil, nil, nil
+        F.known[7381], F.spellNames[2458], F.form = nil, nil, nil
         changed()
         -- a talent that needs a melee weapon (12320: critical strikes, 1 % a rank): not with a bow, with an axe
         F.talents = { { spell = 12320, rank = 5, ranks = 5 } }
@@ -4263,7 +4263,9 @@ do
         F.items[1016] = nil
         -- a form's passive spell (1178, the bear's: attack power by the level, 30 and 3 a level from 10, 69 at 23):
         -- in its form alone, worked out
-        F.talents, F.known[1178], F.spellNames[1178] = {}, true, "Forme d'ours"
+        -- (named as the bear form itself, 5487, the game's name of it being « Forme d'ours (passif) »)
+        F.talents, F.known[1178] = {}, true
+        F.spellNames[1178], F.spellNames[5487] = "Forme d'ours (passif)", "Forme d'ours"
         changed()
         ok, t = has("ATTACK_AP", "Forme d'ours")
         expect(ns.EFFECT_NEEDS[1178] == "f:16:0:0:0" and not ok, "a form's passive spell is named out of its form: " .. t)

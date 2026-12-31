@@ -978,14 +978,24 @@ do
     end
     learn(true, nil)
     check("the first rank, past its last level", said(), number(95))
+    F.spellNames[1785] = "Camouflage"
     learn(true, true)
     check("the second rank", said(), number(115))
+    -- (the ability said to be one, with its rank once the game has its text: "what is this camoufflage ?")
+    local bare = string.format(ns.L.STAT_ABILITY, "Camouflage")
+    local ranked = string.format(ns.L.STAT_ABILITY, "Camouflage (Rang 2)")
+    local before = card("STEALTH")
+    F.spellRanks[1785] = "Rang 2"
+    refresh()
+    expect(before:find(bare, 1, true) and card("STEALTH"):find(ranked, 1, true),
+        "the stealth's own part isn't said to be the ability, with its rank: " .. before .. card("STEALTH"))
     local whole, kept = card("STEALTH"), table.concat(ns.Stats.ReadState().known, " ")
     local line, lines = on(F.auras.HARMFUL, { name = "Toucher de Zanzil", spellId = 9991, auraInstanceID = 9404,
         isHarmful = true, isFromPlayerOrPlayerPet = false })
     check("poisoned", line, ns.Infos.Color(number(65), BAD))
-    check("hidden", (on(F.auras.HELPFUL, { name = "Camouflage", spellId = 1785, auraInstanceID = 9405,
-        points = { 0, 115, -40 } })), number(115))
+    local still, hidden = on(F.auras.HELPFUL, { name = "Camouflage", spellId = 1785, auraInstanceID = 9405,
+        points = { 0, 115, -40 } })
+    check("hidden", still, number(115))
     check("with a bonus", (on(F.auras.HELPFUL, { name = "Camouflage 05", spellId = 1293068, auraInstanceID = 9406 })),
         ns.Infos.Color(number(120), GOOD))
     local function reach(to)
@@ -1027,6 +1037,27 @@ do
     learn(nil, nil)
     check("an elf's own bonus, Shadowmeld on", (on(F.auras.HELPFUL, { name = "Camouflage dans l'ombre", spellId = 20580,
         auraInstanceID = 9407, points = { 110, 0 } })), ns.Infos.Color("+" .. number(5), GOOD))
+    -- (named as the spellbook shows it, icon and all, « Passif » once: 21009 is Quickness' hidden half; a rogue's own
+    -- by its class, the game's name of it in no language. Ikar 2026-12-30: "the icon for elfe rapiditer is wrong, also,
+    -- why it write rapiditer passif passif ?")
+    local texture, passive = C_Spell.GetSpellTexture, " " .. ns.G("PASSIVE_PARENS", "(Passive)")
+    C_Spell.GetSpellTexture = function(spell)
+        return spell
+    end
+    F.spellNames[21009], F.spellNames[20582] = "Rapidité (passif)", "Rapidité"
+    F.spellNames[21184], F.known[21184] = "Rogue Passive (DND)", true
+    F.known[21009] = nil
+    learn(nil, nil)
+    F.known[21009] = true
+    learn(nil, nil)
+    local halves = card("STEALTH")
+    local threat = card("THREAT")
+    C_Spell.GetSpellTexture = texture
+    expect(halves:find("|T20582:14:14|t Rapidité" .. passive, 1, true) and not halves:find("(passif)", 1, true),
+        "a racial's hidden half isn't named as the spellbook has it: " .. halves)
+    expect(threat:find(UnitClass("player") .. passive, 1, true) and not threat:find("DND", 1, true),
+        "a class's passive is said by the game's own word for it: " .. threat)
+    F.spellNames[21009], F.spellNames[20582], F.spellNames[21184], F.known[21184] = nil, nil, nil, nil
     F.known[20580], F.known[21009] = nil, nil
     learn(nil, nil)
     UnitLevel = unitLevel
@@ -1035,7 +1066,7 @@ do
     expect(table.concat(seen, "; ") == table.concat(want, "; "), "the whole stealth: " .. table.concat(seen, "; ")
         .. " in place of " .. table.concat(want, "; "))
     expect(whole:find(string.format(ns.L.STAT_STEALTH_AS, number(115), number(23)), 1, true)
-        and whole:find("Sort 1785", 1, true) and lines:find("Toucher de Zanzil", 1, true)
+        and whole:find(ranked, 1, true) and hidden:find(ranked, 1, true) and lines:find("Toucher de Zanzil", 1, true)
         and lines:find(number(-50), 1, true)
         and lines:find(string.format(ns.L.STAT_STEALTH_AS, number(65), number(13)), 1, true),
         "the stealth's card doesn't name its ability, what lowers it and the level it comes to: " .. whole .. lines)

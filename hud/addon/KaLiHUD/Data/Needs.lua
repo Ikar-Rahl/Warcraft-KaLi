@@ -94,6 +94,7 @@ ns.NEEDS = {
         ["C_Spell.GetSpellCooldownDuration"] = "",
         ["C_Spell.GetSpellDescription"] = "",
         ["C_Spell.GetSpellName"] = "",
+        ["C_Spell.GetSpellSubtext"] = "",
         ["C_Spell.GetSpellTexture"] = "",
         ["C_Spell.PickupSpell"] = "",
         ["C_SpellBook.IsSpellKnown"] = "",

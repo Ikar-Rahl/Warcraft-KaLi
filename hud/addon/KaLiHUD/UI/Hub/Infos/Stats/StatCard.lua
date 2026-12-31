@@ -384,7 +384,7 @@ local function rowTip(self)
         try("SetTraitEntry", t.trait, t.rank)
     end
     if t.spell then
-        try("SetSpellByID", t.spell)
+        try("SetSpellByID", ns.PASSIVE_OF and ns.PASSIVE_OF[t.spell] or t.spell)
     end
     if not shown then
         GameTooltip:SetText(self.name or "", GOLD[1], GOLD[2], GOLD[3])

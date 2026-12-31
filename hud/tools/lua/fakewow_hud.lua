@@ -2545,6 +2545,11 @@ F.spellWords = {}
 C_Spell.GetSpellDescription = function(spell)
     return F.spellWords[spell] or ""
 end
+-- What the spellbook writes under a spell's name, its rank: F.spellRanks, "" for one not loaded yet or with none.
+F.spellRanks = {}
+C_Spell.GetSpellSubtext = function(spell)
+    return F.spellRanks[spell] or ""
+end
 -- A spell's icon: none here, the rows named without one (a buff's, a talent's)
 C_Spell.GetSpellTexture = function()
     return nil

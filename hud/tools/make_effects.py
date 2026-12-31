@@ -785,6 +785,23 @@ def passives(kept_spells, talents):
     return sorted((passive & learnt() & set(kept_spells)) - talents - instead)
 
 
+def halves(known):
+    """The hidden half of a passive, a form or a stance the spellbook shows, by the game's own names, « Rapidité
+    (passif) » of « Rapidité »: what a row names in its place (Ikar 2026-12-30: "the icon for elfe rapiditer is wrong,
+    also, why it write rapiditer passif passif ?"). The one spell learnt of that name."""
+    said, out = names(), {}
+
+    def plain(spell):
+        return said.get(spell, "").replace("’", "'")
+    for spell in known:
+        whole = re.sub(r"\s*\(passi[fv]\w*\)$", "", plain(spell), flags=re.IGNORECASE)
+        if whole != plain(spell):
+            shown = sorted(s for s in learnt() if plain(s) == whole)
+            assert len(shown) == 1, f"passive {spell} « {plain(spell)} »: {shown} named « {whole} » in {BUILD}, not one"
+            out[spell] = shown[0]
+    return out
+
+
 def stealths(found):
     """The stealth a class can take, each rank of it (the rogues' and the druids'), kept with its points: what a
     character's whole stealth stands on while none is on (Ikar 2026-12-30: "why can't we just show total camo level ?";
@@ -1352,6 +1369,10 @@ def build():
     lines += ["-- The passive spells a race or a class learns, the talents' left out.", "ns.PASSIVES = {"]
     for i in range(0, len(known), 12):
         lines.append("    " + " ".join(f"{s}," for s in known[i:i + 12]))
+    lines += ["}", ""]
+    lines += ["-- The hidden half of a passive, a form or a stance: the spell the spellbook shows."]
+    lines += ["ns.PASSIVE_OF = {"]
+    lines += [f"    [{spell}] = {shown}," for spell, shown in halves(known).items()]
     lines += ["}", ""]
     lines += ["-- The stealth a class can take, by rank: its points in EFFECTS (16).", "ns.STEALTHS = {"]
     lines.append("    " + " ".join(f"{s}," for s in hides))

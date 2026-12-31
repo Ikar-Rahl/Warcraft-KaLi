@@ -125,6 +125,28 @@ end
 all = table.concat(said, "\n")
 expect(all:find("trait:", 1, true), "a talent's row doesn't show the talent's tooltip: " .. all)
 Card.Unpin()
+-- a racial's hidden half's row (21009): the tooltip of the one the spellbook shows (20582), the half's own being empty
+do
+    F.known[21009] = true
+    F.Fire("SPELLS_CHANGED")
+    F.Fire("UNIT_AURA", "player")
+    F.RunTimers()
+    click("STEALTH")
+    local rows = {}
+    for _, r in ipairs((Card.PinnedFrame("STEALTH") or { tips = {} }).tips) do
+        if r:IsShown() then
+            F.RunScript(r, "OnEnter")
+            rows[#rows + 1] = table.concat(F.tooltip.lines, "|")
+            F.RunScript(r, "OnLeave")
+        end
+    end
+    local shown = table.concat(rows, "\n")
+    expect(shown:find("spell:20582", 1, true) and not shown:find("spell:21009", 1, true),
+        "a racial's hidden half doesn't show the racial's own tooltip: " .. shown)
+    Card.Unpin()
+    F.known[21009] = nil
+    F.Fire("SPELLS_CHANGED")
+end
 F.talents, F.spellNames[13712] = {}, nil
 F.Fire("TRAIT_CONFIG_UPDATED", 1)
 F.auras.HELPFUL[1], F.itemStats[1] = nil, nil

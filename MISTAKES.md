@@ -30,6 +30,18 @@ What went wrong in the addons, why nothing said so, and what says so now. Kept s
 
 ## The entries
 
+### 2026-12-30 · A hidden spell's own name and icon on a card
+The game keeps half of some passives apart, hidden: the night elves' Quickness (20582) has its stealth in 21009,
+« Rapidité (passif) », with Shadowmeld's icon. The card wrote that name and « (Passif) » after it; the druids' forms and
+the warriors' stances the same, and a rogue's « Rogue Passive (DND) » in English. A row names the spell the spellbook
+shows now (`PASSIVE_OF`). The stealth's own ability had the line's name, « Camouflage 100 », and nothing that said what
+it is.
+- Found: Ikar, in game, on 0.9.14 ("why it write rapiditer passif passif ?", "what is this camoufflage ?").
+  Missed: the tests give the spells names of their own, never the game's, and the new card was read with « Sort 1785 »
+  on it.
+- Kind: said. Guard: `passives: a racial's hidden half named as itself`,
+  `stealth: the ability's part not said to be one`.
+
 ### 2026-12-30 · A talent that adds to the stealth's own spell unread
 The druids' Feral Instinct adds 5, 10 or 15 points to Prowl itself (a flat modifier of a spell, 107), not to the
 stealth's level as the rogues' does (154): the new total left it out until one prowled, whose aura holds it. Not

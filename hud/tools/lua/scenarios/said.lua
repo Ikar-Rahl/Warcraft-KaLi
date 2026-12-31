@@ -142,7 +142,7 @@ do
     expect(ns.UNSTATED[STANCE], "Defensive Stance's words are held against its figures")
     F.known[STANCE], F.form = true, 18
     say(STANCE, "Réduit de 10% les dégâts subis. Réduit de 10% les dégâts infligés. Augmente de 107.0% la menace.")
-    local e = rowOf("THREAT", "Sort " .. STANCE)
+    local e = rowOf("THREAT", "Sort " .. ns.PASSIVE_OF[STANCE])
     expect(e and e.points == 80 and not e.unsure, "a figure with Defiance in it is taken for the stance's: "
         .. tostring(e and e.points) .. " " .. tostring(e and e.why))
     F.known[STANCE], F.form = nil, nil
